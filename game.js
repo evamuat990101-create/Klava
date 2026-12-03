@@ -1,6 +1,8 @@
 // «Клава: из чучела в красотки» — прототип экрана преображения.
 // Время настоящее: «2 мин» в салоне — это реальные 2 минуты. Все процедуры можно делать одновременно.
-// Оплата демо, звёзды не списываются.
+// Оплата: в Телеграме — настоящие звёзды (ссылки на счета PAY_LINKS создаёт бот, папка bot/).
+// Пока PAY_LINKS пустой или открыт ?test — оплата демо, звёзды не списываются.
+// Игра не ходит ни на какой свой сервер: оплата, подарки и сохранения идут через сам Телеграм.
 (function () {
   const A = window.KlavaArt;
   // звуки и голоса (sound.js); если файла нет — игра просто молчит
@@ -12,7 +14,7 @@
     if (TG || !w || w.platform === "unknown") return;
     TG = w; TG.ready(); TG.expand();
     try { TG.setHeaderColor("#FFF0F6"); TG.setBackgroundColor("#FFF0F6"); } catch (e) { }
-    checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param);
+    cloudSync().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); });
   }
   window.__tgLoaded = initTG;
   const HOUR = 3600000;   // настоящий час в миллисекундах
@@ -23,7 +25,16 @@
   const DONATE = "https://t.me/tribute/app?startapp=dVuB";   // донат автору: в игре ничего не даёт (правило Stars)
   // Ссылка на игру в Телеграме: https://t.me/<имя_бота>/play («play» — короткое имя из /newapp в BotFather)
   const BOT_APP = "https://t.me/klavaijora_bot/play";
+  const BOT_CHAT = "https://t.me/klavaijora_bot";   // приглашения идут через чат с ботом: так бот узнаёт, кто кого позвал
   const REF_BONUS = 100;
+  // Ссылки на счета в звёздах, по одной на пакет. Их выдаёт бот (bot/worker.js → /setup). Пусто — оплата демо.
+  const PAY_LINKS = {"gl100":"https://t.me/$-G06CTgaiEh1FwAA6h_zusYDbZA","gl525":"https://t.me/$u1SlcTgaiEh2FwAA82hQEHLcgJA","gl1100":"https://t.me/$0SuohDgaiEh3FwAA3XXtZsML1BE","gl5750":"https://t.me/$M6QXWzgaiEh4FwAAu23eeDk4Xig"};
+  const LIVE = !TEST && !!PAY_LINKS.gl100;   // настоящий запуск: настоящая оплата, без демо-кнопок
+  // Открытый ключ бота. Подарки (сердца за подругу, блёстки, если окно оплаты закрылось) приходят
+  // кнопкой от бота с подписью; игра проверяет её этим ключом, подделать подарок нельзя.
+  const GIFT_KEY = {"kty": "EC", "crv": "P-256", "x": "Oxz3FSpRorWVZFTaNBsgiIcniWt8KOTp4iO84Leoe04", "y": "_nwVHKhg3yOA3fE5KH7Ys2wH6jlnqy7qXDsW_icG4u4"};
+  const GIFT = new URLSearchParams(location.search).get("gift");
+  const TERMS_URL = new URL("terms.html", location.href).href;
 
   const LIKES = [100, 145, 210, 305, 442, 641, 929, 1348, 1954, 2833];
   // время у Зои в минутах: 2, 5, 10 и дальше вдвое больше с каждым уровнем
@@ -90,8 +101,10 @@
   // Считаем от UTC, поэтому часовой пояс телефона не важен. Время здесь настоящее, не ускоренное.
   const DAY = 86400000, RESET_UTC_MS = 1 * 3600000;
   const LOGIN = [100, 150, 200, 250, 300, 350, 400];
+  // id совпадают с PACKS в bot/worker.js
   const PACKS = [
-    { stars: 100, gl: 100 }, { stars: 500, gl: 525 }, { stars: 1000, gl: 1100 }, { stars: 5000, gl: 5750 },
+    { id: "gl100", stars: 100, gl: 100 }, { id: "gl525", stars: 500, gl: 525 },
+    { id: "gl1100", stars: 1000, gl: 1100 }, { id: "gl5750", stars: 5000, gl: 5750 },
   ];
   const DEMO_TOP = [
     ["Ксюша 🌸", 100, 7], ["Лерочка", 100, 3], ["Мила_М", 96, 0], ["Настя К.", 88, 0], ["Вика 💅", 81, 0],
@@ -116,14 +129,24 @@
     login: { lastDay: null, streak: 0 }, tickets: 0, timeShift: 0,
     refCode: "", refFriends: [], refBy: null,
     seen50: false, seen100: false, course: false, spent: { day: "", stars: 0 }, open: "hair",
+    pays: [], claimed: [], savedAt: 0,   // покупки за звёзды, забранные подарки, время сохранения (для облака)
   });
   let S;
   const isNewPlayer = !localStorage.getItem(SAVE);   // приглашение засчитывается только новому игроку
   try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(SAVE) || "{}")); } catch (e) { S = fresh(); }
-  const save = () => localStorage.setItem(SAVE, JSON.stringify(S));
+  const body = () => { const t = S.savedAt; S.savedAt = 0; const j = JSON.stringify(S); S.savedAt = t; return j; };
+  let lastJson = isNewPlayer ? "" : body();
+  let cloud = null, cloudMeta = null, cloudReady = false, cloudBusy = false, cloudDirty = false, cloudTimer = 0;   // облако Телеграма, см. cloudSync
+  function save() {
+    const j = body();
+    if (j === lastJson) return;
+    lastJson = j; S.savedAt = Date.now();
+    localStorage.setItem(SAVE, JSON.stringify(S));
+    cloudSoon();
+  }
   // старые сохранения: купальник убран из игры (вернуть блёстки), кепка переехала в аксессуары
   let migrateNote = "";
-  (function migrate() {
+  function migrate() {
     S.pick.acc = S.pick.acc || {};
     S.ownedAcc = S.ownedAcc || [];
     // свой код для ссылки-приглашения (в настоящей игре его выдаёт сервер и привязывает к игроку)
@@ -155,8 +178,10 @@
       S.glitter += 60; migrateNote = "Купальник убрали из игры — вернули 60 💎";
     }
     if (!OUTFITS.some((o) => o.id === S.pick.outfit)) S.pick.outfit = "hoodie_dirty";
+    S.pays = S.pays || []; S.claimed = S.claimed || [];
     save();
-  })();
+  }
+  migrate();
   let mood = "normal", moodT = 0, tab = "proc", wtab = "clothes";
 
   const $ = (id) => document.getElementById(id);
@@ -436,7 +461,7 @@
 
   function panelProc() {
     const w = wow();
-    let h = `<div class="hint">Улучшай всё сразу — у Зои хватит рук на все процедуры, были бы ❤️. Прототип: оплата не настоящая.</div>`;
+    let h = `<div class="hint">Улучшай всё сразу — у Зои хватит рук на все процедуры, были бы ❤️.${LIVE ? "" : " Прототип: оплата не настоящая."}</div>`;
     h += w >= 100
       ? `<div class="card star"><div class="row"><div><b>★ Сияние ${S.stars} → ${S.stars + 1}</b><div class="sub">Потолка нет. Каждая ★ — свечение, титул и рамка в топе.</div></div>
          <button class="btn gl" data-act="star">${starCost()} 💎</button></div></div>`
@@ -554,12 +579,15 @@
   }
 
   // ---------------- приглашения ----------------
-  const refLink = () => `${BOT_APP}?startapp=ref_${S.refCode}`;
+  const myId = () => TG && TG.initDataUnsafe && TG.initDataUnsafe.user ? TG.initDataUnsafe.user.id : 0;
+  // в настоящей игре ссылка ведёт в чат с ботом: подруга жмёт «Старт», бот проверяет, что она новенькая,
+  // и присылает пригласившей кнопку «Забрать +100 ❤️»
+  const refLink = () => LIVE && myId() ? `${BOT_CHAT}?start=ref_${myId().toString(36)}` : `${BOT_APP}?startapp=ref_${S.refCode}`;
   function refCard() {
     const n = S.refFriends.length;
     const who = n ? S.refFriends.slice(-3).map((f) => f.name).join(", ") + (n > 3 ? " и ещё " + (n - 3) : "") : "";
     return `<div class="card ref"><div class="pn"><b>👭 Пригласи подругу — +${REF_BONUS} ❤️</b>
-        <div class="sub">Сердца придут, когда подруга впервые откроет игру по твоей ссылке. Без лимита.</div></div>
+        <div class="sub">${LIVE ? "Когда подруга впервые откроет игру по твоей ссылке, бот пришлёт тебе кнопку «Забрать +100 ❤️». Без лимита." : "Сердца придут, когда подруга впервые откроет игру по твоей ссылке. Без лимита."}</div></div>
       <div class="reflink">${refLink().replace("https://", "")}</div>
       <div class="refbtns"><button class="btn" data-act="refShare">Отправить подругам</button><button class="btn" data-act="refCopy">Копировать</button></div>
       <div class="sub">${n ? `Пришли по ссылке: <b>${n}</b> · ты получила <b>${fmt(n * REF_BONUS)} ❤️</b><br>${who}` : "Пока никто не пришёл."}</div>
@@ -577,6 +605,7 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, old); else old();
   }
   function refShare() {
+    askWrite();
     const link = refLink(), text = "Помоги Клаве из чучела стать красоткой! Заходи по моей ссылке 💅";
     if (TG) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text));
     else if (navigator.share) navigator.share({ text, url: link }).catch(() => { });
@@ -588,7 +617,14 @@
     const m = /^ref_([A-Za-z0-9]+)$/.exec(param || "");
     if (!m || !S || S.refBy || m[1] === S.refCode || !isNewPlayer) return;
     S.refBy = m[1]; save();
-    setTimeout(() => toast("Тебя пригласила подруга — ей придёт +" + REF_BONUS + " ❤️"), 1500);
+    setTimeout(() => toast("Тебя пригласила подруга 💌"), 1500);
+  }
+  // чтобы бот мог прислать «Забрать +100 ❤️», ему нужно разрешение писать игроку
+  function askWrite() {
+    try {
+      const u = TG && TG.initDataUnsafe && TG.initDataUnsafe.user;
+      if (LIVE && u && !u.allows_write_to_pm && TG.isVersionAtLeast("6.9")) TG.requestWriteAccess();
+    } catch (e) { }
   }
   const DEMO_FRIENDS = ["Ксюша 🌸", "Лерочка", "Мила_М", "Настя К.", "Вика 💅", "Даша", "Алина_W"];
   // обновляет только таймеры на кнопках, без перерисовки панели (иначе нажатие может потеряться)
@@ -669,7 +705,7 @@
   function panelTop() {
     const me = ["Ты" + (S.course ? " 🎬" : ""), wow(), S.stars, true];
     const rows = DEMO_TOP.map((r) => [...r, false]).concat([me]).sort((a, b) => b[2] - a[2] || b[1] - a[1]);
-    let h = `<div class="hint">Демо-игроки, чтобы почувствовать рейтинг.</div><div class="card">`;
+    let h = `<div class="hint">${LIVE ? "Это пример. Настоящий топ игроков появится скоро." : "Демо-игроки, чтобы почувствовать рейтинг."}</div><div class="card">`;
     rows.forEach((r, i) => {
       h += `<div class="top ${r[3] ? "me" : ""}"><span class="n">${i + 1}</span><span class="who">${r[0]}</span><span class="w">${r[2] ? "★" + r[2] : r[1] + "%"}</span></div>`;
     });
@@ -680,13 +716,15 @@
     return `<div class="card about"><b>Клаву нарисовала нейросеть</b><div class="sub">И сериал, и эту игру. Хочешь так же?</div>
         <button class="btn big" data-act="course">🎬 Хочу свой мультсериал</button>
         <button class="btn big" disabled>🎮 Хочу свою игру · скоро</button>
-        <div class="note">За курс — кепка режиссёра, значок «Автор» и 5 000 ❤️.</div></div>
-      <div class="card"><div class="row"><div class="pn"><b>Проверить бонус</b><div class="sub">В игре бонус придёт сам после покупки в Tribute.</div></div>
-        <button class="btn mini" data-act="courseDemo" ${S.course ? "disabled" : ""}>${S.course ? "получен" : "Я купила (демо)"}</button></div></div>
+        ${LIVE ? "" : `<div class="note">За курс — кепка режиссёра, значок «Автор» и 5 000 ❤️.</div>`}</div>
+      ${LIVE ? "" : `<div class="card"><div class="row"><div class="pn"><b>Проверить бонус</b><div class="sub">В игре бонус придёт сам после покупки в Tribute.</div></div>
+        <button class="btn mini" data-act="courseDemo" ${S.course ? "disabled" : ""}>${S.course ? "получен" : "Я купила (демо)"}</button></div></div>`}
       <div class="card"><div class="row"><div class="pn"><b>💝 Поддержать автора</b><div class="sub">Донат через Tribute. В игре ничего не даёт — просто спасибо за Клаву.</div></div>
         <button class="btn mini" data-act="donate">Поддержать</button></div></div>
-      <div class="card"><div class="row"><div class="pn"><b>Начать заново</b><div class="sub">Сбросить прототип к «Чучелу»</div></div>
-        <button class="btn mini" data-act="reset">Сбросить</button></div></div>`;
+      <div class="card"><div class="row"><div class="pn"><b>📜 Правила и помощь</b><div class="sub">Вопрос по оплате — команда /paysupport в боте.</div></div>
+        <button class="btn mini" data-act="terms">Открыть</button></div></div>
+      ${LIVE ? "" : `<div class="card"><div class="row"><div class="pn"><b>Начать заново</b><div class="sub">Сбросить прототип к «Чучелу»</div></div>
+        <button class="btn mini" data-act="reset">Сбросить</button></div></div>`}`;
   }
 
   function drawPanel() {
@@ -726,7 +764,7 @@
       : `${lines.map(([w, t]) => `<div class="say"><b>${w}:</b> ${t}</div>`).join("")}
         <button class="btn big dark" data-act="course">🎬 Хочу свой мультсериал</button>
         <button class="btn big dark" disabled>🎮 Хочу свою игру · скоро</button>
-        <div class="fine">За курс — образ «Режиссёр» и 5 000 ❤️ в подарок</div>
+        ${LIVE ? "" : `<div class="fine">За курс — образ «Режиссёр» и 5 000 ❤️ в подарок</div>`}
         <button class="btn link" data-act="close">Потом, я пока крашусь 💅</button>`;
     modal(`<div class="ms">
       <div class="cap2"><span class="w">${isHalf ? "ПОЛОВИНА" : "КЛАВА"}</span><span class="p">${isHalf ? "ПУТИ" : "НА СТО"}</span></div>
@@ -739,12 +777,12 @@
     if (w >= 50 && !S.seen50) { S.seen50 = true; save(); setTimeout(() => { milestone(50); SND.sfx("fanfare"); SND.voice("z_krasavica", 1.2); }, 900); zhora("Клава — красавица!"); }
   }
 
-  // ---------------- магазин блёсток (демо) ----------------
+  // ---------------- магазин блёсток ----------------
   function shop(need) {
     modal(`<div class="shop"><div class="big-t">💎 БЛЁСТКИ</div>
       ${need ? `<div class="sub">Не хватает ${need} 💎</div>` : `<div class="sub">Покупаются за звёзды Telegram</div>`}
       ${PACKS.map((p, i) => `<button class="pack" data-act="pack" data-v="${i}"><b>${fmt(p.gl)} 💎</b>${p.gl > p.stars ? `<em>+${fmt(p.gl - p.stars)} бонус</em>` : ""}<span>${fmt(p.stars)} ⭐ · ${rub(p.stars)}</span></button>`).join("")}
-      <div class="fine">Прототип: оплата не настоящая, звёзды не списываются.</div>
+      <div class="fine">${LIVE ? `Оплата звёздами Telegram. Покупая, ты соглашаешься с <u data-act="terms">правилами</u>.` : "Прототип: оплата не настоящая, звёзды не списываются."}</div>
       <button class="btn link" data-act="close">Закрыть</button></div>`);
   }
   function confirmPack(i, sure) {
@@ -759,9 +797,120 @@
     }
     modal(`<div class="shop"><div class="big-t">ОПЛАТА</div>
       <div class="sub">Ты получишь <b>${fmt(p.gl)} 💎</b> сразу после оплаты.<br>Покупка окончательная.</div>
-      <button class="btn big gl" data-act="pay" data-v="${i}">Оплатить ${fmt(p.stars)} ⭐ (демо)</button>
+      ${LIVE ? `<div class="fine">Нажимая «Оплатить», ты соглашаешься с <u data-act="terms">правилами игры</u>.</div>` : ""}
+      <button class="btn big gl" data-act="pay" data-v="${i}">Оплатить ${fmt(p.stars)} ⭐${LIVE ? "" : " (демо)"}</button>
       <button class="btn link" data-act="close">Отмена</button></div>`);
   }
+
+  // оплата: окно оплаты открывает сам Телеграм (openInvoice), блёстки начисляются, когда он скажет «paid».
+  // Если окно закрылось раньше, бот пришлёт кнопку «Не пришли? Забрать» (см. applyGift).
+  function pay(p) {
+    closeModal();
+    if (!LIVE) { grant(p, true); return; }
+    if (!TG || !TG.openInvoice || !TG.isVersionAtLeast("6.1")) {
+      modal(`<div class="shop"><div class="big-t">ТОЛЬКО В ТЕЛЕГРАМЕ</div>
+        <div class="sub">Блёстки покупаются за звёзды внутри Телеграма. Открой игру в боте @klavaijora_bot.</div>
+        <button class="btn link" data-act="close">Понятно</button></div>`);
+      return;
+    }
+    TG.openInvoice(PAY_LINKS[p.id], (status) => {
+      if (status === "paid") grant(p, false);
+      else if (status === "failed") toast("Оплата не прошла, звёзды не списались");
+      else if (status === "pending") toast("Оплата ещё идёт. Если блёстки не придут — бот пришлёт кнопку «Забрать»");
+    });
+  }
+  function grant(p, demo) {
+    S.glitter += p.gl; S.spent.stars += p.stars;
+    if (!demo) { S.pays.push({ p: p.id, t: Date.now(), r: null }); S.pays = S.pays.slice(-100); }
+    save(); if (!demo) cloudPush();
+    SND.sfx("kaching"); SND.voice("k_yay", 0.35); haptic("success"); confetti(40); toast(`+${fmt(p.gl)} 💎`); redraw();
+  }
+
+  // ---------------- подарки от бота (подписанная ссылка ?gift=...) ----------------
+  const b64d = (x) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((x.length + 3) % 4)), (c) => c.charCodeAt(0));
+  async function readGift(tok) {
+    try {
+      const [d, sig] = tok.split(".");
+      const key = await crypto.subtle.importKey("jwk", GIFT_KEY, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, b64d(sig), new TextEncoder().encode(d));
+      return ok ? JSON.parse(new TextDecoder().decode(b64d(d))) : null;
+    } catch (e) { return null; }
+  }
+  async function applyGift() {
+    if (!GIFT) return;
+    try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { }   // чтобы не открывать подарок при перезагрузке
+    const g = await readGift(GIFT);
+    if (!g) { toast("Подарок не открылся: ссылка повреждена"); return; }
+    if (g.to !== myId()) { toast("Этот подарок для другого игрока"); return; }
+    const id = g.k + ":" + (g.k === "r" ? g.f : g.r);
+    if (S.claimed.includes(id)) { toast(g.k === "p" ? "Эта покупка уже в игре ✅" : "Этот подарок уже забран ✅"); return; }
+    if (g.k === "r") {
+      S.refFriends.push({ name: g.n, at: g.t * 1000, id: g.f }); S.likes += REF_BONUS;
+      zhora("Подружка! Подружка!"); SND.sfx("coins"); confetti(30); toast(`${g.n} — по твоей ссылке: +${REF_BONUS} ❤️`);
+    } else if (g.k === "p") {
+      // окно оплаты уже начислило эту покупку? Ищем такую же без номера, ближайшую по времени (±30 мин)
+      let twin = null;
+      for (const x of S.pays) if (!x.r && x.p === g.p && Math.abs(x.t - g.t * 1000) < 30 * MIN && (!twin || Math.abs(x.t - g.t * 1000) < Math.abs(twin.t - g.t * 1000))) twin = x;
+      if (twin) { twin.r = g.r; toast("Эта покупка уже в игре ✅"); }
+      else { S.glitter += g.g; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r }); SND.sfx("kaching"); confetti(40); toast(`+${fmt(g.g)} 💎`); }
+    } else return;
+    S.claimed.push(id); S.claimed = S.claimed.slice(-500); S.pays = S.pays.slice(-100);
+    save(); cloudPush(); redraw();
+  }
+
+  // ---------------- облачное сохранение в Телеграме ----------------
+  // Прогресс дублируется в облако Телеграма (CloudStorage бота): переживёт переустановку и откроется на другом телефоне.
+  // Одно значение — до 4096 символов, поэтому сохранение режется на куски. Пишем в запасной слот (a/b),
+  // и только потом переключаем на него «m» — если запись оборвётся, старое сохранение останется целым.
+  const CHUNK = 4000;
+  const cs = (fn, ...a) => new Promise((ok, no) => cloud[fn](...a, (err, v) => (err ? no(err) : ok(v))));
+  function cloudSoon() { if (!cloudReady) return; cloudDirty = true; clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudPush, 4000); }
+  async function cloudPush() {
+    if (!cloudReady) return;
+    clearTimeout(cloudTimer);
+    if (cloudBusy) { cloudDirty = true; cloudTimer = setTimeout(cloudPush, 1500); return; }
+    cloudBusy = true; cloudDirty = false;
+    try {
+      const j = JSON.stringify(S), slot = cloudMeta && cloudMeta.s === "a" ? "b" : "a", n = Math.ceil(j.length / CHUNK);
+      if (n > 250) throw new Error("сохранение слишком большое: " + j.length);
+      for (let i = 0; i < n; i++) await cs("setItem", slot + i, j.slice(i * CHUNK, (i + 1) * CHUNK));
+      const meta = { s: slot, n, t: S.savedAt };
+      await cs("setItem", "m", JSON.stringify(meta));
+      cloudMeta = meta;
+    } catch (e) { console.warn("cloud save", e); }
+    cloudBusy = false;
+  }
+  async function cloudPull() {
+    const m = JSON.parse((await cs("getItem", "m")) || "null");
+    if (!m || !m.n) return null;
+    const keys = Array.from({ length: m.n }, (_, i) => m.s + i);
+    const v = await cs("getItems", keys);
+    return { meta: m, data: JSON.parse(keys.map((k) => v[k] || "").join("")) };
+  }
+  async function cloudSync() {
+    if (TEST || !TG || !TG.CloudStorage || !TG.isVersionAtLeast || !TG.isVersionAtLeast("6.9")) return;   // ?test не трогает облако
+    cloud = TG.CloudStorage;
+    try {
+      const c = await cloudPull();
+      if (c) {
+        cloudMeta = c.meta;
+        if (c.data && c.data.pick && (isNewPlayer || (c.data.savedAt || 0) > (S.savedAt || 0))) adopt(c.data);
+      }
+    } catch (e) { console.warn("cloud load", e); }
+    cloudReady = true;
+    if (!cloudMeta || (S.savedAt || 0) > (cloudMeta.t || 0)) cloudPush();
+  }
+  // в облаке свежее (другой телефон или переустановка) — играем с него
+  function adopt(d) {
+    S = Object.assign(fresh(), d); migrate(); lastJson = body();
+    localStorage.setItem(SAVE, JSON.stringify(S));
+    closeModal(); tab = "proc"; announced.clear();
+    jobIds().filter((id) => !jobLeft(id)).forEach((id) => announced.add(id));
+    drawScene(true); drawZhora(); redraw();
+    toast("Прогресс загружен из Телеграма ☁️");
+    if (!loginInfo().claimed) setTimeout(() => { if ($("modal").hidden) dailyModal(); }, 1200);
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden && cloudDirty) cloudPush(); });
 
   // ---------------- предпросмотр перед покупкой за блёстки ----------------
   // Игрок видит «Сейчас → После», что изменится, цену и сколько останется. Купить — только отсюда.
@@ -979,7 +1128,8 @@
       case "beauty": closeModal(); SAL.open(v || "makeup"); break;
       case "pack": confirmPack(+v, false); break;
       case "packSure": confirmPack(+v, true); break;
-      case "pay": { const p = PACKS[+v]; S.glitter += p.gl; S.spent.stars += p.stars; closeModal(); toast(`+${fmt(p.gl)} 💎`); redraw(); break; }
+      case "pay": pay(PACKS[+v]); break;
+      case "terms": if (TG) TG.openLink(TERMS_URL); else window.open(TERMS_URL, "_blank"); break;
       case "close": closeModal(); checkMilestones(); break;
     }
   }
