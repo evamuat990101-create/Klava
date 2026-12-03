@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Клава: из чучела в красотки</title>
+  <!-- async: если telegram.org отвечает медленно, игра всё равно открывается сразу -->
+  <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.__tgLoaded && window.__tgLoaded()"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="hud">
+      <div class="logo">КЛАВА<span>из чучела в красотки</span></div>
+      <div class="pills">
+        <div class="pill"><span>❤️</span><b id="likes">0</b></div>
+        <button class="pill gl" id="glitterBtn"><span>💎</span><b id="glitter">0</b><i>+</i></button>
+        <div class="pill" id="ticketPill" hidden>🎫<b id="tickets">0</b></div>
+        <div class="pill star" id="starsPill" hidden>★<b id="stars">0</b></div>
+      </div>
+    </header>
+
+    <section class="stage">
+      <div class="wow">
+        <div class="wow-l"><span id="stageName">ЭТАП 0 · «ЧУЧЕЛО»</span><span>ВАУ <b id="wowPct">2%</b></span></div>
+        <div class="bar"><i id="wowBar"></i></div>
+      </div>
+      <div id="klava" class="klava"></div>
+      <div id="titleBadge" class="title-badge" hidden></div>
+      <div class="zhora-wrap">
+        <div id="zhoraBubble" class="bubble">Клава — чучело!</div>
+        <div id="zhora" class="zhora"></div>
+      </div>
+    </section>
+
+    <div id="salonBar" class="salon"></div>
+
+    <nav class="tabs">
+      <button data-tab="proc" class="on">Процедуры</button>
+      <button data-tab="wardrobe">Гардероб</button>
+      <button data-tab="earn">Лайки</button>
+      <button data-tab="top">Топ</button>
+      <button data-tab="about">Курсы</button>
+    </nav>
+    <main id="panel" class="panel"></main>
+  </div>
+
+  <div id="modal" class="modal" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="klava.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
