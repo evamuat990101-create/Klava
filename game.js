@@ -3,6 +3,9 @@
 // Оплата демо, звёзды не списываются.
 (function () {
   const A = window.KlavaArt;
+  // звуки и голоса (sound.js); если файла нет — игра просто молчит
+  const SND = window.KlavaSound || { sfx() { }, voice() { return 0; }, pick() { }, seq() { }, loop() { }, setMuted() { }, isMuted: () => true };
+  const SAL = window.KlavaSalon;
   let TG = null;   // Telegram WebApp, если игра открыта внутри Телеграма (скрипт грузится асинхронно)
   function initTG() {
     const w = window.Telegram && window.Telegram.WebApp;
@@ -109,7 +112,7 @@
     lv: { hair: 0, skin: 0, teeth: 0, nose: 0, eyes: 0 },
     pick: { hairStyle: "nest", hairColor: "#FF8CC4", nose: "pig", glasses: "tape", glassesColor: "#D9A08B", gap: true, outfit: "hoodie_dirty", outfitColor: {}, acc: {} },
     ownedColors: [], ownedOutfits: [], ownedAcc: [], jobs: {}, games: {},
-    scene: "room", ownedScenes: [], zhoraWear: "", ownedZhora: [],
+    scene: "room", ownedScenes: [], zhoraWear: "", ownedZhora: [], makeup: {}, home: null,
     login: { lastDay: null, streak: 0 }, tickets: 0, timeShift: 0,
     refCode: "", refFriends: [], refBy: null,
     seen50: false, seen100: false, course: false, spent: { day: "", stars: 0 }, open: "hair",
@@ -144,6 +147,7 @@
     delete S.salon;
     S.scene = S.scene || "room"; S.ownedScenes = S.ownedScenes || [];
     S.zhoraWear = S.zhoraWear || ""; S.ownedZhora = S.ownedZhora || [];
+    S.makeup = S.makeup || {};
     if (S.pick.cap) S.pick.acc.head = "cap";
     delete S.pick.cap;
     if (S.ownedOutfits.includes("swimsuit")) {
@@ -207,6 +211,7 @@
       gap: st.lv.teeth < 3 ? true : st.pick.gap, nose: st.pick.nose, glasses: st.pick.glasses, glassesColor: st.pick.glassesColor,
       outfit: st.pick.outfit, outfitColor: st.pick.outfitColor[st.pick.outfit], mood: "normal", aura: st.stars,
       head: st.pick.acc.head === "cap" && !st.course ? null : st.pick.acc.head, ears: st.pick.acc.ears, neck: st.pick.acc.neck,
+      makeup: st.makeup,
     }, extra || {});
   }
   function klavaOpts(extra) { return optsOf(S, Object.assign({ mood }, extra || {})); }
@@ -216,12 +221,14 @@
   // Жора: фраза в облачке, подпрыгивает; облачко само прячется через 5 с
   const ZH_SCENE = { room: "Дом! Дом!", salon: "Зоя! Зоя!", kiosk: "Цветочки! Цветочки!", park: "Гулять! Гулять!",
     city: "Москва! Москва!", maldives: "Мальдивы! Мальдивы!", wedding: "Горько! Горько!" };
+  const hungry = () => SAL && SAL.need("food") < 30;
   function zhora(text) {
     const w = wow();
-    const pool = w >= 100 ? ["Клава — икона!", "Саянг!"] : w >= 50 ? ["Клава — красавица!", "Саянг!", "Свадьба!"] : ["Клава — чучело!", "Чучело!", "Кр-р-расота? Нет!"];
+    let pool = w >= 100 ? ["Клава — икона!", "Саянг!"] : w >= 50 ? ["Клава — красавица!", "Саянг!", "Свадьба!"] : ["Клава — чучело!", "Чучело!", "Кр-р-расота? Нет!"];
     pool.push(ZH_SCENE[S.scene] || "Саянг!");
     if (Object.keys(S.jobs).some((id) => !jobLeft(id))) pool.push("Готово! Готово!");
     if (S.zhoraWear) pool.push("Жор-р-ра кр-р-расавчик!");
+    if (hungry()) pool = ["Есть хочу! Есть хочу!", "Есть хочу! Есть хочу!", "Клава, покор-р-рми!"];
     const b = $("zhoraBubble");
     b.textContent = text || pool[Math.floor(Math.random() * pool.length)];
     b.classList.remove("pop", "off"); void b.offsetWidth; b.classList.add("pop");
@@ -230,7 +237,16 @@
     clearTimeout(zhora.h); zhora.h = setTimeout(() => zw.classList.remove("hop"), 700);   // потом снова тихо покачивается
     clearTimeout(zhora.t); zhora.t = setTimeout(() => b.classList.add("off"), 5000);
   }
-  const drawZhora = () => { $("zhora").innerHTML = A.zhoraSVG(S.zhoraWear); };
+  const drawZhora = () => { $("zhora").innerHTML = A.zhoraSVG(S.zhoraWear); markHungry(); };
+  const markHungry = () => document.querySelector(".zhora-wrap").classList.toggle("hungry", !!hungry());
+  // Жора говорит голосом, только когда его потрогали (сам по себе — молча, чтобы не надоедал)
+  const ZH_VOICE = { "Клава — чучело!": "z_chuchelo", "Клава — красавица!": "z_krasavica", "Готово! Готово!": "z_ready",
+    "Горько! Горько!": "z_gorko", "Кр-р-расота!": "z_beauty", "Жор-р-ра кр-р-расавчик!": "z_beauty" };
+  function zhoraTalk(text) {
+    zhora(text);
+    const v = ZH_VOICE[$("zhoraBubble").textContent];
+    if (v) SND.voice(v, 0.15); else SND.sfx("squawk", { rate: 0.95 + Math.random() * 0.15 });
+  }
   // фон сцены перерисовываем только при смене (иначе анимации начинались бы заново)
   function drawScene(fade) {
     const el = $("scene");
@@ -358,6 +374,7 @@
       const p = PROCS.find((x) => x.id === newly[0]);
       toast(newly.length > 1 ? `Зоя закончила ${newly.length} процедуры — забери!` : `${p.icon} ${p.name}: готово — забери у Зои!`);
       zhora("Готово! Готово!"); haptic("success");
+      SND.sfx("ding"); SND.voice("z_ready", 0.5);
     }
     if (sig !== jobsSeen) {
       drawSalon(true);
@@ -611,7 +628,7 @@
     if (li.claimed) return dailyModal();
     S.login = { lastDay: li.d, streak: li.streakToday };
     const amt = LOGIN[li.cycleDay - 1];
-    S.likes += amt;
+    S.likes += amt; SND.sfx("coins");
     let got = `+${amt} ❤️`;
     if (li.cycleDay === 7) { S.tickets = (S.tickets || 0) + 1; got += " и 🎫 билет на Мальдивы"; zhora("Мальдивы! Мальдивы!"); }
     redraw();
@@ -638,9 +655,13 @@
     S.games[id] = { best: Math.max(old, got), plays: ((S.games[id] || {}).plays || 0) + 1 };
     S.likes += got; save();
     if (got >= g.max * 0.5) haptic("success");
-    return { got, best: Math.max(old, got), record: got > old && old > 0, max: g.max };
+    const record = got > old && old > 0;
+    SND.sfx(got >= g.max * 0.5 ? "fanfare" : got > 0 ? "coins" : "sad_trombone", { vol: 0.5 });
+    if (record) SND.voice("k_record", 0.7);
+    return { got, best: Math.max(old, got), record, max: g.max };
   }
   function gameClosed(got) {
+    SND.sfx("whoosh", { vol: 0.4 });
     redraw();
     if (got >= 1) zhora(got >= 30 ? "Кр-р-расота!" : "Лайки! Лайки!");
   }
@@ -714,8 +735,8 @@
 
   function checkMilestones() {
     const w = wow();
-    if (w >= 100 && !S.seen100) { S.seen100 = true; S.seen50 = true; save(); setTimeout(() => milestone(100), 900); zhora("Клава — икона!"); return; }
-    if (w >= 50 && !S.seen50) { S.seen50 = true; save(); setTimeout(() => milestone(50), 900); zhora("Клава — красавица!"); }
+    if (w >= 100 && !S.seen100) { S.seen100 = true; S.seen50 = true; save(); setTimeout(() => { milestone(100); SND.sfx("fanfare"); }, 900); zhora("Клава — икона!"); return; }
+    if (w >= 50 && !S.seen50) { S.seen50 = true; save(); setTimeout(() => { milestone(50); SND.sfx("fanfare"); SND.voice("z_krasavica", 1.2); }, 900); zhora("Клава — красавица!"); }
   }
 
   // ---------------- магазин блёсток (демо) ----------------
@@ -744,11 +765,11 @@
 
   // ---------------- предпросмотр перед покупкой за блёстки ----------------
   // Игрок видит «Сейчас → После», что изменится, цену и сколько останется. Купить — только отсюда.
-  let pendingBuy = null;
+  let pendingBuy = null, pendingYay = true;
   const copyS = () => JSON.parse(JSON.stringify(S));
   // o.cur: "likes" — цена в ❤️ (фоны, Жора), иначе в 💎. before/after — параметры Клавы или готовая картинка (строка)
   function previewBuy(o) {
-    pendingBuy = o.run;
+    pendingBuy = o.run; pendingYay = o.yay !== false;
     const L = o.cur === "likes", have = L ? S.likes : S.glitter, sym = L ? "❤️" : "💎";
     const enough = have >= o.cost;
     const pic = (x) => typeof x === "string" ? x : A.klavaSVG(x);
@@ -769,7 +790,7 @@
     const cost = kind === "rush" ? rushCost(id) : STARS[from];
     previewBuy({
       title: kind === "rush" ? "УСКОРИТЬ ЗОЮ" : "САЛОН НА МАЛЬДИВАХ",
-      before: optsOf(S), after: optsOf(T, { mood: "sparkle" }), cost,
+      before: optsOf(S), after: optsOf(T, { mood: "sparkle" }), cost, yay: false,
       lines: [`${p.icon} <b>${p.name}: ур. ${from} → ${from + 1}</b>`, unl && "Откроется: " + unl, levelNote(id, from + 1),
         `Вау: ${wowOf(S)}% → <b>${wowOf(T)}%</b>`,
         kind === "rush" && FAIL[from] ? `⚠️ Это ускорение работы Зои — провал всё равно возможен (${FAIL[from] * 100}%). Без провала — только Мальдивы.`
@@ -829,6 +850,8 @@
     redraw();
     resultModal(PROCS.find((p) => p.id === id), true, lv, where);
     confetti(); haptic("success");
+    SND.sfx("tada");
+    SND.pick(where === "zoya" ? ["k_thanks1", "k_thanks2", "k_thanks3"] : ["k_thanks1", "k_thanks3"], 0.45);   // Клава говорит «Спасибо!»
   }
 
   // забрать готовую работу у Зои (на высоких уровнях возможен провал)
@@ -838,6 +861,7 @@
     const p = PROCS.find((x) => x.id === id);
     if (Math.random() < FAIL[j.from]) {
       setMood("wide", 2500); zhora("Чучело! Чучело!"); haptic("error"); redraw(); resultModal(p, false, j.from, "zoya");
+      SND.sfx("sad_trombone", { vol: 0.5 }); SND.seq(["k_oops", "zoya_redo"], 0.9);
     } else levelUp(id, "zoya");
   }
 
@@ -853,7 +877,9 @@
         S.jobs[v] = { from: lv, to: lv + 1, startAt: now, endsAt: now + MINS[lv] * MIN };
         jobsSeen = jobSig(); S.open = v;
         toast(`${p.icon} ${p.name}: Зоя взялась! Готово через ${minText(MINS[lv])}`);
-        zhora("Зоя! Зоя!"); haptic("light"); redraw(); break;
+        zhora("Зоя! Зоя!"); haptic("light"); redraw();
+        SND.sfx("magic", { vol: 0.5 }); if (Math.random() < 0.4) SND.voice("zoya_power", 0.3);   // «Красота — страшная сила!»
+        break;
       }
       case "maldives": if (S.lv[v] < 10 && !S.jobs[v]) previewLevel(v, "maldives"); break;
       case "rush": if (S.jobs[v] && jobLeft(v)) previewLevel(v, "rush"); else collect(v); break;
@@ -870,7 +896,12 @@
           run: () => { if (spend(starCost())) { S.stars++; setMood("sparkle", 2500); zhora("Сияешь!"); toast("★ " + S.stars + " · " + starTitle(S.stars)); redraw(); } } });
         break;
       }
-      case "confirmBuy": { const f = pendingBuy; pendingBuy = null; closeModal(); if (f) f(); break; }
+      case "confirmBuy": {
+        const f = pendingBuy, yay = pendingYay, had = S.likes + S.glitter * 1e6; pendingBuy = null; closeModal();
+        if (f) f();
+        if (S.likes + S.glitter * 1e6 < had) { SND.sfx("kaching"); if (yay) SND.voice("k_yay", 0.35); }   // купила — «Ура! Это мне?!»
+        break;
+      }
       case "needGl": shop(+v); break;
       case "hairStyle": if (el.classList.contains("locked")) return toast("Откроется на этом уровне волос"); S.pick.hairStyle = v; redraw(); break;
       case "hairColor": {
@@ -887,7 +918,7 @@
       case "nose": if (el.classList.contains("locked")) return toast("Ещё рано — прокачай нос"); S.pick.nose = v; redraw(); break;
       case "glasses": if (el.classList.contains("locked")) return toast("Ещё рано — прокачай глаза"); S.pick.glasses = v; redraw(); break;
       case "frame": S.pick.glassesColor = v; redraw(); break;
-      case "wear": S.pick.outfit = v; setMood("happy", 1200); redraw(); break;
+      case "wear": S.pick.outfit = v; setMood("happy", 1200); SND.sfx("pop", { vol: 0.5 }); redraw(); break;
       case "buyOutfit": {
         const o = OUTFITS.find((x) => x.id === v);
         previewBuy({ title: "ПРИМЕРКА", before: optsOf(S), after: optsOf(S, { outfit: o.id, outfitColor: S.pick.outfitColor[o.id] || o.def, mood: "happy" }), cost: o.price,
@@ -905,10 +936,10 @@
           run: () => { if (spend(a.price)) { S.ownedAcc.push(v); S.pick.acc[a.slot] = a.kind; setMood("sparkle", 2000); toast("«" + a.name + "» — навсегда в гардеробе"); redraw(); } } });
         break;
       }
-      case "play": KG.open(v); break;
+      case "play": SND.sfx("whoosh"); KG.open(v); break;
       case "goGames": closeModal(); tab = "games"; drawPanel(); break;
       case "wtab": wtab = v; drawPanel(); break;
-      case "scene": S.scene = v; drawScene(true); setMood("happy", 1200); zhora(); redraw(); break;
+      case "scene": S.scene = v; drawScene(true); setMood("happy", 1200); zhora(); SND.sfx("magic", { vol: 0.5 }); redraw(); break;
       case "buyScene": {
         const sc = KS.LIST.find((x) => x.id === v);
         previewBuy({ title: "НОВЫЙ ФОН", cur: "likes", cost: sc.price, before: stageMock(S.scene), after: stageMock(sc.id),
@@ -917,7 +948,7 @@
             zhora(ZH_SCENE[sc.id]); confetti(); haptic("success"); toast(`«${sc.name}» — навсегда твой фон`); redraw(); } } });
         break;
       }
-      case "zwear": S.zhoraWear = v; drawZhora(); zhora("Жор-р-ра кр-р-расавчик!"); redraw(); break;
+      case "zwear": S.zhoraWear = v; drawZhora(); zhora("Жор-р-ра кр-р-расавчик!"); SND.sfx("squawk"); redraw(); break;
       case "zoff": S.zhoraWear = ""; drawZhora(); redraw(); break;
       case "buyZhora": {
         const z = ZHORA_WEAR.find((x) => x.id === v);
@@ -945,6 +976,7 @@
       }
       case "courseDemo": S.course = true; S.pick.acc.head = "cap"; S.likes += 5000; closeModal(); toast("Бонус за курс: кепка режиссёра, «Автор» и 5 000 ❤️"); redraw(); break;
       case "reset": if (confirm("Сбросить прототип к «Чучелу»?")) { S = fresh(); closeModal(); tab = "proc"; announced.clear(); drawScene(true); drawZhora(); redraw(); zhora("Клава — чучело!"); } break;
+      case "beauty": closeModal(); SAL.open(v || "makeup"); break;
       case "pack": confirmPack(+v, false); break;
       case "packSure": confirmPack(+v, true); break;
       case "pay": { const p = PACKS[+v]; S.glitter += p.gl; S.spent.stars += p.stars; closeModal(); toast(`+${fmt(p.gl)} 💎`); redraw(); break; }
@@ -957,20 +989,25 @@
     const t = e.target.closest("[data-act]");
     if (t && !t.disabled) { act(t.dataset.act, t.dataset.v, t); return; }
     const tb = e.target.closest(".tabs button");
-    if (tb) { tab = tb.dataset.tab; drawPanel(); }
+    if (tb && tb.dataset.tab === "beauty") { SAL.open("makeup"); return; }
+    if (tb) { tab = tb.dataset.tab; SND.sfx("click", { vol: 0.3 }); drawPanel(); }
   });
   document.addEventListener("change", (e) => {
     if (e.target.dataset.act === "gap") { S.pick.gap = e.target.checked; redraw(); }
   });
   $("glitterBtn").addEventListener("click", () => shop(0));
-  $("zhora").addEventListener("click", () => { zhora(); haptic("light"); });
-  $("klava").addEventListener("click", (e) => { setMood("happy", 1200); hearts(e.clientX, e.clientY); haptic("light"); });
+  // голодный Жора по нажатию зовёт домой — покормить
+  $("zhora").addEventListener("click", () => { if (hungry()) { zhora("Есть хочу! Есть хочу!"); SND.sfx("squawk"); SAL.open("home"); return; } zhoraTalk(); haptic("light"); });
+  $("klava").addEventListener("click", (e) => { setMood("happy", 1200); hearts(e.clientX, e.clientY); haptic("light"); SND.sfx("smooch", { vol: 0.4, rate: 0.95 + Math.random() * 0.2 }); });
+  const drawSound = () => { $("soundBtn").textContent = SND.isMuted() ? "🔇" : "🔊"; };
+  $("soundBtn").addEventListener("click", () => { SND.setMuted(!SND.isMuted()); drawSound(); if (!SND.isMuted()) SND.sfx("pop"); toast(SND.isMuted() ? "Звук выключен" : "Звук включён"); });
   $("sceneBtn").addEventListener("click", () => { tab = "wardrobe"; wtab = "scenes"; drawPanel(); });
 
   setInterval(() => {
     updateJobs();
     if (tab === "earn") updateEarn();
     markDaily();
+    markHungry();
   }, 500);
   // Жора иногда сам что-нибудь говорит
   setInterval(() => { if ($("modal").hidden && !inGame() && !document.hidden && Math.random() < 0.6) zhora(); }, 11000);
@@ -981,7 +1018,16 @@
     if (b) b.classList.toggle("dot", !loginInfo().claimed);
   }
 
-  KG.init({ toast, haptic, confetti, tg: () => TG, onEnd: gameEnd, onClose: gameClosed });
+  // в играх каждое касание ещё и звучит
+  const gameHaptic = (k) => { haptic(k); SND.sfx(k === "error" ? "boing" : k === "success" ? "sparkle" : "pop", { vol: 0.45, rate: 0.9 + Math.random() * 0.3 }); };
+  KG.init({ toast, haptic: gameHaptic, confetti, tg: () => TG, onEnd: gameEnd, onClose: gameClosed });
+  SAL.init({
+    S: () => S, save, toast, haptic, confetti, tg: () => TG, wow,
+    opts: (extra) => optsOf(S, extra), spendLikes, addLikes: (n) => { S.likes += n; save(); },
+    dayKey: () => dayIdx(clock()),
+    onClose: () => { SND.sfx("whoosh", { vol: 0.4 }); markHungry(); redraw(); },
+  });
+  drawSound();
   initTG();
   if (TEST) { const m = /[?&]ref=([A-Za-z0-9]+)/.exec(location.search); if (m) checkInvite("ref_" + m[1]); }
   drawZhora();
@@ -990,7 +1036,7 @@
   redraw();
   updateJobs();
   markDaily();
-  zhora(wow() >= 50 ? undefined : "Клава — чучело!");
+  zhora(hungry() ? "Есть хочу! Есть хочу!" : wow() >= 50 ? undefined : "Клава — чучело!");
   if (!loginInfo().claimed) setTimeout(() => { if ($("modal").hidden) dailyModal(); }, 500);
   if (migrateNote) setTimeout(() => toast(migrateNote), 900);
 })();

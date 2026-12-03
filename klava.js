@@ -42,24 +42,98 @@
     return g;
   }
 
-  function lashes(cx, cy, side) {
+  // ресницы: natural — 3 штуки (как в сериале), long — 6 подлиннее, doll — 7 длинных + нижние
+  const LASH = { natural: [[128, 150, 170], 32, 9], long: [[112, 126, 140, 154, 168, 181], 44, 8], doll: [[100, 114, 128, 142, 156, 170, 184], 52, 8] };
+  function lashes(cx, cy, side, style, col, r) {
+    const [angs, L, w] = LASH[style] || LASH.natural;
+    const r0 = (r || 66) + 4;
     let g = "";
-    for (const a of (side > 0 ? [128, 150, 170] : [52, 30, 10])) {
-      const ca = Math.cos(a * Math.PI / 180), sa = Math.sin(a * Math.PI / 180);
-      const x1 = cx + 70 * ca, y1 = cy - 70 * sa, x2 = cx + 102 * ca, y2 = cy - 102 * sa - 6;
-      g += P(`M ${x1.toFixed(1)},${y1.toFixed(1)} Q ${((x1 + x2) / 2 + (side > 0 ? -6 : 6)).toFixed(1)},${((y1 + y2) / 2).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`, "none", "#1E1418", 9);
-    }
+    const one = (a0, len, sw, down) => {
+      const a = (side > 0 ? a0 : 180 - a0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      const x1 = cx + r0 * ca, y1 = cy - r0 * sa, x2 = cx + (r0 + len) * ca, y2 = cy - (r0 + len) * sa + (down ? 4 : -6);
+      return P(`M ${x1.toFixed(1)},${y1.toFixed(1)} Q ${((x1 + x2) / 2 + (side > 0 ? -6 : 6)).toFixed(1)},${((y1 + y2) / 2).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`, "none", col || "#1E1418", sw);
+    };
+    for (const a of angs) g += one(a, L, w);
+    if (style === "doll") for (const a of [208, 224, 240]) g += one(a, 20, 6, true);
     return g;
   }
 
   // ---------------- брови ----------------
-  function brows(neat) {
+  function brows(neat, col) {
     if (!neat) {   // густые неровные, с торчащими волосками (этап 0)
-      return P("M 222,352 Q 285,312 352,342", "none", "#4A2E22", 30) + P("M 432,342 Q 499,312 562,352", "none", "#4A2E22", 25)
-        + P("M 236,338 L 228,322", "none", "#4A2E22", 7) + P("M 548,334 L 560,318", "none", "#4A2E22", 7)
-        + P("M 300,322 L 296,306", "none", "#4A2E22", 6);
+      const c = col || "#4A2E22";
+      return P("M 222,352 Q 285,312 352,342", "none", c, 30) + P("M 432,342 Q 499,312 562,352", "none", c, 25)
+        + P("M 236,338 L 228,322", "none", c, 7) + P("M 548,334 L 560,318", "none", c, 7)
+        + P("M 300,322 L 296,306", "none", c, 6);
     }
-    return P("M 226,350 Q 285,318 350,338", "none", "#5C3B2A", 17) + P("M 434,338 Q 499,318 558,350", "none", "#5C3B2A", 17);
+    const c = col || "#5C3B2A";
+    return P("M 226,350 Q 285,318 350,338", "none", c, 17) + P("M 434,338 Q 499,318 558,350", "none", c, 17);
+  }
+
+  // ---------------- макияж (Салон Клавы) ----------------
+  // m: {lips, gloss, shadow, liner:{s,c}, lashes:{s,c}, blush, brows, paint:[{c,w,d}], stickers:[{k,x,y,s,r}]}
+  let gid = 0;   // сквозной счётчик: на странице сразу несколько SVG Клавы, id градиентов не должны совпадать
+  const eyeR = (mood) => mood === "wide" ? 74 : mood === "sparkle" ? 70 : 66;
+
+  // тени: купол над глазом с чётким верхом (как в плоском стиле сериала) и растушёванным низом
+  function eyeShadow(cx, cy, col) {
+    const id = "es" + (++gid);
+    return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${cy - 110}" x2="0" y2="${cy + 16}">`
+      + `<stop offset="0" stop-color="${col}" stop-opacity="0.92"/><stop offset="0.6" stop-color="${col}" stop-opacity="0.8"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient>`
+      + `<path d="M ${cx - 106},${cy + 16} C ${cx - 108},${cy - 84} ${cx - 50},${cy - 110} ${cx},${cy - 110} C ${cx + 50},${cy - 110} ${cx + 108},${cy - 84} ${cx + 106},${cy + 16} Z" fill="url(#${id})"/>`;
+  }
+  // подводка: тонкая / стрелка / жирная, по верхнему краю глаза
+  function liner(cx, cy, side, r, mood, st, col) {
+    const w = st === "bold" ? 16 : 8, ox = side > 0 ? -1 : 1;   // наружу: у левого глаза — влево
+    let g, x0, y0;
+    if (mood === "happy") {
+      g = P(`M ${cx - 46},${cy + 14} Q ${cx},${cy - 42} ${cx + 46},${cy + 14}`, "none", col, 13 + (st === "bold" ? 8 : 3));
+      x0 = cx + ox * 44; y0 = cy + 10;
+    } else {
+      g = `<path d="M ${cx - r - 3},${cy} A ${r + 3} ${r + 3} 0 0 1 ${cx + r + 3},${cy}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+      x0 = cx + ox * (r + 2); y0 = cy - 6;
+    }
+    if (st === "cat") g += `<path d="M ${x0},${y0 - 12} L ${x0 + ox * 50},${y0 - 38} L ${x0 + ox * 2},${y0 + 10} Z" fill="${col}" stroke="${col}" stroke-width="5" stroke-linejoin="round"/>`;
+    return g;
+  }
+  // губы поверх рта — под каждую из трёх улыбок; gloss — блики (без цвета — прозрачный блеск)
+  function lips(lv, col, gloss) {
+    const fill = col || "#FF9EBB", op = col ? 1 : 0.4, st = col ? `stroke="${OL}" stroke-width="6" stroke-linejoin="round"` : "";
+    let sh, hl;
+    if (lv <= 5) {
+      sh = ["M 312,613 C 345,608 372,621 384,628 Q 392,622 400,628 C 412,621 439,608 472,613 Q 392,668 312,613 Z"];
+      hl = [[424, 627, 12, 3.5], [362, 627, 7, 2.5]];
+    } else if (lv <= 9) {
+      sh = ["M 296,606 C 326,590 362,588 382,598 Q 392,604 402,598 C 422,588 458,590 488,606 Q 392,632 296,606 Z",
+        "M 300,608 Q 392,714 484,608 Q 392,750 300,608 Z"];
+      hl = [[414, 672, 17, 4.5], [356, 603, 9, 3]];
+    } else {
+      sh = ["M 300,613 C 330,598 364,596 384,604 Q 392,608 400,604 C 420,596 456,598 488,613 Q 392,628 300,613 Z",
+        "M 302,614 Q 394,714 486,614 Q 394,688 302,614 Z"];
+      hl = [[418, 657, 15, 3.5], [356, 607, 9, 2.5]];
+    }
+    let g = sh.map((d) => `<path d="${d}" fill="${fill}" fill-opacity="${op}" ${st}/>`).join("");
+    if (lv <= 5 && col) g += P("M 314,614 Q 392,668 470,614", "none", OL, 6);
+    if (gloss) for (const [x, y, rx, ry] of hl) g += E(x, y, rx, ry, "#FFFFFF", "none", 0, `opacity="0.85" transform="rotate(-8 ${x} ${y})"`);
+    return g;
+  }
+  // наклейки: сердце, звезда, страз, бабочка, цветок, блёстка. Рисуются в своей рамке −20..20.
+  function sticker(k, x, y, s, rot) {
+    let d = "";
+    if (k === "heart") d = P("M 0,16 C -26,-2 -20,-20 -8,-18 Q -2,-17 0,-9 Q 2,-17 8,-18 C 20,-20 26,-2 0,16 Z", "#FF4F8B", OL, 3.5) + E(-9, -9, 4, 2.6, "#FFFFFF", "none", 0, 'opacity="0.85" transform="rotate(-30 -9 -9)"');
+    else if (k === "star") { let p = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 8 : 19; p += (i ? " L " : "M ") + (r * Math.cos(a)).toFixed(1) + "," + (r * Math.sin(a)).toFixed(1); } d = P(p + " Z", "#FFD84D", OL, 3.5) + C(-4, -5, 2.5, "#FFFFFF", "none", 0); }
+    else if (k === "gem") d = P("M 0,-16 L 14,-4 L 0,16 L -14,-4 Z", "#BFEFFF", OL, 3) + P("M -14,-4 L 14,-4 M -6,-4 L 0,16 L 6,-4 M -6,-4 L 0,-16 L 6,-4", "none", "#7FC8E8", 2) + sparkle(9, -12, 6);
+    else if (k === "butterfly") d = P("M 0,0 C -10,-22 -26,-16 -20,-2 C -26,10 -10,18 0,4 C 10,18 26,10 20,-2 C 26,-16 10,-22 0,0 Z", "#B79CF0", OL, 3) + P("M 0,-8 L 0,10", "none", OL, 4) + C(-12, -6, 3, "#FFFFFF", "none", 0) + C(12, -6, 3, "#FFFFFF", "none", 0);
+    else if (k === "flower") { for (let i = 0; i < 5; i++) { const a = i * 1.2566 - Math.PI / 2; d += C((11 * Math.cos(a)).toFixed(1), (11 * Math.sin(a)).toFixed(1), 8, "#FF9FC4", OL, 2.5); } d += C(0, 0, 6.5, "#FFD166", OL, 2.5); }
+    else d = sparkle(0, 0, 16);
+    return `<g transform="translate(${x} ${y}) rotate(${rot || 0}) scale(${(s || 40) / 40})">${d}</g>`;
+  }
+  // кисть: свободные мазки, обрезанные по овалу лица
+  function paint(list) {
+    if (!list || !list.length) return "";
+    const id = "pc" + (++gid);
+    return `<clipPath id="${id}"><ellipse cx="392" cy="455" rx="262" ry="270"/></clipPath><g clip-path="url(#${id})" opacity="0.88">`
+      + list.map((p) => `<path d="${p.d}" fill="none" stroke="${p.c}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`).join("") + "</g>";
   }
 
   // ---------------- кожа ----------------
@@ -414,18 +488,27 @@
       g.push(P(`M ${x + (x < 400 ? 12 : -12)},445 Q ${x},470 ${x + (x < 400 ? 12 : -12)},498`, "none", SKIN_D, 7));
     }
     g.push(E(392, 455, 262, 270, SKIN));
+    const m = o.makeup || {};
     for (const cx of [232, 552]) {
-      g.push(E(cx, 590, 58, 30, CHEEK, "none", 0, 'opacity="0.9"'));
+      // румяна меняют цвет щёк, веснушки всегда остаются сверху
+      g.push(m.blush ? E(cx, 588, 66, 36, m.blush, "none", 0, 'opacity="0.78"') : E(cx, 590, 58, 30, CHEEK, "none", 0, 'opacity="0.9"'));
       for (const [dx, dy] of [[-24, -6], [-6, 8], [12, -8], [26, 6]]) g.push(C(cx + dx, 590 + dy, 4.5, FRECK, "none", 0));
     }
     for (const [dx, dy] of [[-30, -48], [-14, -58], [16, -56], [32, -46]]) g.push(C(392 + dx, 560 + dy, 3.5, FRECK, "none", 0));
     g.push(skinLayer(o.skinLv));
-    const mood = o.mood || "normal";
+    g.push(paint(m.paint));
+    const mood = o.mood || "normal", er = eyeR(mood);
+    if (m.shadow) g.push(eyeShadow(285, 458, m.shadow) + eyeShadow(499, 458, m.shadow));
     g.push(eye(285, 458, mood) + eye(499, 458, mood));
-    if (o.skinLv >= 6 && mood !== "happy") g.push(lashes(285, 458, 1) + lashes(499, 458, -1));
-    g.push(brows(o.skinLv >= 2));
+    if (m.liner) g.push(liner(285, 458, 1, er, mood, m.liner.s, m.liner.c) + liner(499, 458, -1, er, mood, m.liner.s, m.liner.c));
+    if (mood !== "happy") {
+      if (m.lashes) g.push(lashes(285, 458, 1, m.lashes.s, m.lashes.c, er) + lashes(499, 458, -1, m.lashes.s, m.lashes.c, er));
+      else if (o.skinLv >= 6) g.push(lashes(285, 458, 1) + lashes(499, 458, -1));
+    }
+    g.push(brows(o.skinLv >= 2, m.brows));
     g.push(nose(o.nose));
     g.push(mouth(o.teethLv, o.gap, null));
+    if (m.lips || m.gloss) g.push(lips(o.teethLv, m.lips, m.gloss));
     const hides = o.head === "cap" || o.head === "hat";   // кепка и шляпа закрывают гнездо
     if (o.hairStyle === "nest") { g.push(hairShortFront(hc, hd, hl, true)); if (!hides) g.push(nest(hc, hd)); }
     else if (long) g.push(hairLongFront(hc, hd, hl, o.hairStyle === "hollywood"));
@@ -433,10 +516,85 @@
     if (o.ears) g.push(earrings(o.ears));
     g.push(glasses(o.glasses, o.glassesColor));
     g.push(glow(o.skinLv));
+    if (m.stickers) for (const s of m.stickers) g.push(sticker(s.k, s.x, s.y, s.s, s.r));
     if (o.head === "cap") g.push(directorCap());
     else if (o.head) g.push(headwear(o.head, o.hairStyle === "nest"));
-    const defs = `<defs><radialGradient id="aura"><stop offset="0" stop-color="#FFE9A8" stop-opacity="0.95"/><stop offset="0.6" stop-color="#FFD1EA" stop-opacity="0.5"/><stop offset="1" stop-color="#FFD1EA" stop-opacity="0"/></radialGradient></defs>`;
-    return `<svg viewBox="-110 -170 1004 1490" xmlns="http://www.w3.org/2000/svg">${defs}${g.join("")}</svg>`;
+    return `<svg viewBox="${o.view || VIEW}" xmlns="http://www.w3.org/2000/svg">${AURA_DEFS}${g.join("")}</svg>`;
+  }
+  const VIEW = "-110 -170 1004 1490";
+  const AURA_DEFS = `<defs><radialGradient id="aura"><stop offset="0" stop-color="#FFE9A8" stop-opacity="0.95"/><stop offset="0.6" stop-color="#FFD1EA" stop-opacity="0.5"/><stop offset="1" stop-color="#FFD1EA" stop-opacity="0"/></radialGradient></defs>`;
+
+  // ---------------- Клава со спины (для поворота на 360°) ----------------
+  // Рисуем как видит зритель за её спиной: всё несимметричное (бантик, гнездо с палочкой) отражено.
+  const MIRROR = (s) => `<g transform="translate(784 0) scale(-1 1)">${s}</g>`;
+  function torsoBack(kind, color) {
+    if (kind === "hoodie_dirty" || kind === "hoodie") {
+      const h = color || "#B9A3E6", hd = shade(h, -0.12);
+      let g = P(BODY, h) + P("M 262,846 Q 248,992 392,1016 Q 536,992 522,846 Q 392,884 262,846 Z", hd)
+        + P("M 300,880 Q 392,990 484,880", "none", shade(h, -0.22), 6) + P("M 132,1280 L 652,1280", "none", hd, 12);
+      if (kind === "hoodie_dirty") for (const [x, y, r] of [[240, 1100, 14], [520, 1180, 10], [300, 1230, 7]]) g += C(x, y, r, "#C9A27A", "none", 0, 'opacity="0.7"');
+      return g;
+    }
+    if (kind === "sweater") {
+      const s = color || "#F1E4C8", sd = shade(s, -0.14);
+      let g = P(BODY, s) + P("M 316,842 Q 392,872 468,842", "none", sd, 14) + P("M 128,1280 L 656,1280", "none", sd, 10);
+      for (const x of [250, 330, 454, 534]) g += P(`M ${x},940 q 16,28 0,56 t 0,56 t 0,56 t 0,56 t 0,56 t 0,56`, "none", sd, 6);
+      return g;
+    }
+    if (kind === "blazer" || kind === "leather") {
+      const j = kind === "leather" ? "#2C2933" : (color || "#E9B9AE"), jl = kind === "leather" ? "#47414F" : shade(j, 0.18);
+      return P(BODY, j) + P("M 296,842 Q 392,890 488,842 L 476,826 Q 392,866 308,826 Z", jl, OL, 7)
+        + P("M 392,960 L 392,1320", "none", shade(j, -0.18), 6) + P("M 392,1220 L 392,1320", "none", OL, 6);
+    }
+    if (kind === "polka") {
+      const c = color || "#E84F5E";
+      let g = P(BODY, c);
+      for (let y = 940, r = 0; y < 1320; y += 62, r++)
+        for (let x = 170 + (r % 2) * 40; x < 640; x += 80) g += C(x, y, 13, "#FFFFFF", "none", 0);
+      return g + P("M 330,846 Q 392,872 454,846", "none", "#FFFFFF", 14) + P("M 330,846 Q 392,872 454,846", "none", OL, 5);
+    }
+    return torso(kind, color);   // платья и сарафан симметричные — спина как перед
+  }
+  function klavaBackSVG(o) {
+    const hc = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor;
+    const hd = shade(hc, -0.2), hl = shade(hc, 0.4);
+    const long = ["long", "waves", "hollywood"].includes(o.hairStyle);
+    const g = [];
+    if (o.aura > 0) g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
+    g.push(torsoBack(o.outfit, o.outfitColor));
+    g.push(`<rect x="322" y="660" width="140" height="196" rx="10" fill="${SKIN}" stroke="${OL}" stroke-width="${SW}"/>`);
+    for (const x of [122, 662]) g.push(E(x, 470, 40, 58, SKIN) + P(`M ${x + (x < 400 ? -12 : 12)},445 Q ${x},470 ${x + (x < 400 ? -12 : 12)},498`, "none", SKIN_D, 7));
+    // затылок: волосы закрывают всю голову; пряди расходятся от макушки
+    const crownStrands = (y) => [[300, 262, 0], [484, 522, 0], [210, 150, 60], [574, 634, 60], [392, 392, 30]]
+      .map(([qx, ex, dy]) => P(`M 392,96 Q ${qx},290 ${ex},${y - dy}`, "none", hd, 6)).join("");
+    if (long) {
+      g.push(hairLongBack(hc, hd, hl, o.hairStyle !== "long"));
+      // со спины волосы — сплошной занавес: закрываем вырез между прядями, низ — зубчиками как у боковых
+      const zz = "L 640,1110 L 604,1132 L 568,1106 L 532,1136 L 496,1106 L 460,1136 L 424,1106 L 392,1136 L 360,1106 L 324,1136 L 288,1106 L 252,1136 L 216,1106 L 180,1132 L 144,1110";
+      g.push(`<path d="M 166,760 L 618,760 ${zz} Z" fill="${hc}"/>` + P(`M 640,1110 ${zz.slice(11)}`));
+      g.push(crownStrands(1080));
+      g.push(P("M 250,150 Q 392,96 534,150", "none", hl, 16) + P("M 300,210 Q 392,180 484,210", "none", hl, 10));
+      if (o.hairStyle === "hollywood") for (const [x, y] of [[574, 250], [548, 226], [520, 206]]) g.push(C(x, y, 15, "#FFFDF7", OL, 5));
+    } else {
+      g.push(P("M 205,772 Q 160,792 110,782 Q 50,770 46,700 L 54,430 C 62,198 214,38 392,38 C 570,38 722,198 730,430 L 738,700 Q 734,770 674,782 Q 624,792 579,772 Q 392,804 205,772 Z", hc));
+      g.push(crownStrands(740));
+      for (const s of ["M 84,520 Q 76,640 96,742", "M 700,520 Q 708,640 688,742"]) g.push(P(s, "none", hd, 6));
+      if (o.hairStyle !== "nest") g.push(P("M 250,130 Q 392,80 534,130", "none", hl, 16) + P("M 290,190 Q 392,160 494,190", "none", hl, 10));
+      else {
+        const id = "rb" + (++gid);   // отросшие тёмные корни у «чучела»
+        g.push(`<clipPath id="${id}"><path d="M 54,430 C 62,198 214,38 392,38 C 570,38 722,198 730,430 Z"/></clipPath><g clip-path="url(#${id})"><path d="M 40,250 C 200,150 300,190 392,190 C 484,190 584,150 744,250 L 744,0 L 40,0 Z" fill="#5A3A2E"/></g>`);
+        g.push(P("M 54,430 C 62,198 214,38 392,38 C 570,38 722,198 730,430", "none", OL, 9));
+      }
+      g.push(C(392, 112, 14, "none", hd, 5));   // макушка-завиток
+    }
+    const hides = o.head === "cap" || o.head === "hat";
+    if (o.hairStyle === "nest" && !hides) g.push(MIRROR(nest(hc, hd)));
+    if (o.head === "cap") g.push(P("M 130,330 C 120,60 664,60 654,330 Q 392,300 130,330 Z", "#2B2230", OL, 9)
+      + P("M 392,112 L 392,300 M 260,140 Q 300,220 296,316 M 524,140 Q 484,220 488,316", "none", "#3B3242", 6)
+      + P("M 336,322 Q 392,252 448,322 Q 392,310 336,322 Z", hc, OL, 6) + P("M 340,316 L 444,316", "none", "#E8B931", 7)
+      + C(392, 108, 10, "#3B3242", OL, 5));
+    else if (o.head) g.push(MIRROR(headwear(o.head, o.hairStyle === "nest")));
+    return `<svg viewBox="${o.view || VIEW}" xmlns="http://www.w3.org/2000/svg">${AURA_DEFS}${g.join("")}</svg>`;
   }
 
   // ---------------- Жора ----------------
@@ -476,5 +634,5 @@
     </svg>`;
   }
 
-  window.KlavaArt = { klavaSVG, zhoraSVG, shade };
+  window.KlavaArt = { klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker };
 })();

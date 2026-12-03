@@ -404,3 +404,138 @@ body.gs-on .scene * { animation-play-state: paused; }           /* во врем
 .gs-card .sub { font-size: 14px; margin: 4px 0; }
 .gs-got { font-family: "Mont"; font-weight: 900; font-size: 46px; color: var(--pink); margin: 2px 0; line-height: 1.1; }
 .gs-rec { font-weight: 800; color: #B7791F; margin: 6px 0; font-size: 15px; animation: pop .5s ease; }
+
+/* ================= Салон Клавы (отдельное окно) ================= */
+.scene-btn.snd { bottom: 54px; }
+.tabs button { font-size: 9.8px; letter-spacing: -.3px; }
+.tabs button.beauty { background: linear-gradient(#FFFFFF, #FFE0EF); }
+.tabs button.beauty.on { background: var(--pink); }
+/* голодный Жора: значок миски над ним */
+.zhora-wrap.hungry::after { content: "🍽"; position: absolute; top: -8px; left: 50px; font-size: 18px; animation: pulse 1.2s ease-in-out infinite; pointer-events: none; }
+
+.gs.sl { background: radial-gradient(circle at 50% 18%, #FFFFFF 0, #FFE6F2 45%, #FFD3E8 100%); }
+.sl-title { flex: 1; min-width: 0; text-align: center; font-family: "Mont"; font-weight: 900; font-size: 16px; color: var(--pink); letter-spacing: .3px; white-space: nowrap; }
+.sl-modes { display: flex; gap: 6px; margin-top: 10px; }
+.sl-modes button { flex: 1; border: 2.5px solid var(--dark); background: #fff; border-radius: 12px; padding: 6px 4px; font-weight: 800; font-size: 13px;
+  display: flex; align-items: center; justify-content: center; gap: 5px; box-shadow: 0 3px 0 var(--dark); }
+.sl-modes button i { font-style: normal; font-size: 17px; }
+.sl-modes button.on { background: var(--pink); color: #fff; }
+.sl-modes button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--dark); }
+.sl-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.sl-tip { text-align: center; font-size: 12px; color: var(--ink2); font-weight: 600; }
+
+/* косметичка */
+.sl-face { flex: 1 1 auto; min-height: 180px; position: relative; background: radial-gradient(circle at 50% 40%, #FFFFFF, #FFE9F3 70%);
+  border: 3px solid var(--dark); border-radius: 22px; overflow: hidden; touch-action: none; cursor: crosshair; }
+.sl-face svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sl-bag { flex: 0 0 auto; display: flex; gap: 5px; overflow-x: auto; padding: 2px 1px 4px; scrollbar-width: none; }
+.sl-bag::-webkit-scrollbar { display: none; }
+.sl-bag button { flex: 0 0 auto; width: 60px; border: 2px solid var(--dark); background: #fff; border-radius: 12px; padding: 4px 2px 5px;
+  font-weight: 700; font-size: 10.5px; display: flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; }
+.sl-bag button i { font-style: normal; font-size: 20px; line-height: 1.2; }
+.sl-bag button.on { background: var(--pink); color: #fff; transform: translateY(-2px); box-shadow: 0 3px 0 var(--dark); }
+/* высота постоянная — чтобы панель инструментов не прыгала при смене кисточки */
+.sl-opts { flex: 0 0 auto; height: 122px; background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 8px;
+  display: flex; flex-direction: column; justify-content: center; gap: 7px; }
+.sl-pal { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; }
+.sl-pal button { width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid var(--dark); padding: 0; transition: transform .15s; }
+.sl-pal button.on { transform: scale(1.14); box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px var(--pink); }
+.sl-st { display: flex; gap: 6px; }
+.sl-st.wrap { flex-wrap: wrap; }
+.sl-st.wrap button { flex: 1 1 22%; font-size: 11.5px; padding: 6px 2px; }
+.sl-st button { flex: 1; border: 2px solid var(--dark); background: #fff; border-radius: 10px; padding: 6px 4px; font-weight: 700; font-size: 12.5px; white-space: nowrap;
+  display: flex; align-items: center; justify-content: center; gap: 5px; }
+.sl-st button.on { background: var(--dark); color: #fff; }
+.sl-st .sz { display: inline-block; border-radius: 50%; border: 1.5px solid var(--dark); flex: 0 0 auto; }
+.sl-stk { display: flex; gap: 6px; justify-content: center; }
+.sl-stk button { width: 46px; height: 46px; border: 2px solid var(--dark); background: #fff; border-radius: 12px; padding: 3px; }
+.sl-stk button svg { width: 100%; height: 100%; display: block; }
+.sl-stk button.on { background: #FFE0EF; box-shadow: 0 0 0 2.5px var(--pink); }
+.sl-acts { flex: 0 0 auto; display: flex; gap: 6px; }
+.sl-b { flex: 1; padding: 10px 4px; font-size: 14px; box-shadow: 0 3px 0 var(--dark); white-space: nowrap; }
+.sl-b.go { background: var(--pink); color: #fff; }
+.sl-b:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--dark); }
+.sl-brush { position: fixed; left: 0; top: 0; z-index: 46; font-size: 36px; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(46, 37, 48, .35)); }
+
+/* 360° */
+.sl-360 { flex: 1; min-height: 0; position: relative; display: flex; justify-content: center; align-items: flex-end;
+  border: 3px solid var(--dark); border-radius: 22px; overflow: hidden; touch-action: none; cursor: grab;
+  background: radial-gradient(ellipse 60% 75% at 50% 30%, #FFFFFF 0, #FFF0F7 45%, #FFD9EB 100%); }
+.sl-360::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 16%; background: linear-gradient(#F7C6DD, #EFB0CF); border-top: 3px solid var(--dark); }
+.sl-pod { position: absolute; left: 50%; bottom: 2.5%; height: 12%; aspect-ratio: 300 / 74; transform: translateX(-50%); }
+.sl-pod svg { width: 100%; height: 100%; display: block; }
+.sl-turn { position: relative; height: 82%; aspect-ratio: 1004 / 1490; margin-bottom: 11.2%; will-change: transform; }
+.sl-side { position: absolute; inset: 0; }
+.sl-side svg { width: 100%; height: 100%; display: block; }
+.sl-side.back, .sl-turn.bk .sl-side.front { display: none; }
+.sl-turn.bk .sl-side.back { display: block; }
+
+/* дом */
+.sl-needs { display: flex; gap: 8px; flex: 0 0 auto; }
+.need { flex: 1; min-width: 0; }
+.need span { font-size: 12px; font-weight: 800; }
+.nbar { height: 13px; background: var(--dark); border-radius: 999px; padding: 2px; margin-top: 2px; }
+.nbar i { display: block; height: 100%; border-radius: 999px; transition: width .7s ease; }
+.nbar i.ok { background: linear-gradient(90deg, #7FDDB9, var(--mint)); }
+.nbar i.mid { background: linear-gradient(90deg, #FFE38A, var(--gold)); }
+.nbar i.low { background: linear-gradient(90deg, #FF9C9C, #FF5A5A); animation: pulse 1.1s ease-in-out infinite; }
+.sl-home { flex: 1; min-height: 0; position: relative; border: 3px solid var(--dark); border-radius: 22px; overflow: hidden; }
+.sl-bg { position: absolute; inset: 0; }
+.sl-bg svg { width: 100%; height: 100%; display: block; }
+.sl-mirror { position: absolute; left: 3%; bottom: 5%; width: 22%; z-index: 1; cursor: pointer; }
+.sl-mirror svg, .sl-perch > svg { width: 100%; display: block; }
+.sl-perch { position: absolute; right: 2%; bottom: 4%; width: 27%; z-index: 3; }   /* Жора впереди: Клава подходит к нему сзади */
+.sl-zh { position: absolute; left: 17%; width: 62%; bottom: 59%; cursor: pointer; transform-origin: 50% 95%; animation: zhBob 2.4s ease-in-out infinite; }
+.sl-zh svg { width: 100%; display: block; }
+.sl-zh.hop { animation: zhHop .65s ease; }
+.sl-zh.peck { animation: peck .3s ease-in-out 4; }
+@keyframes peck { 50% { transform: rotate(24deg) translateY(4px); } }
+.sl-zh.dance { animation: zhDance .45s ease-in-out infinite alternate; }
+@keyframes zhDance { from { transform: rotate(-12deg) translateY(0); } to { transform: rotate(12deg) translateY(-10px); } }
+.sl-seeds { position: absolute; right: 0; bottom: 6%; width: 44%; height: 55%; pointer-events: none; }
+.sl-seeds i { position: absolute; top: 0; width: 7px; height: 9px; border-radius: 50%; background: #E2B35A; border: 1.5px solid var(--dark); opacity: 0;
+  animation: seedFall .9s ease-in forwards; }
+@keyframes seedFall { 0% { top: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { top: 82%; opacity: 0; } }
+.sl-kl { position: absolute; bottom: 3%; height: 80%; left: 50%; transform: translateX(-50%); transition: left .9s ease-in-out; z-index: 2; cursor: pointer; }
+.sl-kl svg { height: 100%; width: auto; display: block; transform-origin: 50% 100%; animation: klSway 4.6s ease-in-out infinite; }
+.sl-kl.walk svg { animation: walkBob .24s ease-in-out infinite alternate; }
+@keyframes walkBob { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-8px) rotate(2deg); } }
+.sl-kl.dance svg { animation: klDance .45s ease-in-out infinite alternate; }
+@keyframes klDance { from { transform: rotate(-7deg) translateY(0); } to { transform: rotate(7deg) translateY(-14px); } }
+.sl-say { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); max-width: 92%; background: #fff; border: 2.5px solid var(--dark);
+  border-radius: 14px; padding: 6px 12px; font-weight: 700; font-size: 13.5px; z-index: 4; white-space: nowrap; }
+.sl-say b { color: var(--pink); }
+.sl-say[hidden] { display: none; }
+.sl-say.pop { animation: pop .35s ease; }
+.sl-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5; }
+.sl-flash.on { animation: flash .55s ease-out; }
+@keyframes flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+.sl-hacts { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.sl-hacts button { border: 2px solid var(--dark); background: #fff; border-radius: 12px; padding: 5px 1px 6px; display: flex; flex-direction: column; align-items: center;
+  gap: 1px; box-shadow: 0 3px 0 var(--dark); min-width: 0; }
+.sl-hacts button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--dark); }
+.sl-hacts i { font-style: normal; font-size: 22px; line-height: 1.15; }
+.sl-hacts b { font-size: 11px; white-space: nowrap; }
+.sl-hacts small { font-size: 9.5px; color: var(--ink2); font-weight: 600; white-space: nowrap; }
+
+/* фото и альбом */
+.sl-ov { position: absolute; inset: 0; z-index: 20; background: rgba(46, 37, 48, .6); display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 20px; gap: 8px; animation: fadeIn .25s ease; }
+.sl-ov > .btn.big { max-width: 330px; }
+.sl-card { width: 100%; max-height: 100%; overflow-y: auto; background: #fff; border: 3px solid var(--dark); border-radius: 24px; padding: 14px; }
+.sl-card .sub { text-align: center; margin: 14px 0; font-size: 14px; }
+.sl-alb { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.sl-pol { background: #fff; padding: 6px 6px 4px; border: 2px solid var(--dark); border-radius: 6px; box-shadow: 0 3px 0 rgba(46, 37, 48, .25); }
+.sl-alb .sl-pol:nth-child(odd) { transform: rotate(-2deg); }
+.sl-alb .sl-pol:nth-child(even) { transform: rotate(1.5deg); }
+.sl-pol.big { width: 84%; max-width: 330px; padding: 10px 10px 8px; animation: polIn .55s cubic-bezier(.2, 1.4, .5, 1) both; }
+@keyframes polIn { from { transform: scale(.5) rotate(-14deg); opacity: 0; } to { transform: rotate(-2deg); opacity: 1; } }
+.sl-cap { text-align: center; font-weight: 700; font-size: 12px; margin-top: 4px; }
+.sl-pol.big .sl-cap { font-size: 14px; margin-top: 6px; }
+.sl-ph { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 3px; background: #FFE3F0; }
+.ph-bg { position: absolute; inset: 0; }
+.ph-bg svg { width: 100%; height: 100%; display: block; }
+.ph-k { position: absolute; bottom: 0; left: 50%; height: 90%; transform: translateX(-50%); }
+.ph-k svg { height: 100%; width: auto; display: block; }
+.ph-z { position: absolute; left: 4%; bottom: 3%; width: 24%; }
+.ph-z svg { width: 100%; display: block; }
