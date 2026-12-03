@@ -18,7 +18,7 @@
   const COURSE_SERIAL = "https://web.tribute.tg/s/1ddB";
   const DONATE = "https://t.me/tribute/app?startapp=dVuB";   // донат автору: в игре ничего не даёт (правило Stars)
   // Ссылка на игру в Телеграме: https://t.me/<имя_бота>/play («play» — короткое имя из /newapp в BotFather)
-  const BOT_APP = "https://t.me/ИМЯ_БОТА/play";
+  const BOT_APP = "https://t.me/klavaijora_bot/play";
   const REF_BONUS = 100;
 
   const LIKES = [100, 145, 210, 305, 442, 641, 929, 1348, 1954, 2833];
