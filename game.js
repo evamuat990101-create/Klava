@@ -14,7 +14,7 @@
     if (TG || !w || w.platform === "unknown") return;
     TG = w; TG.ready(); TG.expand();
     try { TG.setHeaderColor("#FFF0F6"); TG.setBackgroundColor("#FFF0F6"); } catch (e) { }
-    cloudSync().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); });
+    cloudSync().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); });
   }
   window.__tgLoaded = initTG;
   const HOUR = 3600000;   // настоящий час в миллисекундах
@@ -27,6 +27,9 @@
   const BOT_APP = "https://t.me/klavaijora_bot/play";
   const BOT_CHAT = "https://t.me/klavaijora_bot";   // приглашения идут через чат с ботом: так бот узнаёт, кто кого позвал
   const REF_BONUS = 100;
+  // Счётчик игроков для /stats у владельца бота: при запуске игра шлёт боту подписанный Телеграмом initData и «вау».
+  // Ответ не нужен: не дошло (например, Cloudflare в России тормозит) — игра работает как обычно.
+  const HIT_URL = "https://klava-bot.klavaijora.workers.dev/hit";
   // Ссылки на счета в звёздах, по одной на пакет. Их выдаёт бот (bot/worker.js → /setup). Пусто — оплата демо.
   const PAY_LINKS = {"gl100":"https://t.me/$-G06CTgaiEh1FwAA6h_zusYDbZA","gl525":"https://t.me/$u1SlcTgaiEh2FwAA82hQEHLcgJA","gl1100":"https://t.me/$0SuohDgaiEh3FwAA3XXtZsML1BE","gl5750":"https://t.me/$M6QXWzgaiEh4FwAAu23eeDk4Xig"};
   const LIVE = !TEST && !!PAY_LINKS.gl100;   // настоящий запуск: настоящая оплата, без демо-кнопок
@@ -910,7 +913,18 @@
     toast("Прогресс загружен из Телеграма ☁️");
     if (!loginInfo().claimed) setTimeout(() => { if ($("modal").hidden) dailyModal(); }, 1200);
   }
-  document.addEventListener("visibilitychange", () => { if (document.hidden && cloudDirty) cloudPush(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { if (cloudDirty) cloudPush(); hit(false); } });
+  // open = запуск игры; при сворачивании шлём ещё раз, только если «вау» вырос — чтобы в /stats был свежий
+  let hitWow = -1;
+  function hit(open) {
+    if (!LIVE || !TG || !TG.initData) return;
+    const w = wow();
+    if (!open && w === hitWow) return;
+    hitWow = w;
+    const body = JSON.stringify({ d: TG.initData, w, p: TG.platform, o: open ? 1 : 0 });
+    try { if (navigator.sendBeacon && navigator.sendBeacon(HIT_URL, body)) return; } catch (e) { }
+    try { fetch(HIT_URL, { method: "POST", body, mode: "no-cors", keepalive: true }).catch(() => { }); } catch (e) { }
+  }
 
   // ---------------- предпросмотр перед покупкой за блёстки ----------------
   // Игрок видит «Сейчас → После», что изменится, цену и сколько останется. Купить — только отсюда.
