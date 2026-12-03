@@ -29,7 +29,9 @@
   const REF_BONUS = 100;
   // Счётчик игроков для /stats у владельца бота: при запуске игра шлёт боту подписанный Телеграмом initData и «вау».
   // Ответ не нужен: не дошло (например, Cloudflare в России тормозит) — игра работает как обычно.
-  const HIT_URL = "https://klava-bot.klavaijora.workers.dev/hit";
+  const BOT_API = "https://klava-bot.klavaijora.workers.dev";
+  const HIT_URL = BOT_API + "/hit";
+  const TOP_URL = BOT_API + "/top";   // настоящий топ игроков (тоже у бота); не загрузился — игра работает, топ покажет «нет связи»
   // Ссылки на счета в звёздах, по одной на пакет. Их выдаёт бот (bot/worker.js → /setup). Пусто — оплата демо.
   const PAY_LINKS = {"gl100":"https://t.me/$-G06CTgaiEh1FwAA6h_zusYDbZA","gl525":"https://t.me/$u1SlcTgaiEh2FwAA82hQEHLcgJA","gl1100":"https://t.me/$0SuohDgaiEh3FwAA3XXtZsML1BE","gl5750":"https://t.me/$M6QXWzgaiEh4FwAAu23eeDk4Xig"};
   const LIVE = !TEST && !!PAY_LINKS.gl100;   // настоящий запуск: настоящая оплата, без демо-кнопок
@@ -705,7 +707,68 @@
     if (got >= 1) zhora(got >= 30 ? "Кр-р-расота!" : "Лайки! Лайки!");
   }
 
+  // ---------------- настоящий топ ----------------
+  // Игра отправляет боту свой «вау» и ★ (с подписью Телеграма) и получает топ-50. Последний топ хранится
+  // на телефоне, чтобы вкладка открывалась сразу; обновляем не чаще раза в 30 с.
+  const TOP_KEY = "klava_top_v1";
+  let topData = null;
+  try { topData = JSON.parse(localStorage.getItem(TOP_KEY) || "null"); } catch (e) { }
+  let topAt = 0, topBusy = false, topErr = false;
+  const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const scoreText = (stars, w) => stars ? "★" + stars : w + "%";
+  function loadTop(force, hide) {
+    if (!LIVE || !TG || !TG.initData || topBusy) return;
+    if (!force && Date.now() - topAt < 30000) return;
+    topBusy = true; topErr = false;
+    const ctl = window.AbortController ? new AbortController() : null;
+    const tm = setTimeout(() => { if (ctl) ctl.abort(); }, 9000);
+    const body = { d: TG.initData, w: wow(), s: S.stars };
+    if (hide === 0 || hide === 1) body.h = hide;
+    fetch(TOP_URL, { method: "POST", body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
+      .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then((j) => {
+        topData = Object.assign(j, { at: Date.now() }); topAt = Date.now();
+        try { localStorage.setItem(TOP_KEY, JSON.stringify(topData)); } catch (e) { }
+        if (hide === 1) toast("Тебя больше не видно в топе 🙈");
+        if (hide === 0) toast("Ты снова в топе 👀");
+      })
+      .catch(() => { topErr = true; topAt = Date.now() - 20000; })   // без связи: следующая попытка не раньше чем через 10 с
+      .finally(() => { clearTimeout(tm); topBusy = false; if (tab === "top") drawPanel(); });
+  }
+  const BATTLE_CARD = `<div class="card locked"><b>⚔️ Битва образов</b><div class="sub">Скоро: две Клавы, голосуешь А или Б — как в сериале.</div></div>`;
+  function panelTopLive() {
+    if (!TG || !TG.initData) return `<div class="hint">Топ игроков виден, когда игра открыта в Телеграме.</div>` + BATTLE_CARD;
+    loadTop(false);
+    const d = topData;
+    const retry = `<button class="btn mini" data-act="topReload" ${topBusy ? "disabled" : ""}>${topBusy ? "Обновляю…" : "Обновить"}</button>`;
+    if (!d) {
+      return `<div class="card"><div class="row"><div class="pn"><b>🏆 Топ игроков</b><div class="sub">${topErr ? "Не получилось загрузить. Проверь интернет и попробуй ещё раз." : "Загружаю…"}</div></div>${topErr ? retry : ""}</div></div>` + BATTLE_CARD;
+    }
+    const mins = Math.floor((Date.now() - d.at) / 60000);
+    const state = topBusy ? "Обновляю…" : topErr ? "Не обновился — нет связи." : mins >= 1 ? `Обновлён ${mins} мин назад.` : "Только что обновлён.";
+    let h = `<div class="card"><div class="row"><div class="pn"><b>🏆 Топ игроков</b><div class="sub">Всего в рейтинге: ${d.total}. ${state}</div></div>${retry}</div></div><div class="card">`;
+    if (!d.top.length) h += `<div class="sub">Пока здесь никого.</div>`;
+    d.top.forEach((r, i) => {
+      h += `<div class="top ${r.me ? "me" : ""}"><span class="n">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span><span class="who">${esc(r.n)}${r.me ? " · ты" : ""}</span><span class="w">${scoreText(r.s, r.w)}</span></div>`;
+    });
+    h += `</div>`;
+    const me = d.me || {};
+    if (me.hidden === 2) {
+      h += `<div class="card"><div class="sub">Тебя убрали из топа. Если это ошибка — напиши боту /paysupport.</div></div>`;
+    } else if (me.hidden === 1) {
+      h += `<div class="card"><div class="row"><div class="pn"><b>Тебя не видно в топе</b><div class="sub">Другие игроки не видят твоё имя и счёт.</div></div><button class="btn mini" data-act="topHide" data-v="0">Показать меня</button></div></div>`;
+    } else {
+      if (!d.top.some((r) => r.me)) {
+        const last = d.top[d.top.length - 1];
+        h += `<div class="card"><div class="sub">Ты пока не в топ-${d.top.length}: у тебя ${scoreText(S.stars, wow())}${last ? `, а у ${d.top.length}-го места — ${scoreText(last.s, last.w)}` : ""}. Улучшай Клаву у бабы Зои!</div></div>`;
+      }
+      h += `<div class="card"><div class="row"><div class="pn"><b>В топе видно твоё имя из Телеграма</b><div class="sub">Имя и первую букву фамилии.</div></div><button class="btn mini" data-act="topHide" data-v="1">Скрыть меня</button></div></div>`;
+    }
+    return h + BATTLE_CARD;
+  }
+
   function panelTop() {
+    if (LIVE) return panelTopLive();
     const me = ["Ты" + (S.course ? " 🎬" : ""), wow(), S.stars, true];
     const rows = DEMO_TOP.map((r) => [...r, false]).concat([me]).sort((a, b) => b[2] - a[2] || b[1] - a[1]);
     let h = `<div class="hint">${LIVE ? "Это пример. Настоящий топ игроков появится скоро." : "Демо-игроки, чтобы почувствовать рейтинг."}</div><div class="card">`;
@@ -915,13 +978,13 @@
   }
   document.addEventListener("visibilitychange", () => { if (document.hidden) { if (cloudDirty) cloudPush(); hit(false); } });
   // open = запуск игры; при сворачивании шлём ещё раз, только если «вау» вырос — чтобы в /stats был свежий
-  let hitWow = -1;
+  let hitKey = "";
   function hit(open) {
     if (!LIVE || !TG || !TG.initData) return;
-    const w = wow();
-    if (!open && w === hitWow) return;
-    hitWow = w;
-    const body = JSON.stringify({ d: TG.initData, w, p: TG.platform, o: open ? 1 : 0 });
+    const w = wow(), key = w + "/" + S.stars;
+    if (!open && key === hitKey) return;
+    hitKey = key;
+    const body = JSON.stringify({ d: TG.initData, w, s: S.stars, p: TG.platform, o: open ? 1 : 0 });
     try { if (navigator.sendBeacon && navigator.sendBeacon(HIT_URL, body)) return; } catch (e) { }
     try { fetch(HIT_URL, { method: "POST", body, mode: "no-cors", keepalive: true }).catch(() => { }); } catch (e) { }
   }
@@ -1102,6 +1165,8 @@
       case "play": SND.sfx("whoosh"); KG.open(v); break;
       case "goGames": closeModal(); tab = "games"; drawPanel(); break;
       case "wtab": wtab = v; drawPanel(); break;
+      case "topReload": loadTop(true); drawPanel(); break;
+      case "topHide": loadTop(true, +v); drawPanel(); break;
       case "scene": S.scene = v; drawScene(true); setMood("happy", 1200); zhora(); SND.sfx("magic", { vol: 0.5 }); redraw(); break;
       case "buyScene": {
         const sc = KS.LIST.find((x) => x.id === v);
