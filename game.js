@@ -1,5 +1,6 @@
 // «Клава: из чучела в красотки» — прототип экрана преображения.
-// Время настоящее: «30 мин» в салоне — это реальные 30 минут. Оплата демо, звёзды не списываются.
+// Время настоящее: «2 мин» в салоне — это реальные 2 минуты. Все процедуры можно делать одновременно.
+// Оплата демо, звёзды не списываются.
 (function () {
   const A = window.KlavaArt;
   let TG = null;   // Telegram WebApp, если игра открыта внутри Телеграма (скрипт грузится асинхронно)
@@ -22,7 +23,9 @@
   const REF_BONUS = 100;
 
   const LIKES = [100, 145, 210, 305, 442, 641, 929, 1348, 1954, 2833];
-  const HOURS = [0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24];
+  // время у Зои в минутах: 2, 5, 10 и дальше вдвое больше с каждым уровнем
+  const MINS = [2, 5, 10, 20, 40, 80, 160, 320, 640, 1280];
+  const MIN = 60000;
   const FAIL = [0, 0, 0, 0, 0, 0.1, 0.2, 0.3, 0.4, 0.5];
   const STARS = [10, 15, 25, 40, 55, 75, 110, 150, 215, 305];
 
@@ -105,7 +108,8 @@
     likes: 300, glitter: 0, stars: 0,
     lv: { hair: 0, skin: 0, teeth: 0, nose: 0, eyes: 0 },
     pick: { hairStyle: "nest", hairColor: "#FF8CC4", nose: "pig", glasses: "tape", glassesColor: "#D9A08B", gap: true, outfit: "hoodie_dirty", outfitColor: {}, acc: {} },
-    ownedColors: [], ownedOutfits: [], ownedAcc: [], salon: null, games: {},
+    ownedColors: [], ownedOutfits: [], ownedAcc: [], jobs: {}, games: {},
+    scene: "room", ownedScenes: [], zhoraWear: "", ownedZhora: [],
     login: { lastDay: null, streak: 0 }, tickets: 0, timeShift: 0,
     refCode: "", refFriends: [], refBy: null,
     seen50: false, seen100: false, course: false, spent: { day: "", stars: 0 }, open: "hair",
@@ -124,8 +128,22 @@
     S.refFriends = S.refFriends || [];
     // смена в «Лепесток-24» переехала во вкладку «Игры»: перенести её ожидание
     S.games = S.games || {};
-    if (S.shiftAt) S.games.petal = Object.assign({ best: 0 }, S.games.petal, { cd: S.shiftAt });
     delete S.shiftAt;
+    for (const k in S.games) delete S.games[k].cd;   // игры теперь без ожидания
+    if (!S.gamesV2) {   // заработок в играх стал втрое меньше — старые рекорды пересчитать так же
+      for (const k in S.games) S.games[k].best = Math.round((S.games[k].best || 0) / 3);
+      S.gamesV2 = true;
+    }
+    // одно кресло → все процедуры параллельно: перенести работу, что уже шла
+    S.jobs = S.jobs || {};
+    if (S.salon) {   // старая работа шла по старому времени (часы) — сократить до нового
+      const j = S.salon, OLD_H = [0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24];
+      const startAt = j.endsAt - OLD_H[j.from] * HOUR;
+      S.jobs[j.proc] = { from: j.from, to: j.to, startAt, endsAt: Math.min(j.endsAt, startAt + MINS[j.from] * MIN) };
+    }
+    delete S.salon;
+    S.scene = S.scene || "room"; S.ownedScenes = S.ownedScenes || [];
+    S.zhoraWear = S.zhoraWear || ""; S.ownedZhora = S.ownedZhora || [];
     if (S.pick.cap) S.pick.acc.head = "cap";
     delete S.pick.cap;
     if (S.ownedOutfits.includes("swimsuit")) {
@@ -135,16 +153,20 @@
     if (!OUTFITS.some((o) => o.id === S.pick.outfit)) S.pick.outfit = "hoodie_dirty";
     save();
   })();
-  let mood = "normal", moodT = 0, tab = "proc";
+  let mood = "normal", moodT = 0, tab = "proc", wtab = "clothes";
 
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => n.toLocaleString("ru-RU");
   const rub = (stars) => "≈ " + fmt(stars * 2) + " ₽";
-  const hoursText = (h) => (h < 1 ? Math.round(h * 60) + " мин" : h + " ч");
+  // «2 мин», «1 ч 20 мин», «21 ч 20 мин»
+  const minText = (m) => m < 60 ? m + " мин" : Math.floor(m / 60) + " ч" + (m % 60 ? " " + (m % 60) + " мин" : "");
   const two = (n) => String(n).padStart(2, "0");
   // таймер салона: 23:59:59 или 29:59
   const clockText = (ms) => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
     return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
+  // коротко для полоски Зои: «2ч39» или «4:05»
+  const shortClock = (ms) => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    return h ? `${h}ч${two(m)}` : `${m}:${two(s % 60)}`; };
   // сколько ждать: «2 ч 59 мин», «12 мин», «40 с»
   const waitText = (ms) => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
     return h ? `${h} ч ${m} мин` : m ? `${m} мин` : `${s} с`; };
@@ -191,23 +213,100 @@
   function drawKlava() { $("klava").innerHTML = A.klavaSVG(klavaOpts()); }
   function setMood(m, ms) { mood = m; drawKlava(); clearTimeout(moodT); moodT = setTimeout(() => { mood = "normal"; drawKlava(); }, ms); }
 
+  // Жора: фраза в облачке, подпрыгивает; облачко само прячется через 5 с
+  const ZH_SCENE = { room: "Дом! Дом!", salon: "Зоя! Зоя!", kiosk: "Цветочки! Цветочки!", park: "Гулять! Гулять!",
+    city: "Москва! Москва!", maldives: "Мальдивы! Мальдивы!", wedding: "Горько! Горько!" };
   function zhora(text) {
     const w = wow();
     const pool = w >= 100 ? ["Клава — икона!", "Саянг!"] : w >= 50 ? ["Клава — красавица!", "Саянг!", "Свадьба!"] : ["Клава — чучело!", "Чучело!", "Кр-р-расота? Нет!"];
+    pool.push(ZH_SCENE[S.scene] || "Саянг!");
+    if (Object.keys(S.jobs).some((id) => !jobLeft(id))) pool.push("Готово! Готово!");
+    if (S.zhoraWear) pool.push("Жор-р-ра кр-р-расавчик!");
     const b = $("zhoraBubble");
     b.textContent = text || pool[Math.floor(Math.random() * pool.length)];
-    b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+    b.classList.remove("pop", "off"); void b.offsetWidth; b.classList.add("pop");
+    const zw = document.querySelector(".zhora-wrap");
+    zw.classList.remove("hop"); void zw.offsetWidth; zw.classList.add("hop");
+    clearTimeout(zhora.h); zhora.h = setTimeout(() => zw.classList.remove("hop"), 700);   // потом снова тихо покачивается
+    clearTimeout(zhora.t); zhora.t = setTimeout(() => b.classList.add("off"), 5000);
+  }
+  const drawZhora = () => { $("zhora").innerHTML = A.zhoraSVG(S.zhoraWear); };
+  // фон сцены перерисовываем только при смене (иначе анимации начинались бы заново)
+  function drawScene(fade) {
+    const el = $("scene");
+    el.innerHTML = window.KlavaScenes.svg(S.scene);
+    if (fade) { el.classList.remove("in"); void el.offsetWidth; el.classList.add("in"); }
   }
 
   function toast(t) {
     const el = $("toast"); el.textContent = t; el.hidden = false;
     clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600);
   }
+  function haptic(kind) {   // вибрация в Телеграме: light / success / error
+    try {
+      const h = TG && TG.HapticFeedback; if (!h) return;
+      if (kind === "light") h.impactOccurred("light"); else h.notificationOccurred(kind);
+    } catch (e) { }
+  }
+
+  // ---------------- живые эффекты ----------------
+  const inGame = () => document.body.classList.contains("gs-on");
+  // всплывающая надпись «+30 ❤️» у счётчика
+  function floatText(anchor, text, good) {
+    const r = anchor.getBoundingClientRect(), d = document.createElement("div");
+    d.className = "floaty " + (good ? "good" : "bad"); d.textContent = text;
+    d.style.left = r.left + r.width / 2 + "px"; d.style.top = r.bottom + 4 + "px";
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1500);
+  }
+  // конфетти по всему экрану
+  function confetti(n) {
+    const box = document.createElement("div"); box.className = "confetti";
+    const cols = ["#FF5FA2", "#FFD84D", "#7FDDB9", "#7CC6F2", "#B79CF0", "#FFFFFF"], H = window.innerHeight + 40;
+    for (let i = 0; i < (n || 46); i++) {
+      const c = document.createElement("i");
+      c.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % cols.length]};width:${6 + Math.random() * 6}px;height:${8 + Math.random() * 8}px`;
+      box.appendChild(c);
+      if (c.animate) c.animate([{ transform: "translate(0,0) rotate(0deg)" },
+        { transform: `translate(${Math.random() * 120 - 60}px,${H}px) rotate(${Math.random() * 900 - 450}deg)` }],
+        { duration: 1500 + Math.random() * 1300, delay: Math.random() * 350, easing: "cubic-bezier(.2,.5,.5,1)", fill: "forwards" });
+    }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 3400);
+  }
+  // сердечки из точки касания
+  function hearts(x, y) {
+    const E = ["❤️", "💖", "✨", "💕", "💗"];
+    for (let i = 0; i < 7; i++) {
+      const s = document.createElement("span"); s.className = "fx"; s.textContent = E[i % E.length];
+      s.style.left = x + "px"; s.style.top = y + "px"; document.body.appendChild(s);
+      const dx = Math.random() * 120 - 60, dy = -60 - Math.random() * 80;
+      if (s.animate) s.animate([{ transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.2)`, opacity: 0 }],
+        { duration: 900 + Math.random() * 300, easing: "ease-out", fill: "forwards" });
+      setTimeout(() => s.remove(), 1300);
+    }
+  }
 
   // ---------------- HUD ----------------
+  const shown = { likes: null, glitter: null };
+  function countTo(key, val) {   // число «добегает» до нового значения, рядом всплывает разница
+    const el = $(key), old = shown[key], pill = el.closest(".pill");
+    shown[key] = val;
+    if (old === null || old === val) { el.textContent = fmt(val); return; }
+    floatText(pill, (val > old ? "+" : "−") + fmt(Math.abs(val - old)) + (key === "likes" ? " ❤️" : " 💎"), val > old);
+    pill.classList.remove("bump"); void pill.offsetWidth; pill.classList.add("bump");
+    const t0 = performance.now();
+    cancelAnimationFrame(countTo[key]);
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmt(Math.round(old + (val - old) * e));
+      if (k < 1) countTo[key] = requestAnimationFrame(step);
+    };
+    countTo[key] = requestAnimationFrame(step);
+  }
   function drawHud() {
-    $("likes").textContent = fmt(S.likes);
-    $("glitter").textContent = fmt(S.glitter);
+    if (inGame()) return;   // пока открыта игра, счётчик стоит — «+N ❤️» всплывёт, когда вернёшься к Клаве
+    countTo("likes", S.likes);
+    countTo("glitter", S.glitter);
     const w = wow();
     $("wowPct").textContent = w + "%";
     $("wowBar").style.width = w + "%";
@@ -221,16 +320,52 @@
     $("titleBadge").textContent = [t ? "★ " + t : "", S.course ? "🎬 Автор" : ""].filter(Boolean).join(" · ");
   }
 
-  function drawSalon() {
-    const el = $("salonBar");
-    if (!S.salon) { el.innerHTML = `<span>💺 Кресло бабы Зои свободно</span>`; return; }
-    const p = PROCS.find((x) => x.id === S.salon.proc);
-    const left = Math.max(0, S.salon.endsAt - Date.now());
-    const cost = Math.max(5, Math.ceil(left / HOUR * 5));
-    // кнопку не пересоздаём каждые полсекунды, иначе нажатие может потеряться
-    if (!$("salonT")) el.innerHTML = `<span id="salonT"></span><button class="btn mini gl" id="rushBtn" data-act="rush"></button>`;
-    $("salonT").innerHTML = `${p.icon} ${p.name} → ур. ${S.salon.to} · <b>${clockText(left)}</b>`;
-    $("rushBtn").textContent = `Ускорить · ${cost} 💎`;
+  // ---------------- работы у Зои (все процедуры параллельно) ----------------
+  const jobLeft = (id) => S.jobs[id] ? Math.max(0, S.jobs[id].endsAt - Date.now()) : 0;
+  const jobPct = (id) => { const j = S.jobs[id]; return Math.min(100, Math.max(0, (Date.now() - j.startAt) / (j.endsAt - j.startAt) * 100)); };
+  const rushCost = (id) => Math.max(5, Math.ceil(jobLeft(id) / HOUR * 5));
+  const jobIds = () => PROCS.map((p) => p.id).filter((id) => S.jobs[id]);
+  const jobSig = () => jobIds().map((id) => id + (jobLeft(id) ? "" : "!")).join(",");
+  function drawSalon(force) {
+    const el = $("salonBar"), ids = jobIds(), sig = jobSig();
+    // кнопки пересоздаём только когда что-то поменялось, иначе нажатие может потеряться
+    if (force || el.dataset.sig !== sig) {
+      el.dataset.sig = sig;
+      el.innerHTML = !ids.length ? `<span class="sl-free">💺 Зоя свободна — улучшай всё сразу, были бы ❤️</span>`
+        : `<span class="sl-l">✂️${ids.length < 4 ? " У Зои" : ""}</span><div class="sl-jobs">${ids.map((id) => {
+          const p = PROCS.find((x) => x.id === id), r = !jobLeft(id);
+          return `<button class="sj ${r ? "ready" : ""}" data-act="${r ? "collect" : "jobGo"}" data-v="${id}">${p.icon}<b id="sj_${id}">${r ? "Забрать!" : shortClock(jobLeft(id))}</b></button>`;
+        }).join("")}</div>`;
+    }
+    for (const id of ids) { const b = $("sj_" + id); if (b && jobLeft(id)) b.textContent = shortClock(jobLeft(id)); }
+  }
+  function updateProcTimers() {   // таймеры и полоски на карточках, без перерисовки панели
+    for (const id of jobIds()) {
+      if (!jobLeft(id)) continue;
+      const t = $("jt_" + id); if (!t) continue;
+      t.textContent = clockText(jobLeft(id));
+      $("jp_" + id).style.width = jobPct(id) + "%";
+      $("jr_" + id).textContent = `⚡ Ускорить · ${rushCost(id)} 💎`;
+    }
+  }
+  const announced = new Set();
+  let jobsSeen = null;
+  function updateJobs() {
+    const sig = jobSig();
+    const newly = jobIds().filter((id) => !jobLeft(id) && !announced.has(id));
+    newly.forEach((id) => announced.add(id));
+    if (newly.length && jobsSeen !== null) {   // готово прямо сейчас — позвать игрока
+      const p = PROCS.find((x) => x.id === newly[0]);
+      toast(newly.length > 1 ? `Зоя закончила ${newly.length} процедуры — забери!` : `${p.icon} ${p.name}: готово — забери у Зои!`);
+      zhora("Готово! Готово!"); haptic("success");
+    }
+    if (sig !== jobsSeen) {
+      drawSalon(true);
+      // карточки перерисуем, когда закроется окно (иначе на них останется старый таймер)
+      if (tab !== "proc" || $("modal").hidden) { jobsSeen = sig; if (tab === "proc") drawPanel(); }
+    } else { drawSalon(); if (tab === "proc") updateProcTimers(); }
+    const pb = document.querySelector('.tabs button[data-tab="proc"]');
+    if (pb) pb.classList.toggle("dot", jobIds().some((id) => !jobLeft(id)));
   }
 
   // ---------------- панели ----------------
@@ -284,27 +419,34 @@
 
   function panelProc() {
     const w = wow();
-    let h = `<div class="hint">Прототип: оплата не настоящая.</div>`;
+    let h = `<div class="hint">Улучшай всё сразу — у Зои хватит рук на все процедуры, были бы ❤️. Прототип: оплата не настоящая.</div>`;
     h += w >= 100
       ? `<div class="card star"><div class="row"><div><b>★ Сияние ${S.stars} → ${S.stars + 1}</b><div class="sub">Потолка нет. Каждая ★ — свечение, титул и рамка в топе.</div></div>
          <button class="btn gl" data-act="star">${starCost()} 💎</button></div></div>`
       : `<div class="card star locked"><b>★ Сияние</b><div class="sub">Откроется на 100% вау. Дальше прокачка бесконечная.</div></div>`;
     for (const p of PROCS) {
-      const lv = S.lv[p.id], max = lv >= 10, busy = S.salon && S.salon.proc === p.id, open = S.open === p.id;
+      const lv = S.lv[p.id], max = lv >= 10, job = S.jobs[p.id], busy = !!job, open = S.open === p.id;
       h += `<div class="card ${open ? "open" : ""}">
         <div class="row" data-act="open" data-v="${p.id}">
           <div class="pi">${p.icon}</div>
           <div class="pn"><b>${p.name}</b><div class="dots">${Array.from({ length: 10 }, (_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("")}</div></div>
           <div class="plv">${max ? "МАКС" : "ур. " + lv}</div>
         </div>`;
-      if (!max) {
+      if (job && !jobLeft(p.id)) {
+        h += `<button class="btn big pulse" data-act="collect" data-v="${p.id}">✨ Зоя закончила — забрать ур. ${job.to}</button>`;
+      } else if (job) {
+        h += `<div class="job"><div class="job-l"><span>✂️ Зоя работает → ур. ${job.to}</span><b id="jt_${p.id}">${clockText(jobLeft(p.id))}</b></div>
+          <div class="jbar"><i id="jp_${p.id}" style="width:${jobPct(p.id)}%"></i></div>
+          <button class="btn mini gl" id="jr_${p.id}" data-act="rush" data-v="${p.id}">⚡ Ускорить · ${rushCost(p.id)} 💎</button></div>`;
+      } else if (!max) {
+        const poor = S.likes < LIKES[lv];
         h += `<div class="acts">
-          <button class="btn zoya" data-act="zoya" data-v="${p.id}" ${S.salon ? "disabled" : ""}>
-            <b>У бабы Зои</b><span>${fmt(LIKES[lv])} ❤️ · ${hoursText(HOURS[lv])}${FAIL[lv] ? ` · провал ${FAIL[lv] * 100}%` : ""}</span></button>
-          <button class="btn gl" data-act="maldives" data-v="${p.id}" ${busy ? "disabled" : ""}>
+          <button class="btn zoya ${poor ? "poor" : ""}" data-act="zoya" data-v="${p.id}">
+            <b>У бабы Зои</b><span><em>${fmt(LIKES[lv])} ❤️</em> · ⏱ ${minText(MINS[lv])}${FAIL[lv] ? ` · провал ${FAIL[lv] * 100}%` : ""}</span></button>
+          <button class="btn gl" data-act="maldives" data-v="${p.id}">
             <b>Мальдивы</b><span>${STARS[lv]} 💎 · сразу, без провала</span></button>
         </div>`;
-        if (S.tickets > 0) h += `<button class="btn ticket" data-act="ticket" data-v="${p.id}" ${busy ? "disabled" : ""}>🎫 Билет на Мальдивы — бесплатно <small>(есть: ${S.tickets})</small></button>`;
+        if (S.tickets > 0) h += `<button class="btn ticket" data-act="ticket" data-v="${p.id}">🎫 Билет на Мальдивы — бесплатно <small>(есть: ${S.tickets})</small></button>`;
       }
       if (open) h += `<div class="opts">${procOptions(p.id)}</div>`;
       h += `</div>`;
@@ -312,24 +454,31 @@
     return h;
   }
 
+  const WTABS = [["clothes", "👗", "Одежда"], ["acc", "💍", "Аксессуары"], ["scenes", "🖼", "Фоны"], ["zhora", "🦜", "Жора"]];
   function panelWardrobe() {
+    let h = `<div class="subtabs">${WTABS.map(([k, i, n]) => `<button class="${wtab === k ? "on" : ""}" data-act="wtab" data-v="${k}"><i>${i}</i>${n}</button>`).join("")}</div>`;
+    if (wtab === "scenes") return h + panelScenes();
+    if (wtab === "zhora") return h + panelZhora();
     const w = wow();
-    let h = `<div class="hint">Одежда на вау не влияет — только на красоту. Наряды из новых серий появятся здесь на 48 часов.</div>`;
-    for (const o of OUTFITS) {
-      const owned = o.price ? S.ownedOutfits.includes(o.id) : w >= o.wow;
-      const on = S.pick.outfit === o.id;
-      h += `<div class="card ${on ? "open" : ""}"><div class="row">
-        <div class="pn"><b>${o.name}</b><div class="sub">${o.note || (o.price ? "из сериала" : owned ? "доступно" : `откроется на ${o.wow}% вау`)}</div></div>
-        ${on ? `<span class="tag">надето</span>` : owned ? `<button class="btn mini" data-act="wear" data-v="${o.id}">Надеть</button>`
-          : o.price ? `<button class="btn mini gl" data-act="buyOutfit" data-v="${o.id}">${o.price} 💎</button>` : `<span class="tag lock">🔒 ${o.wow}%</span>`}
-      </div>`;
-      if (on && o.colors) {
-        const cur = S.pick.outfitColor[o.id] || o.def;
-        h += `<div class="opts"><div class="sws">${CLOTH_COLORS.map((c) => swatch(c, cur === c, false, `data-act="cloth" data-v="${c}"`)).join("")}</div></div>`;
+    if (wtab === "clothes") {
+      h += `<div class="hint">Одежда на вау не влияет — только на красоту. Наряды из новых серий появятся здесь на 48 часов.</div>`;
+      for (const o of OUTFITS) {
+        const owned = o.price ? S.ownedOutfits.includes(o.id) : w >= o.wow;
+        const on = S.pick.outfit === o.id;
+        h += `<div class="card ${on ? "open" : ""}"><div class="row">
+          <div class="pn"><b>${o.name}</b><div class="sub">${o.note || (o.price ? "из сериала" : owned ? "доступно" : `откроется на ${o.wow}% вау`)}</div></div>
+          ${on ? `<span class="tag">надето</span>` : owned ? `<button class="btn mini" data-act="wear" data-v="${o.id}">Надеть</button>`
+            : o.price ? `<button class="btn mini gl" data-act="buyOutfit" data-v="${o.id}">${o.price} 💎</button>` : `<span class="tag lock">🔒 ${o.wow}%</span>`}
+        </div>`;
+        if (on && o.colors) {
+          const cur = S.pick.outfitColor[o.id] || o.def;
+          h += `<div class="opts"><div class="sws">${CLOTH_COLORS.map((c) => swatch(c, cur === c, false, `data-act="cloth" data-v="${c}"`)).join("")}</div></div>`;
+        }
+        h += `</div>`;
       }
-      h += `</div>`;
+      return h;
     }
-    h += `<div class="hint" style="margin-top:14px"><b>Аксессуары</b> · по одному на голову, уши и шею</div>`;
+    h += `<div class="hint">По одному на голову, уши и шею.</div>`;
     for (const a of ACCESSORIES) {
       if (a.course && !S.course) continue;   // кепка видна только купившим курс
       const key = accKey(a);
@@ -344,6 +493,38 @@
           : a.price ? `<button class="btn mini gl" data-act="buyAcc" data-v="${key}">${a.price} 💎</button>`
           : `<span class="tag lock">🔒 ${a.star ? "★" + a.star : a.wow + "%"}</span>`}
       </div></div>`;
+    }
+    return h;
+  }
+  // фоны сцены — за ❤️, навсегда
+  const KS = window.KlavaScenes;
+  const sceneOwned = (sc) => !sc.price || S.ownedScenes.includes(sc.id);
+  function panelScenes() {
+    let h = `<div class="hint">Куда отправить Клаву? Фон покупается за ❤️ один раз — и навсегда твой.</div><div class="scenes">`;
+    for (const sc of KS.LIST) {
+      const on = S.scene === sc.id, owned = sceneOwned(sc);
+      h += `<div class="scn ${on ? "on" : ""}"><div class="scn-th">${KS.svg(sc.id, { still: true })}</div>
+        <b>${sc.name}</b><div class="sub">${sc.desc}</div>
+        ${on ? `<span class="tag">✓ сейчас</span>` : owned ? `<button class="btn mini" data-act="scene" data-v="${sc.id}">Выбрать</button>`
+          : `<button class="btn mini ${S.likes >= sc.price ? "ready" : ""}" data-act="buyScene" data-v="${sc.id}">${fmt(sc.price)} ❤️</button>`}</div>`;
+    }
+    return h + `</div>`;
+  }
+  // наряды для Жоры — за ❤️, навсегда
+  const ZHORA_WEAR = [
+    { id: "bow", name: "Бабочка", note: "как у жениха на свадьбе", price: 400 },
+    { id: "glasses", name: "Тёмные очки", note: "Жора — звезда района", price: 900 },
+    { id: "party", name: "Праздничный колпак", note: "Жора готов к вечеринке", price: 1500 },
+    { id: "crown", name: "Корона", note: "король всех попугаев", price: 2500 },
+  ];
+  function panelZhora() {
+    let h = `<div class="hint">Жора тоже хочет красоты! Наряд покупается за ❤️ навсегда, надевать и снимать — бесплатно.</div>`;
+    for (const z of ZHORA_WEAR) {
+      const on = S.zhoraWear === z.id, owned = S.ownedZhora.includes(z.id);
+      h += `<div class="card ${on ? "open" : ""}"><div class="row"><div class="zh-th">${A.zhoraSVG(z.id)}</div>
+        <div class="pn"><b>${z.name}</b><div class="sub">${z.note}</div></div>
+        ${on ? `<button class="btn mini" data-act="zoff">Снять</button>` : owned ? `<button class="btn mini" data-act="zwear" data-v="${z.id}">Надеть</button>`
+          : `<button class="btn mini ${S.likes >= z.price ? "ready" : ""}" data-act="buyZhora" data-v="${z.id}">${fmt(z.price)} ❤️</button>`}</div></div>`;
     }
     return h;
   }
@@ -438,39 +619,30 @@
   }
 
   // ---------------- игры ----------------
-  const KG = window.KlavaGames, GAME_CD = 3 * HOUR;
-  const gameWait = (id) => Math.max(0, ((S.games[id] || {}).cd || 0) - Date.now());
+  const KG = window.KlavaGames;
   function panelGames() {
-    let h = `<div class="hint">Играй — зарабатывай лайки на процедуры у бабы Зои. Каждую игру можно повторить через 3 часа.</div><div class="games">`;
+    let h = `<div class="hint">Играй сколько хочешь — без ожидания. Лайки трать у бабы Зои, на фоны для Клавы и наряды для Жоры.</div><div class="games">`;
     for (const g of KG.LIST) {
       const best = (S.games[g.id] || {}).best;
-      h += `<div class="gcard"><div class="gi">${g.icon}</div><b>${g.name}</b><div class="sub">${g.desc}</div>
+      h += `<div class="gcard" data-act="play" data-v="${g.id}"><div class="gi">${g.icon}</div><b>${g.name}</b><div class="sub">${g.desc}</div>
         <div class="gm">до ${g.max} ❤️${best ? ` · рекорд ${best}` : ""}</div>
-        <button class="btn" id="gb_${g.id}" data-act="play" data-v="${g.id}">Играть</button></div>`;
+        <button class="btn ready" data-act="play" data-v="${g.id}">▶ Играть</button></div>`;
     }
-    h += `</div>`;
-    if (TEST) h += `<button class="btn mini" data-act="gamesReset" style="margin-top:4px">Тест: сбросить ожидание игр</button>`;
-    return h;
+    return h + `</div>`;
   }
-  function updateGames() {   // только кнопки, без перерисовки панели
-    for (const g of KG.LIST) {
-      const b = $("gb_" + g.id); if (!b) continue;
-      const w = gameWait(g.id);
-      b.disabled = w > 0; b.textContent = w > 0 ? "через " + waitText(w) : "Играть"; b.classList.toggle("ready", w <= 0);
-    }
-  }
-  function gameEnd(id, res) {
+  // игра закончилась: лайки сразу в копилку, счётчик «добежит», когда игрок вернётся к Клаве
+  function gameEnd(id, hearts) {
     const g = KG.LIST.find((x) => x.id === id);
-    const score = Math.max(0, Math.min(g.max, Math.round(res.score || 0)));
+    const got = Math.max(0, Math.min(g.max, Math.round(hearts || 0)));
     const old = (S.games[id] || {}).best || 0;
-    S.games[id] = { cd: Date.now() + GAME_CD, best: Math.max(old, score) };
-    S.likes += score; save();
-    modal(`<div class="shop"><div class="big-t">${res.title}</div>
-      <div class="sub">${res.text}: <b>+${score} ❤️</b>${score > old && old ? "<br>🏆 Новый рекорд!" : ""}</div>
-      <div class="fine">Снова сыграть в «${g.name}» можно через 3 ч. Пока попробуй другие игры!</div>
-      <button class="btn big" data-act="close">Забрать</button></div>`);
-    if (score >= g.max * 0.7) zhora("Кр-р-расота!");
+    S.games[id] = { best: Math.max(old, got), plays: ((S.games[id] || {}).plays || 0) + 1 };
+    S.likes += got; save();
+    if (got >= g.max * 0.5) haptic("success");
+    return { got, best: Math.max(old, got), record: got > old && old > 0, max: g.max };
+  }
+  function gameClosed(got) {
     redraw();
+    if (got >= 1) zhora(got >= 30 ? "Кр-р-расота!" : "Лайки! Лайки!");
   }
 
   function panelTop() {
@@ -500,7 +672,6 @@
     const f = { proc: panelProc, wardrobe: panelWardrobe, games: panelGames, earn: panelEarn, top: panelTop, about: panelAbout }[tab];
     $("panel").innerHTML = f();
     if (tab === "earn") updateEarn();
-    if (tab === "games") updateGames();
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   }
   function redraw() { drawKlava(); drawHud(); drawSalon(); drawPanel(); save(); }
@@ -575,24 +746,27 @@
   // Игрок видит «Сейчас → После», что изменится, цену и сколько останется. Купить — только отсюда.
   let pendingBuy = null;
   const copyS = () => JSON.parse(JSON.stringify(S));
+  // o.cur: "likes" — цена в ❤️ (фоны, Жора), иначе в 💎. before/after — параметры Клавы или готовая картинка (строка)
   function previewBuy(o) {
     pendingBuy = o.run;
-    const enough = S.glitter >= o.cost;
+    const L = o.cur === "likes", have = L ? S.likes : S.glitter, sym = L ? "❤️" : "💎";
+    const enough = have >= o.cost;
+    const pic = (x) => typeof x === "string" ? x : A.klavaSVG(x);
     modal(`<div class="pv"><div class="pv-t">${o.title}</div>
-      <div class="pv-k"><div class="pv-c"><div class="pv-l">Сейчас</div>${A.klavaSVG(o.before)}</div><div class="pv-a">→</div>
-        <div class="pv-c after"><div class="pv-l">После покупки</div>${A.klavaSVG(o.after)}</div></div>
+      <div class="pv-k"><div class="pv-c"><div class="pv-l">Сейчас</div>${pic(o.before)}</div><div class="pv-a">→</div>
+        <div class="pv-c after"><div class="pv-l">После покупки</div>${pic(o.after)}</div></div>
       <ul class="pv-list">${o.lines.filter(Boolean).map((l) => `<li>${l}</li>`).join("")}</ul>
-      <div class="pv-price">Цена: <b>${fmt(o.cost)} 💎</b> <span>(${rub(o.cost)})</span><br>
-        ${enough ? `У тебя ${fmt(S.glitter)} 💎 → останется <b>${fmt(S.glitter - o.cost)} 💎</b>` : `У тебя ${fmt(S.glitter)} 💎 — не хватает <b>${fmt(o.cost - S.glitter)} 💎</b>`}</div>
-      ${enough ? `<button class="btn big gl" data-act="confirmBuy">Купить за ${fmt(o.cost)} 💎</button>`
+      <div class="pv-price">Цена: <b>${fmt(o.cost)} ${sym}</b> ${L ? "" : `<span>(${rub(o.cost)})</span>`}<br>
+        ${enough ? `У тебя ${fmt(have)} ${sym} → останется <b>${fmt(have - o.cost)} ${sym}</b>` : `У тебя ${fmt(have)} ${sym} — не хватает <b>${fmt(o.cost - have)} ${sym}</b>`}</div>
+      ${enough ? `<button class="btn big gl" data-act="confirmBuy">Купить за ${fmt(o.cost)} ${sym}</button>`
+        : L ? `<button class="btn big" data-act="goGames">🎮 Заработать ❤️ в играх</button>`
         : `<button class="btn big gl" data-act="needGl" data-v="${o.cost - S.glitter}">Пополнить блёстки</button>`}
       <button class="btn link" data-act="close">Не сейчас</button></div>`);
   }
-  const rushCost = () => Math.max(5, Math.ceil((S.salon.endsAt - Date.now()) / HOUR * 5));
   function previewLevel(id, kind) {   // kind: "maldives" — сразу и без провала; "rush" — ускорить работу Зои
     const p = PROCS.find((x) => x.id === id);
-    const from = S.lv[id], T = copyS(), unl = applyLevel(T, id);
-    const cost = kind === "rush" ? rushCost() : STARS[from];
+    const from = kind === "rush" ? S.jobs[id].from : S.lv[id], T = copyS(), unl = applyLevel(T, id);
+    const cost = kind === "rush" ? rushCost(id) : STARS[from];
     previewBuy({
       title: kind === "rush" ? "УСКОРИТЬ ЗОЮ" : "САЛОН НА МАЛЬДИВАХ",
       before: optsOf(S), after: optsOf(T, { mood: "sparkle" }), cost,
@@ -600,8 +774,19 @@
         `Вау: ${wowOf(S)}% → <b>${wowOf(T)}%</b>`,
         kind === "rush" && FAIL[from] ? `⚠️ Это ускорение работы Зои — провал всё равно возможен (${FAIL[from] * 100}%). Без провала — только Мальдивы.`
           : kind === "rush" ? "Готово сразу, провала на этом уровне нет ✨" : "Готово сразу и без провала ✨"],
-      run: () => kind === "rush" ? (S.salon && spend(rushCost()) && finishSalon()) : (spend(STARS[S.lv[id]]) && levelUp(id, "maldives")),
+      run: () => {
+        if (kind !== "rush") { if (S.jobs[id]) return toast("Зоя уже работает над этим"); if (spend(STARS[S.lv[id]])) levelUp(id, "maldives"); return; }
+        const j = S.jobs[id]; if (!j) return;
+        if (!jobLeft(id)) return collect(id);   // пока думала — Зоя уже закончила, платить не нужно
+        if (spend(rushCost(id))) { j.endsAt = Date.now(); collect(id); }
+      },
     });
+  }
+  // картинка «сцена + Клава» для предпросмотра фона
+  const stageMock = (sceneId) => `<div class="pv-stage">${KS.svg(sceneId)}<div class="pv-kl">${A.klavaSVG(optsOf(S))}</div></div>`;
+  function spendLikes(n) {
+    if (S.likes < n) { toast(`Не хватает ${fmt(n - S.likes)} ❤️ — заработай во вкладке «Игры»`); return false; }
+    S.likes -= n; return true;
   }
 
   function spend(gl) {
@@ -643,29 +828,41 @@
     zhora();
     redraw();
     resultModal(PROCS.find((p) => p.id === id), true, lv, where);
+    confetti(); haptic("success");
   }
 
-  function finishSalon() {
-    const s = S.salon; S.salon = null;
-    const p = PROCS.find((x) => x.id === s.proc);
-    if (Math.random() < FAIL[s.from]) {
-      setMood("wide", 2500); zhora("Чучело! Чучело!"); redraw(); resultModal(p, false, s.from, "zoya");
-    } else levelUp(s.proc, "zoya");
+  // забрать готовую работу у Зои (на высоких уровнях возможен провал)
+  function collect(id) {
+    const j = S.jobs[id]; if (!j || jobLeft(id) > 0) return;
+    delete S.jobs[id]; announced.delete(id);
+    const p = PROCS.find((x) => x.id === id);
+    if (Math.random() < FAIL[j.from]) {
+      setMood("wide", 2500); zhora("Чучело! Чучело!"); haptic("error"); redraw(); resultModal(p, false, j.from, "zoya");
+    } else levelUp(id, "zoya");
   }
 
   function act(a, v, el) {
     switch (a) {
       case "open": S.open = S.open === v ? "" : v; drawPanel(); save(); break;
       case "zoya": {
-        if (S.salon) return toast("Кресло занято — Зоя одна.");
-        const lv = S.lv[v];
+        if (S.jobs[v]) return toast("Зоя уже работает над этим");
+        const lv = S.lv[v], p = PROCS.find((x) => x.id === v);
         if (S.likes < LIKES[lv]) return toast(`Не хватает ${fmt(LIKES[lv] - S.likes)} ❤️ — заработай во вкладке «Игры»`);
         S.likes -= LIKES[lv];
-        S.salon = { proc: v, from: lv, to: lv + 1, endsAt: Date.now() + HOURS[lv] * HOUR };
-        zhora(); redraw(); break;
+        const now = Date.now();
+        S.jobs[v] = { from: lv, to: lv + 1, startAt: now, endsAt: now + MINS[lv] * MIN };
+        jobsSeen = jobSig(); S.open = v;
+        toast(`${p.icon} ${p.name}: Зоя взялась! Готово через ${minText(MINS[lv])}`);
+        zhora("Зоя! Зоя!"); haptic("light"); redraw(); break;
       }
-      case "maldives": if (S.lv[v] < 10) previewLevel(v, "maldives"); break;
-      case "rush": if (S.salon) previewLevel(S.salon.proc, "rush"); break;
+      case "maldives": if (S.lv[v] < 10 && !S.jobs[v]) previewLevel(v, "maldives"); break;
+      case "rush": if (S.jobs[v] && jobLeft(v)) previewLevel(v, "rush"); else collect(v); break;
+      case "collect": collect(v); break;
+      case "jobGo": {   // нажатие на таймер в полоске Зои — открыть эту процедуру в «Салоне»
+        tab = "proc"; S.open = v; drawPanel(); save();
+        const c = document.querySelector(`[data-act="open"][data-v="${v}"]`); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" });
+        break;
+      }
       case "star": {
         const T = copyS(); T.stars++;
         previewBuy({ title: "★ СИЯНИЕ", before: optsOf(S), after: optsOf(T, { mood: "sparkle" }), cost: starCost(),
@@ -708,12 +905,35 @@
           run: () => { if (spend(a.price)) { S.ownedAcc.push(v); S.pick.acc[a.slot] = a.kind; setMood("sparkle", 2000); toast("«" + a.name + "» — навсегда в гардеробе"); redraw(); } } });
         break;
       }
-      case "play": if (gameWait(v) > 0) return toast("Эта игра отдыхает — попробуй другую"); KG.play(v); break;
-      case "gamesReset": for (const k in S.games) S.games[k].cd = 0; save(); updateGames(); toast("Все игры снова доступны"); break;
+      case "play": KG.open(v); break;
+      case "goGames": closeModal(); tab = "games"; drawPanel(); break;
+      case "wtab": wtab = v; drawPanel(); break;
+      case "scene": S.scene = v; drawScene(true); setMood("happy", 1200); zhora(); redraw(); break;
+      case "buyScene": {
+        const sc = KS.LIST.find((x) => x.id === v);
+        previewBuy({ title: "НОВЫЙ ФОН", cur: "likes", cost: sc.price, before: stageMock(S.scene), after: stageMock(sc.id),
+          lines: [`<b>${sc.name}</b>`, sc.desc, "Фон живой: всё двигается и мерцает", "Навсегда твой — меняй фоны бесплатно"],
+          run: () => { if (spendLikes(sc.price)) { S.ownedScenes.push(sc.id); S.scene = sc.id; drawScene(true); setMood("sparkle", 2000);
+            zhora(ZH_SCENE[sc.id]); confetti(); haptic("success"); toast(`«${sc.name}» — навсегда твой фон`); redraw(); } } });
+        break;
+      }
+      case "zwear": S.zhoraWear = v; drawZhora(); zhora("Жор-р-ра кр-р-расавчик!"); redraw(); break;
+      case "zoff": S.zhoraWear = ""; drawZhora(); redraw(); break;
+      case "buyZhora": {
+        const z = ZHORA_WEAR.find((x) => x.id === v);
+        previewBuy({ title: "НАРЯД ДЛЯ ЖОРЫ", cur: "likes", cost: z.price,
+          before: `<div class="pv-zh">${A.zhoraSVG(S.zhoraWear)}</div>`, after: `<div class="pv-zh">${A.zhoraSVG(z.id)}</div>`,
+          lines: [`<b>${z.name}</b>`, z.note, "Навсегда в гардеробе Жоры, надеть и снять — бесплатно"],
+          run: () => { if (spendLikes(z.price)) { S.ownedZhora.push(z.id); S.zhoraWear = z.id; drawZhora();
+            zhora("Жор-р-ра кр-р-расавчик!"); confetti(); haptic("success"); redraw(); } } });
+        break;
+      }
       case "daily": dailyModal(); break;
       case "claim": claimLogin(); break;
       case "dayTest": S.timeShift = (S.timeShift || 0) + DAY; save(); redraw(); dailyModal(); break;
-      case "ticket": if ((S.tickets || 0) > 0 && S.lv[v] < 10) { S.tickets--; levelUp(v, "ticket"); } break;
+      case "ticket":
+        if (S.jobs[v]) return toast("Зоя уже работает над этим — дождись или ускорь");
+        if ((S.tickets || 0) > 0 && S.lv[v] < 10) { S.tickets--; levelUp(v, "ticket"); } break;
       case "course": if (TG) TG.openLink(COURSE_SERIAL); else window.open(COURSE_SERIAL, "_blank"); break;
       case "donate": if (TG) TG.openTelegramLink(DONATE); else window.open(DONATE, "_blank"); break;
       case "refShare": refShare(); break;
@@ -724,7 +944,7 @@
         zhora("Подружка! Подружка!"); toast(`${name} пришла по твоей ссылке: +${REF_BONUS} ❤️`); redraw(); break;
       }
       case "courseDemo": S.course = true; S.pick.acc.head = "cap"; S.likes += 5000; closeModal(); toast("Бонус за курс: кепка режиссёра, «Автор» и 5 000 ❤️"); redraw(); break;
-      case "reset": if (confirm("Сбросить прототип к «Чучелу»?")) { S = fresh(); closeModal(); tab = "proc"; redraw(); zhora("Клава — чучело!"); } break;
+      case "reset": if (confirm("Сбросить прототип к «Чучелу»?")) { S = fresh(); closeModal(); tab = "proc"; announced.clear(); drawScene(true); drawZhora(); redraw(); zhora("Клава — чучело!"); } break;
       case "pack": confirmPack(+v, false); break;
       case "packSure": confirmPack(+v, true); break;
       case "pay": { const p = PACKS[+v]; S.glitter += p.gl; S.spent.stars += p.stars; closeModal(); toast(`+${fmt(p.gl)} 💎`); redraw(); break; }
@@ -743,16 +963,17 @@
     if (e.target.dataset.act === "gap") { S.pick.gap = e.target.checked; redraw(); }
   });
   $("glitterBtn").addEventListener("click", () => shop(0));
-  $("zhora").addEventListener("click", () => zhora());
-  $("klava").addEventListener("click", () => setMood("happy", 1200));
+  $("zhora").addEventListener("click", () => { zhora(); haptic("light"); });
+  $("klava").addEventListener("click", (e) => { setMood("happy", 1200); hearts(e.clientX, e.clientY); haptic("light"); });
+  $("sceneBtn").addEventListener("click", () => { tab = "wardrobe"; wtab = "scenes"; drawPanel(); });
 
   setInterval(() => {
-    if (S.salon && Date.now() >= S.salon.endsAt && $("modal").hidden) finishSalon();
-    else if (S.salon) drawSalon();
+    updateJobs();
     if (tab === "earn") updateEarn();
-    if (tab === "games") updateGames();
     markDaily();
   }, 500);
+  // Жора иногда сам что-нибудь говорит
+  setInterval(() => { if ($("modal").hidden && !inGame() && !document.hidden && Math.random() < 0.6) zhora(); }, 11000);
 
   // красная точка на вкладке «Лайки», когда награда за вход готова (в т. ч. если 04:00 наступило при открытой игре)
   function markDaily() {
@@ -760,11 +981,14 @@
     if (b) b.classList.toggle("dot", !loginInfo().claimed);
   }
 
-  KG.init({ modal, closeModal, toast, zhora, onEnd: gameEnd });
+  KG.init({ toast, haptic, confetti, tg: () => TG, onEnd: gameEnd, onClose: gameClosed });
   initTG();
   if (TEST) { const m = /[?&]ref=([A-Za-z0-9]+)/.exec(location.search); if (m) checkInvite("ref_" + m[1]); }
-  $("zhora").innerHTML = A.zhoraSVG();
+  drawZhora();
+  drawScene(false);
+  jobIds().filter((id) => !jobLeft(id)).forEach((id) => announced.add(id));   // готовое за время отсутствия — без всплывашки
   redraw();
+  updateJobs();
   markDaily();
   zhora(wow() >= 50 ? undefined : "Клава — чучело!");
   if (!loginInfo().claimed) setTimeout(() => { if ($("modal").hidden) dailyModal(); }, 500);

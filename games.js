@@ -1,18 +1,22 @@
-// Мини-игры для заработка лайков (вкладка «Игры»).
+// Мини-игры для заработка лайков (вкладка «Игры»). Открываются на весь экран, играть можно без ограничений.
 // Каждая игра — функция (area, hud, end, api) => stop:
 //   area — куда рисовать, hud.time/hud.score — строка над игрой, end({score, title, text}) — конец,
 //   stop() — остановить таймеры, если игрок вышел раньше.
+// Игры считают очки; в лайки они переводятся делением на RATE (3 очка = 1 ❤️).
 (function () {
   "use strict";
 
+  const RATE = 3;   // очков за 1 ❤️
+  const toHearts = (p) => Math.round(p / RATE);
   const LIST = [
-    { id: "petal", icon: "🌷", name: "Смена в «Лепесток-24»", desc: "Лови заказы в цветочном киоске. Жору не трогай!", max: 180 },
-    { id: "rain", icon: "🌸", name: "Цветочный дождь", desc: "Лови корзинкой цветы с неба. Носки Жоры и кетчуп — мимо!", max: 180 },
-    { id: "gems", icon: "💠", name: "Кристаллики", desc: "Меняй соседние кристаллики местами: три в ряд — и они твои.", max: 200 },
-    { id: "pairs", icon: "🃏", name: "Найди пару", desc: "Открывай карточки и запоминай, где какой наряд.", max: 150 },
-    { id: "nails", icon: "💅", name: "Маникюр", desc: "Жми, когда кисточка над ногтем. Ровно — больше лайков.", max: 150 },
-    { id: "cake", icon: "🎂", name: "Свадебный торт", desc: "Ставь коржи ровно друг на друга — торт на свадьбу бывшего.", max: 180 },
+    { id: "petal", icon: "🌷", name: "Смена в «Лепесток-24»", desc: "Лови заказы в цветочном киоске. Жору не трогай!", maxP: 180 },
+    { id: "rain", icon: "🌸", name: "Цветочный дождь", desc: "Лови корзинкой цветы с неба. Носки Жоры и кетчуп — мимо!", maxP: 180 },
+    { id: "gems", icon: "💠", name: "Кристаллики", desc: "Меняй соседние кристаллики местами: три в ряд — и они твои.", maxP: 200 },
+    { id: "pairs", icon: "🃏", name: "Найди пару", desc: "Открывай карточки и запоминай, где какой наряд.", maxP: 150 },
+    { id: "nails", icon: "💅", name: "Маникюр", desc: "Жми, когда кисточка над ногтем. Ровно — больше лайков.", maxP: 150 },
+    { id: "cake", icon: "🎂", name: "Свадебный торт", desc: "Ставь коржи ровно друг на друга — торт на свадьбу бывшего.", maxP: 180 },
   ];
+  LIST.forEach((g) => (g.max = toHearts(g.maxP)));   // 60 / 60 / 67 / 50 / 50 / 60 ❤️
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -39,8 +43,8 @@
     cells.forEach((c, i) => c.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       if (i !== cur || !c.textContent) return;
-      if (isZhora) { got = Math.max(0, got - 10); c.textContent = "💢"; api.toast("Жора съел заказ! −10 ❤️"); }
-      else { got += val; c.textContent = ""; }   // поймала — клетка просто пустеет
+      if (isZhora) { got = Math.max(0, got - 10); c.textContent = "💢"; api.toast("Жора съел заказ! −3 ❤️"); api.haptic("error"); }
+      else { got += val; c.textContent = ""; api.haptic("light"); }   // поймала — клетка просто пустеет
       cur = -1; hud.score(got);
     }));
     function stop() { clearInterval(step); clearInterval(timer); }
@@ -50,7 +54,8 @@
   // ---------- 2. Цветочный дождь: 30 с, корзинка ездит за пальцем ----------
   G.rain = (area, hud, end, api) => {
     const TIME = 30000;
-    const W = area.clientWidth, H = Math.min(430, Math.round(W * 1.15)), dpr = window.devicePixelRatio || 1;
+    const W = area.clientWidth, dpr = window.devicePixelRatio || 1;
+    const H = Math.max(320, Math.min(Math.round(W * 1.7), (area.clientHeight || 460) - 28));   // на весь экран
     area.innerHTML = `<canvas class="mg-canvas" style="height:${H}px"></canvas><div class="mg-tip">Води пальцем по полю — корзинка поедет за ним</div>`;
     const cv = area.querySelector("canvas"), ctx = cv.getContext("2d");
     cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
@@ -84,7 +89,7 @@
       items = items.filter((it) => {
         it.y += it.v * dt;
         if (it.y > BY - 16 && it.y < BY + 18 && Math.abs(it.x - bx) < BW / 2 + 6) {
-          if (it.val < 0) { got = Math.max(0, got + it.val); flash = 300; api.toast(it.msg + " −10 ❤️"); } else got += it.val;
+          if (it.val < 0) { got = Math.max(0, got + it.val); flash = 300; api.toast(it.msg + " −3 ❤️"); api.haptic("error"); } else { got += it.val; api.haptic("light"); }
           hud.score(got); return false;
         }
         return it.y < H + 30;
@@ -99,7 +104,7 @@
   };
 
   // ---------- 3. Кристаллики: три в ряд, 60 с, 1 ❤️ за кристаллик ----------
-  G.gems = (area, hud, end) => {
+  G.gems = (area, hud, end, api) => {
     const N = 7, TYPES = 6, TIME = 60000;
     area.innerHTML = `<div class="gems"></div><div class="mg-tip">Проведи по кристаллику в сторону соседа или нажми на два соседних — поменяются местами</div>`;
     const box = area.querySelector(".gems");
@@ -149,7 +154,7 @@
       if (!matches(grid).size) { grid[r1][c1] = a; grid[r2][c2] = b; pos(a, r1, c1); pos(b, r2, c2); await wait(190); busy = false; if (over) finish(); return; }
       let m;
       while ((m = matches(grid)).size) {
-        got += m.size; hud.score(Math.min(got, 200));
+        got += m.size; hud.score(Math.min(got, 200)); api.haptic("light");
         m.forEach((k) => { const g = grid[Math.floor(k / N)][k % N]; g.node.style.opacity = "0"; pos(g, g.r, g.c, " scale(0.3)"); });
         await wait(180);
         m.forEach((k) => { const g = grid[Math.floor(k / N)][k % N]; g.node.remove(); grid[g.r][g.c] = null; });
@@ -191,13 +196,13 @@
       if (left <= 0) { clearInterval(timer); over = true; if (!busy) finish(); }
     }, 250);
     let finished = false;
-    function finish() { if (finished) return; finished = true; end({ score: Math.min(got, 200), title: "ВРЕМЯ!", text: "Кристаллики собраны" }); }
+    function finish() { if (finished) return; finished = true; end({ score: Math.min(got, 200), title: "ВРЕМЯ!", text: `Кристалликов собрано: ${got}` }); }
     function stop() { clearInterval(timer); over = true; finished = true; }
     return stop;
   };
 
   // ---------- 4. Найди пару: 8 пар, 60 с, 12 ❤️ за пару + секунды, что остались ----------
-  G.pairs = (area, hud, end) => {
+  G.pairs = (area, hud, end, api) => {
     const SET = ["👗", "👠", "💄", "💅", "🎀", "👑", "💍", "🦜"];
     const deck = shuffle([...SET, ...SET]);
     area.innerHTML = `<div class="pairs">${deck.map((e, i) => `<button class="pcard" data-i="${i}"><span>${e}</span></button>`).join("")}</div>
@@ -205,7 +210,7 @@
     const cards = [...area.querySelectorAll(".pcard")];
     let open = [], found = 0, got = 0, lock = false, left = 60, done = false;
     hud.time(left + " с");
-    const timer = setInterval(() => { left--; hud.time(left + " с"); if (left <= 0) finish("ВРЕМЯ!", "Пары найдены"); }, 1000);
+    const timer = setInterval(() => { left--; hud.time(left + " с"); if (left <= 0) finish("ВРЕМЯ!", `Найдено пар: ${found} из ${SET.length}`); }, 1000);
     cards.forEach((card, i) => card.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       if (lock || done || card.classList.contains("up")) return;
@@ -214,8 +219,8 @@
       const [a, b] = open; open = [];
       if (deck[a] === deck[b]) {
         cards[a].classList.add("done"); cards[b].classList.add("done");
-        found++; got += 12; hud.score(got);
-        if (found === SET.length) { got += left; hud.score(got); finish("ВСЕ ПАРЫ!", `Бонус за скорость +${left} ❤️. Итого`); }
+        found++; got += 12; hud.score(got); api.haptic("light");
+        if (found === SET.length) { got += left; hud.score(got); finish("ВСЕ ПАРЫ!", `Все пары за ${60 - left} с — бонус за скорость +${toHearts(left)} ❤️`); }
       } else {
         lock = true;
         setTimeout(() => { cards[a].classList.remove("up"); cards[b].classList.remove("up"); lock = false; }, 650);
@@ -227,7 +232,7 @@
   };
 
   // ---------- 5. Маникюр: 10 ногтей, попадание в полосу — 8 ❤️, в центр — 15 ❤️ ----------
-  G.nails = (area, hud, end) => {
+  G.nails = (area, hud, end, api) => {
     const COLORS = ["#FF5FA2", "#E84F5E", "#B79CF0", "#3CC69B", "#FF8CC4"];
     const color = pickOne(COLORS);
     area.innerHTML = `<div class="nails">${Array.from({ length: 10 }, () => `<i class="nail"></i>`).join("")}</div>
@@ -252,9 +257,9 @@
       waiting = true;
       const d = Math.abs(p - (zl + zw / 2)), n = nails[i];
       n.classList.remove("now");
-      if (d <= zw * 0.18) { got += 15; n.classList.add("perfect"); n.style.background = color; go.textContent = "Идеально! +15"; }
-      else if (d <= zw / 2) { got += 8; n.classList.add("ok"); n.style.background = color; go.textContent = "Ровно +8"; }
-      else { n.classList.add("miss"); go.textContent = "Клякса!"; }
+      if (d <= zw * 0.18) { got += 15; n.classList.add("perfect"); n.style.background = color; go.textContent = "Идеально! +5 ❤️"; api.haptic("success"); }
+      else if (d <= zw / 2) { got += 8; n.classList.add("ok"); n.style.background = color; go.textContent = "Ровно! +3 ❤️"; api.haptic("light"); }
+      else { n.classList.add("miss"); go.textContent = "Клякса!"; api.haptic("error"); }
       hud.score(got);
       setTimeout(() => {
         i++; go.textContent = "Красить!";
@@ -270,8 +275,10 @@
   };
 
   // ---------- 6. Свадебный торт: до 15 коржей, 8 ❤️ за корж, +4 за идеально ровный ----------
-  G.cake = (area, hud, end) => {
-    const W = area.clientWidth, H = 380, LH = 24, MAXL = 15, BASE = 170;
+  G.cake = (area, hud, end, api) => {
+    const W = area.clientWidth, LH = 24, MAXL = 15, BASE = Math.min(170, Math.round(W * 0.5));
+    const H = Math.max(340, Math.min(560, (area.clientHeight || 480) - 96));   // на весь экран
+    const KEEP = Math.floor((H - 70) / LH);   // сколько коржей видно, дальше торт «едет» вниз
     const COLORS = ["#FFC2DC", "#FFF1D6", "#9A6644", "#FF8CC4", "#FFE3A3"];
     area.innerHTML = `<div class="cake" style="height:${H}px"><div class="plate"></div></div>
       <button class="btn big" id="cakeGo">Положить корж</button>
@@ -284,7 +291,7 @@
       d.style.cssText = `left:${l.x}px;width:${l.w}px;background:${COLORS[k % COLORS.length]}`; box.appendChild(d); return d;
     };
     function place() {   // держим верх торта в кадре
-      const shift = Math.max(0, (stack.length - 10) * LH);
+      const shift = Math.max(0, (stack.length - KEEP) * LH);
       stack.forEach((l, k) => { l.el.style.bottom = 18 + k * LH - shift + "px"; });
       if (cur) cur.el.style.bottom = 18 + stack.length * LH - shift + "px";
       box.querySelector(".plate").style.bottom = 8 - shift + "px";
@@ -315,6 +322,7 @@
         setTimeout(() => end({ score: got, title: "ТОРТ ГОТОВ", text: `Коржей: ${n}. Стас будет в шоке` }), 600); return;
       }
       const perfect = Math.abs(c.x - top.x) <= 5;
+      api.haptic(perfect ? "success" : "light");
       if (perfect) { c.x = top.x; c.w = top.w; got += 12; } else { c.x = l; c.w = r - l; got += 8; }
       c.el.style.left = c.x + "px"; c.el.style.width = c.w + "px";
       if (perfect) { c.el.classList.add("perfect"); setTimeout(() => c.el.classList.remove("perfect"), 300); }
@@ -334,22 +342,92 @@
     return stop;
   };
 
-  // ---------- запуск ----------
-  let api = null, running = null;   // running — stop() текущей игры
-  function play(id) {
-    if (running) { running(); running = null; }   // на всякий случай: две игры сразу не идут
-    const g = LIST.find((x) => x.id === id);
-    api.modal(`<div class="mg"><div class="mg-h"><b>${g.icon} ${g.name}</b><button class="mg-x" id="mgQuit" aria-label="Выйти">✕</button></div>
-      <div class="mg-st"><span id="mgT"></span><span><b id="mgS">0</b> ❤️</span></div><div class="mg-area" id="mgA"></div></div>`, "game");
-    const el = (i) => document.getElementById(i);
-    const hud = { time: (t) => { const e = el("mgT"); if (e) e.textContent = t; }, score: (s) => { const e = el("mgS"); if (e) e.textContent = s; } };
+  // ---------- запуск: отдельный экран на весь экран ----------
+  // В Телеграме на телефоне игра ещё и просит полноэкранный режим (Bot API 8.0), кнопка «Назад» Телеграма = «Закрыть».
+  let api = null, running = null, cur = null, scr = null, full = false, lastGot = 0;   // running — stop() текущей игры
+  const el = (i) => document.getElementById(i);
+  function screen() {
+    if (scr) return scr;
+    scr = document.createElement("div"); scr.id = "gameScreen"; scr.className = "gs"; scr.hidden = true;
+    document.body.appendChild(scr);
+    return scr;
+  }
+  function tgEnter() {
+    const tg = api.tg && api.tg(); if (!tg) return;
+    try { if (tg.isVersionAtLeast("7.7")) tg.disableVerticalSwipes(); } catch (e) { }   // свайп вниз не сворачивает игру
+    try {
+      if (tg.isVersionAtLeast("8.0") && /^(ios|android)$/.test(tg.platform) && !tg.isFullscreen) { tg.requestFullscreen(); full = true; }
+    } catch (e) { }
+    try { tg.BackButton.onClick(back); tg.BackButton.show(); } catch (e) { }
+  }
+  function tgLeave() {
+    const tg = api.tg && api.tg(); if (!tg) return;
+    try { if (tg.isVersionAtLeast("7.7")) tg.enableVerticalSwipes(); } catch (e) { }
+    try { if (full && tg.isFullscreen) tg.exitFullscreen(); } catch (e) { }
+    full = false;
+    try { tg.BackButton.offClick(back); tg.BackButton.hide(); } catch (e) { }
+  }
+  function open(id) {
+    const s = screen();
+    lastGot = 0;
+    if (s.hidden) { s.hidden = false; document.body.classList.add("gs-on"); tgEnter(); }
+    start(id);
+  }
+  function start(id) {
+    if (running) { running(); running = null; }   // две игры сразу не идут
+    const g = LIST.find((x) => x.id === id); cur = id;
+    const s = screen(); s.dataset.g = id;
+    s.innerHTML = `<div class="gs-in">
+      <div class="gs-top"><button class="gs-x" id="gsQuit">✕ Закрыть</button><div class="gs-name"><i>${g.icon}</i><b>${g.name}</b></div></div>
+      <div class="gs-st"><span class="gs-t">⏱ <b id="mgT"></b></span><span class="gs-s"><b id="mgS">0</b> ❤️ <small>из ${g.max}</small></span></div>
+      <div class="mg-area gs-area" id="mgA"></div></div>`;
+    s.classList.remove("in"); void s.offsetWidth; s.classList.add("in");
+    let shownS = 0;
+    const hud = {
+      time: (t) => { const e = el("mgT"); if (e) e.textContent = t; },
+      score: (p) => {   // показываем уже в лайках
+        const e = el("mgS"), v = toHearts(p); if (!e || v === shownS) return;
+        e.textContent = v; e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump"); shownS = v;
+      },
+    };
     let done = false;
-    const stop = G[id](el("mgA"), hud, (res) => { if (done) return; done = true; running = null; api.onEnd(id, res); }, api);
-    running = stop;
-    el("mgQuit").addEventListener("click", () => {
-      if (done) return; done = true; stop(); running = null; api.closeModal(); api.toast("Игра прервана — лайки не начислены");
-    });
+    const stop = G[id](el("mgA"), hud, (res) => { if (done) return; done = true; running = null; finish(id, res); }, api);
+    running = () => { done = true; stop(); };
+    el("gsQuit").addEventListener("click", back);
+  }
+  // конец игры: итог прямо на игровом экране, «Ещё раз» или «К Клаве»
+  function finish(id, res) {
+    const g = LIST.find((x) => x.id === id);
+    const r = api.onEnd(id, toHearts(res.score || 0));
+    lastGot += r.got;
+    const s = screen(), box = document.createElement("div");
+    box.className = "gs-end";
+    box.innerHTML = `<div class="gs-card"><div class="big-t">${res.title}</div>
+      <div class="gs-got">+<b id="gsGot">0</b> ❤️</div>
+      <div class="sub">${res.text}</div>
+      ${r.record ? `<div class="gs-rec">🏆 Новый рекорд!</div>` : `<div class="sub">Рекорд: ${r.best} ❤️ из ${r.max}</div>`}
+      <button class="btn big" id="gsAgain">▶ Ещё раз</button>
+      <button class="btn big dark" id="gsBack">← К Клаве</button></div>`;
+    s.appendChild(box);
+    const n = el("gsGot"), t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 800); n.textContent = Math.round(r.got * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+    if (r.got >= g.max * 0.5 && api.confetti) api.confetti(36);
+    el("gsAgain").addEventListener("click", () => start(id));
+    el("gsBack").addEventListener("click", close);
+  }
+  function back() {   // ✕ во время игры: выйти без лайков; после конца — просто вернуться
+    if (running) { running(); running = null; close(); api.toast("Игра прервана — лайки за неё не начислены"); }
+    else close();
+  }
+  function close() {
+    if (running) { running(); running = null; }
+    const s = screen(); if (s.hidden) return;
+    s.hidden = true; s.innerHTML = ""; cur = null;
+    document.body.classList.remove("gs-on");
+    tgLeave();
+    api.onClose(lastGot);
   }
 
-  window.KlavaGames = { LIST, play, init: (a) => { api = a; } };
+  window.KlavaGames = { LIST, open, close, init: (a) => { api = a; } };
 })();

@@ -440,10 +440,31 @@
   }
 
   // ---------------- Жора ----------------
-  function zhoraSVG() {
-    return `<svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
-      ${P("M 100,40 Q 80,0 96,-6", "none", OL, 12)}${P("M 100,40 Q 80,0 96,-6", "none", "#F6D55C", 6)}
-      ${P("M 112,40 Q 112,4 130,0", "none", OL, 12)}${P("M 112,40 Q 112,4 130,0", "none", "#F6D55C", 6)}
+  // Жора; wear — наряд за лайки: bow (бабочка), glasses (тёмные очки), party (колпак), crown (корона)
+  function zhoraSVG(wear) {
+    const hat = wear === "party" || wear === "crown";   // под шапкой хохолок не торчит
+    const crest = hat ? "" : `${P("M 100,40 Q 80,0 96,-6", "none", OL, 12)}${P("M 100,40 Q 80,0 96,-6", "none", "#F6D55C", 6)}
+      ${P("M 112,40 Q 112,4 130,0", "none", OL, 12)}${P("M 112,40 Q 112,4 130,0", "none", "#F6D55C", 6)}`;
+    let top = "";
+    if (wear === "bow") {
+      top = P("M 100,142 L 66,122 L 68,164 Z", "#E84F5E", OL, 5) + P("M 100,142 L 134,122 L 132,164 Z", "#E84F5E", OL, 5)
+        + C(80, 136, 3.5, "#FFFFFF", "none", 0) + C(120, 136, 3.5, "#FFFFFF", "none", 0) + C(78, 150, 3, "#FFFFFF", "none", 0) + C(122, 150, 3, "#FFFFFF", "none", 0)
+        + C(100, 142, 9, "#C23A4B", OL, 4);
+    } else if (wear === "glasses") {
+      top = P("M 104,72 L 62,70", "none", OL, 5)
+        + `<rect x="98" y="62" width="46" height="30" rx="11" fill="#2B2230" stroke="${OL}" stroke-width="5"/>`
+        + P("M 108,70 L 118,66", "none", "#FFFFFF", 4) + P("M 108,78 L 112,76", "none", "#FFFFFF", 3);
+    } else if (wear === "party") {
+      top = P("M 76,46 L 108,-10 L 132,38 Q 104,30 76,46 Z", "#7CC6F2", OL, 5)
+        + C(98, 24, 4.5, "#FFD84D", "none", 0) + C(114, 12, 4, "#FF5FA2", "none", 0) + C(116, 32, 4.5, "#FF5FA2", "none", 0) + C(92, 40, 4, "#FFD84D", "none", 0)
+        + C(108, -11, 8, "#FFD84D", OL, 4);
+    } else if (wear === "crown") {
+      top = P("M 72,48 L 68,12 L 88,28 L 104,2 L 120,26 L 140,10 L 138,42 Q 106,34 72,48 Z", "#FFD84D", OL, 5)
+        + C(68, 12, 5, "#E84F5E", OL, 3) + C(104, 2, 5.5, "#4F8BE8", OL, 3) + C(140, 10, 5, "#E84F5E", OL, 3)
+        + C(104, 34, 5, "#3CC69B", OL, 3);
+    }
+    return `<svg viewBox="0 -20 200 270" xmlns="http://www.w3.org/2000/svg">
+      ${crest}
       ${P("M 60,120 Q 40,200 70,214 L 150,214 Q 170,190 150,120 Z", "#A7A9B4", OL, 7)}
       ${P("M 70,214 L 56,236 M 150,214 L 160,236", "none", OL, 7)}
       ${P("M 80,150 Q 104,190 138,160", "none", "#8E909C", 6)}
@@ -451,7 +472,8 @@
       ${C(128, 104, 15, "#F59B42", "none", 0)}
       ${C(118, 76, 11, OL, OL, 1)}${C(121, 72, 4, "#FFFFFF", "none", 0)}
       ${P("M 150,82 Q 176,92 154,112 Q 146,100 150,82 Z", "#B8A9A2", OL, 6)}
-    </svg>`.replace(/viewBox="0 0 200 220"/, 'viewBox="0 -20 200 270"');
+      ${top}
+    </svg>`;
   }
 
   window.KlavaArt = { klavaSVG, zhoraSVG, shade };
