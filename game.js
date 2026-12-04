@@ -15,6 +15,7 @@
     TG = w; TG.ready(); TG.expand();
     try { TG.setHeaderColor("#FFF0F6"); TG.setBackgroundColor("#FFF0F6"); } catch (e) { }
     cloudSync().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); });
+    if (adOn()) { drawPanel(); setTimeout(() => adLoad().catch(() => { }), 3000); }   // скрипт рекламы — заранее, чтобы ролик открывался быстрее
   }
   window.__tgLoaded = initTG;
   const HOUR = 3600000;   // настоящий час в миллисекундах
@@ -27,6 +28,13 @@
   const BOT_APP = "https://t.me/klavaijora_bot/play";
   const BOT_CHAT = "https://t.me/klavaijora_bot";   // приглашения идут через чат с ботом: так бот узнаёт, кто кого позвал
   const REF_BONUS = 100;
+  // Реклама за награду — сеть AdsGram (adsgram.ai). Игрок сам жмёт кнопку во вкладке «Бонусы»;
+  // досмотрел ролик до конца — +AD_REWARD 💎. AD_PER_DAY — сколько роликов за игровые сутки (с 04:00 МСК), 0 — без лимита.
+  // AD_BLOCK — номер блока «Reward» из кабинета partner.adsgram.ai. Пусто — кнопки нет.
+  // Ссылка https://t.me/klavaijora_bot/play?startapp=adtest показывает тестовый ролик AdsGram (он не оплачивается).
+  const AD_BLOCK = "63434";
+  const AD_SDK = "https://sad.adsgram.ai/js/sad.min.js";
+  const AD_REWARD = 1, AD_PER_DAY = 0;
   // Счётчик игроков для /stats у владельца бота: при запуске игра шлёт боту подписанный Телеграмом initData и «вау».
   // Ответ не нужен: не дошло (например, Cloudflare в России тормозит) — игра работает как обычно.
   const BOT_API = "https://klava-bot.klavaijora.workers.dev";
@@ -579,8 +587,81 @@
   function panelEarn() {
     return `<div class="card"><div class="row" data-act="daily"><div class="pn"><b>🎁 Награда за вход</b><div class="sub" id="dailySub"></div></div>
         <button class="btn" id="dailyBtn" data-act="daily">Забрать</button></div></div>
+      ${adCard()}
       ${refCard()}
       <div class="card locked"><b>Скоро</b><div class="sub">Задания и голосование из новой серии — за всё лайки.</div></div>`;
+  }
+
+  // ---------------- реклама за награду (AdsGram) ----------------
+  // Работает только внутри Телеграма: AdsGram узнаёт игрока по данным Телеграма.
+  const adOn = () => !!AD_BLOCK && !!TG && !!TG.initData;
+  const adDebug = () => !!(TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param === "adtest");
+  const adsToday = () => S.ads && S.ads.day === dayIdx(clock()) ? S.ads.n : 0;   // сколько роликов досмотрено сегодня
+  const adsLeft = () => AD_PER_DAY ? AD_PER_DAY - adsToday() : Infinity;
+  let adCtl = null, adSdk = null, adBusy = false, adWhy = "";
+  // скрипт AdsGram грузим сами и не сразу: если он медленный или заблокирован, игра от этого не тормозит
+  function adLoad() {
+    if (window.Adsgram) return Promise.resolve();
+    if (!adSdk) adSdk = new Promise((ok, no) => {
+      const s = document.createElement("script");
+      const fail = () => { adSdk = null; s.remove(); no(new Error("sdk")); };
+      const tm = setTimeout(fail, 15000);
+      s.src = AD_SDK; s.async = true;
+      s.onload = () => { clearTimeout(tm); window.Adsgram ? ok() : fail(); };
+      s.onerror = () => { clearTimeout(tm); fail(); };
+      document.head.appendChild(s);
+    });
+    return adSdk;
+  }
+  function adController() {
+    if (adCtl) return adCtl;
+    adCtl = window.Adsgram.init({ blockId: AD_BLOCK, debug: adDebug() });
+    // по событиям понимаем, почему ролик не засчитался
+    adCtl.addEventListener("onSkip", () => { adWhy = "skip"; });
+    adCtl.addEventListener("onBannerNotFound", () => { adWhy = "none"; });
+    adCtl.addEventListener("onNonStopShow", () => { adWhy = "nonstop"; });
+    adCtl.addEventListener("onTooLongSession", () => { adWhy = "long"; });
+    adCtl.addEventListener("onError", () => { adWhy = adWhy || "error"; });
+    return adCtl;
+  }
+  function adCard() {
+    if (!adOn()) return "";
+    const left = adsLeft();
+    const btn = adBusy ? `<button class="btn" disabled>Загружаю…</button>`
+      : left > 0 ? `<button class="btn ready" data-act="ad">+${AD_REWARD} 💎</button>` : `<button class="btn" disabled>в 04:00</button>`;
+    const n = adsToday();
+    const sub = !AD_PER_DAY ? `Досмотри ролик до конца — получишь +${AD_REWARD} 💎. Смотри сколько хочешь${n ? ` · сегодня уже ${n}` : ""}`
+      : left > 0 ? `Досмотри ролик до конца — получишь +${AD_REWARD} 💎. Осталось сегодня: ${left} из ${AD_PER_DAY}`
+      : `На сегодня всё. Новые ролики — в 04:00 по Москве`;
+    return `<div class="card"><div class="row"><div class="pn"><b>🎬 Посмотри рекламу</b><div class="sub">${sub}</div></div>${btn}</div></div>`;
+  }
+  function watchAd() {
+    if (adBusy || !adOn()) return;
+    if (adsLeft() <= 0) return toast("На сегодня всё — новые ролики в 04:00 по Москве");
+    adBusy = true; adWhy = ""; drawPanel();
+    const guard = setTimeout(() => { adBusy = false; drawPanel(); }, 120000);   // на случай, если ролик так и не ответил
+    adLoad()
+      .then(() => adController().show())
+      .then((r) => {
+        if (r && r.done === false) throw r;
+        const d = dayIdx(clock());
+        S.ads = { day: d, n: (S.ads && S.ads.day === d ? S.ads.n : 0) + 1 };
+        S.glitter += AD_REWARD;
+        SND.sfx("sparkle"); haptic("success"); zhora("Блёстки! Блёстки!");
+        const left = adsLeft();
+        toast(`+${AD_REWARD} 💎 за рекламу · ${!AD_PER_DAY ? `сегодня: ${adsToday()}` : left > 0 ? `осталось сегодня: ${left}` : "на сегодня всё"}`);
+      })
+      .catch((r) => {
+        const why = adWhy || (r && r.message === "sdk" ? "sdk" : "error");
+        toast({
+          skip: `Ролик закрыт раньше времени — 💎 дают только за досмотренный до конца`,
+          none: "Сейчас роликов нет — загляни чуть позже",
+          nonstop: "Слишком много рекламы подряд — передохни пару минут",
+          long: "Перезапусти игру, чтобы смотреть рекламу дальше",
+          sdk: "Реклама не загрузилась — проверь интернет и попробуй ещё раз",
+        }[why] || "Реклама не показалась — попробуй ещё раз позже");
+      })
+      .finally(() => { clearTimeout(guard); adBusy = false; redraw(); });
   }
 
   // ---------------- приглашения ----------------
@@ -1188,6 +1269,7 @@
         break;
       }
       case "daily": dailyModal(); break;
+      case "ad": watchAd(); break;
       case "claim": claimLogin(); break;
       case "dayTest": S.timeShift = (S.timeShift || 0) + DAY; save(); redraw(); dailyModal(); break;
       case "ticket":
