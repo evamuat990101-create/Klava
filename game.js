@@ -1000,6 +1000,11 @@
       for (const x of S.pays) if (!x.r && x.p === g.p && Math.abs(x.t - g.t * 1000) < 30 * MIN && (!twin || Math.abs(x.t - g.t * 1000) < Math.abs(twin.t - g.t * 1000))) twin = x;
       if (twin) { twin.r = g.r; toast("Эта покупка уже в игре ✅"); }
       else { S.glitter += g.g; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r }); SND.sfx("kaching"); confetti(40); toast(`+${fmt(g.g)} 💎`); }
+    } else if (g.k === "a") {   // подарок от автора игры (/gift в боте)
+      const h = Math.max(0, Math.min(1e6, Math.floor(Number(g.h) || 0))), gl = Math.max(0, Math.min(1e5, Math.floor(Number(g.g) || 0)));
+      S.likes += h; S.glitter += gl;
+      SND.sfx("tada"); confetti(50);
+      toast(`🎁 Подарок: ${[h ? "+" + fmt(h) + " ❤️" : "", gl ? "+" + fmt(gl) + " 💎" : ""].filter(Boolean).join(" ")}`);
     } else return;
     S.claimed.push(id); S.claimed = S.claimed.slice(-500); S.pays = S.pays.slice(-100);
     save(); cloudPush(); redraw();
