@@ -6,7 +6,7 @@
   <title>Клава: из чучела в красотки</title>
   <!-- async: если telegram.org отвечает медленно, игра всё равно открывается сразу -->
   <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.__tgLoaded && window.__tgLoaded()"></script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261206">
 </head>
 <body>
   <div id="app">
@@ -53,11 +53,24 @@
   <div id="modal" class="modal" hidden></div>
   <div id="toast" class="toast" hidden></div>
 
-  <script src="klava.js"></script>
-  <script src="scenes.js"></script>
-  <script src="sound.js"></script>
-  <script src="games.js"></script>
-  <script src="salon.js"></script>
-  <script src="game.js"></script>
+  <!-- ?v= — номер обновления: после загрузки новой версии Телеграм не смешает старые и новые файлы.
+       Если файл не скачался (плохая сеть), страница один раз перезагружается сама. -->
+  <script>
+    window.__bad = function () {
+      try { if (!sessionStorage.getItem("klava_retry")) { sessionStorage.setItem("klava_retry", "1"); location.reload(); return; } } catch (e) { }
+      var d = document.createElement("div"); d.className = "load-fail";
+      d.textContent = "Игра загрузилась не до конца. Проверь интернет, закрой игру и открой снова — прогресс сохранён.";
+      document.body.appendChild(d);
+    };
+  </script>
+  <script src="klava.js?v=20261206" onerror="__bad()"></script>
+  <script src="items.js?v=20261206" onerror="__bad()"></script>
+  <script src="scenes.js?v=20261206" onerror="__bad()"></script>
+  <script src="sound.js?v=20261206" onerror="__bad()"></script>
+  <script src="games.js?v=20261206" onerror="__bad()"></script>
+  <script src="salon.js?v=20261206" onerror="__bad()"></script>
+  <script src="wardrobe.js?v=20261206" onerror="__bad()"></script>
+  <script src="chapter2.js?v=20261206" onerror="__bad()"></script>
+  <script src="game.js?v=20261206" onerror="__bad()"></script>
 </body>
 </html>

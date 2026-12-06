@@ -12,11 +12,14 @@
   const FACE_VIEW = "40 110 704 704";       // крупный план лица в косметичке
 
   const PAL = {
-    lips: ["#E0245E", "#FF5FA2", "#B0124A", "#FF7A59", "#C7736F", "#F4A6B8", "#8E3B9E", "#5B7CFA", "#3A2730"],
-    shadow: ["#B79CF0", "#9B6BFF", "#7CC6F2", "#7FDDB9", "#FFD84D", "#FFB347", "#FF8CC4", "#C98670", "#6E6478"],
+    // помада: нюд, роза, ягода, красная, коралл, розовая, слива, персик, вишня
+    lips: ["#C98A86", "#D9667A", "#A8325A", "#C8243C", "#F07264", "#F48FB1", "#7D3C6B", "#F2A07B", "#8E1F35"],
+    // тени: шампань, розовое золото, мальва, шоколад, сирень, персик, дымчатые, изумруд, небо, золото
+    shadow: ["#E8C9A0", "#E3A291", "#B98AA6", "#9C6B52", "#B79CF0", "#F5B38A", "#6E6478", "#3FAE8C", "#7CB8E8", "#E0B84F"],
     liner: ["#1E1418", "#5C3B2A", "#2B4BA8", "#7A3BB0", "#1FA67A", "#E8B931", "#FF5FA2", "#FFFFFF"],
     lashes: ["#1E1418", "#5C3B2A", "#2B4BA8", "#7A3BB0", "#FF5FA2", "#1FA67A"],
-    blush: ["#FF7FA8", "#FF4F6B", "#FFA07A", "#E88BB6", "#FFB3C7", "#D46A6A", "#C9A0F0"],
+    blush: ["#FF9E80", "#F47C94", "#FF8FB3", "#D9577A", "#FF7F6E", "#D7A0E8"],
+    glow: ["#FFFFFF", "#FFF1D6", "#FFE0A8", "#FFD6E6", "#E6DCFF"],   // хайлайтер: жемчуг, шампань, золото, розовый, лунный
     brows: ["#4A2E22", "#5C3B2A", "#8A4B2E", "#C9A26B", "#1E1418", "#FF5FA2", "#9A8A94"],
     paint: ["#FF5FA2", "#E84F5E", "#FFD84D", "#7FDDB9", "#3CC69B", "#7CC6F2", "#B79CF0", "#FFFFFF", "#3A2730"],
   };
@@ -24,9 +27,10 @@
     { id: "lips", i: "💄", n: "Помада", tip: "Выбери цвет — или коснись лица" },
     { id: "gloss", i: "✨", n: "Блеск", tip: "Коснись лица — губы заблестят" },
     { id: "shadow", i: "🎨", n: "Тени", tip: "Тени на веки — выбери цвет" },
-    { id: "liner", i: "✒️", n: "Подводка", st: [["thin", "Тонкая"], ["cat", "Стрелки"], ["bold", "Жирная"]], tip: "Форма и цвет подводки" },
+    { id: "liner", i: "✒️", n: "Подводка", st: [["thin", "Тонкая"], ["cat", "Стрелки"], ["bold", "Дымчатая"]], tip: "Форма и цвет подводки" },
     { id: "lashes", i: "👁️", n: "Тушь", st: [["natural", "Свои"], ["long", "Длинные"], ["doll", "Кукольные"]], tip: "Ресницы и цвет туши" },
     { id: "blush", i: "🌸", n: "Румяна", tip: "Веснушки остаются — это фирменное" },
+    { id: "glow", i: "🌟", n: "Хайлайтер", tip: "Сияние на скулах и носике" },
     { id: "brows", i: "〰️", n: "Брови", tip: "Цвет бровей" },
     { id: "paint", i: "🖌️", n: "Кисть", tip: "Рисуй пальцем прямо на лице" },
     { id: "stickers", i: "⭐", n: "Наклейки", tip: "Коснись — наклейка встанет туда" },
@@ -42,12 +46,14 @@
     liner: [[214, 452], [285, 386], [356, 452], [428, 452], [499, 386], [570, 452]],
     lashes: [[204, 414], [262, 372], [320, 374], [464, 374], [522, 372], [580, 414]],
     blush: [[186, 600], [276, 580], [508, 580], [598, 600]],
+    glow: [[170, 530], [222, 510], [392, 500], [392, 560], [562, 510], [614, 530]],
     brows: [[226, 350], [290, 322], [350, 338], [434, 338], [499, 322], [558, 350]],
   };
   const WIPE = [
     ["lips", "💄 Губы", (m) => m.lips || m.gloss, (m) => { delete m.lips; delete m.gloss; }],
     ["eyes", "👁️ Глаза", (m) => m.shadow || m.liner || m.lashes, (m) => { delete m.shadow; delete m.liner; delete m.lashes; }],
     ["blush", "🌸 Румяна", (m) => m.blush, (m) => { delete m.blush; }],
+    ["glow", "🌟 Хайлайтер", (m) => m.glow, (m) => { delete m.glow; }],
     ["brows", "〰️ Брови", (m) => m.brows, (m) => { delete m.brows; }],
     ["paint", "🖌️ Рисунки", (m) => m.paint && m.paint.length, (m) => { delete m.paint; }],
     ["stickers", "⭐ Наклейки", (m) => m.stickers && m.stickers.length, (m) => { delete m.stickers; }],
@@ -252,8 +258,9 @@
     snap();
     const m = mk();
     m.lips = rnd(PAL.lips); m.shadow = rnd(PAL.shadow); m.blush = rnd(PAL.blush);
+    if (Math.random() < 0.6) m.glow = rnd(PAL.glow); else delete m.glow;
     if (Math.random() < 0.5) m.gloss = true; else delete m.gloss;
-    m.liner = { s: rnd(["thin", "cat", "bold"]), c: rnd(PAL.liner.slice(0, 6)) };
+    m.liner = { s: rnd(["thin", "cat", "cat", "bold"]), c: rnd(PAL.liner.slice(0, 4)) };
     m.lashes = { s: rnd(["natural", "long", "doll"]), c: rnd(PAL.lashes) };
     api.save(); drawFace("sparkle"); drawOpts(); later(700, () => drawFace());
     SND.sfx("magic"); sparkles($("slFace"), 8); api.haptic("light");

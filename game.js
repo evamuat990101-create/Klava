@@ -8,13 +8,26 @@
   // звуки и голоса (sound.js); если файла нет — игра просто молчит
   const SND = window.KlavaSound || { sfx() { }, voice() { return 0; }, pick() { }, seq() { }, loop() { }, setMuted() { }, isMuted: () => true };
   const SAL = window.KlavaSalon;
+  const GAMES_V = 2;   // номер набора мини-игр: вырос — на вкладке «Игры» точка «новое»
+  const WR = window.KlavaWardrobe, KI = window.KlavaItems;   // гардероб: сундуки, вещи, образы (wardrobe.js, items.js)
+  // Глава 2 «Салон Клавы» (рисунок и экран — chapter2.js). Открывается на 100% вау. 6 зон по 5 уровней:
+  // ремонт за ❤️ и время, бригада одна (за раз — одна зона). Салон приносит ❤️ от клиенток: 30 в час
+  // + 10 за каждый уровень ремонта, копится до 12 часов. Каждые 6 уровней — звезда салона и подарок 💎.
+  const C2 = window.KlavaCh2;
+  const CH2_ZONES = ["walls", "mirror", "chair", "light", "sofa", "decor"];   // как ZONES в chapter2.js
+  const CH2_COST = [300, 900, 2000, 3800, 6000];   // ❤️ за уровень 1…5
+  const CH2_MINS = [5, 60, 180, 480, 720];          // минут ремонта
+  const CH2_GIFT = [5, 10, 15, 20, 50];             // 💎 за звёзды салона ★1…★5
+  const CH2_CAP_H = 12;
   let TG = null;   // Telegram WebApp, если игра открыта внутри Телеграма (скрипт грузится асинхронно)
   function initTG() {
     const w = window.Telegram && window.Telegram.WebApp;
     if (TG || !w || w.platform === "unknown") return;
     TG = w; TG.ready(); TG.expand();
     try { TG.setHeaderColor("#FFF0F6"); TG.setBackgroundColor("#FFF0F6"); } catch (e) { }
-    cloudSync().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); });
+    // сначала сверяем копии сохранения (телефон, облако, бот), потом подарки и награда за вход — уже на верном прогрессе
+    syncStart().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); dailyIfNeeded(); });
+    try { TG.onEvent("deactivated", flushAll); } catch (e) { }   // игру свернули в Телеграме — отправить сохранение
     if (adOn()) { drawPanel(); setTimeout(() => adLoad().catch(() => { }), 3000); }   // скрипт рекламы — заранее, чтобы ролик открывался быстрее
   }
   window.__tgLoaded = initTG;
@@ -24,6 +37,7 @@
   const SAVE = TEST ? "klava_proto_test" : "klava_proto_v1";
   const COURSE_SERIAL = "https://web.tribute.tg/s/1ddB";
   const DONATE = "https://t.me/tribute/app?startapp=dVuB";   // донат автору: в игре ничего не даёт (правило Stars)
+  const COURSE_GAME = "https://t.me/tribute/app?startapp=s1eWR";   // курс «Как сделать свою игру в Телеграме»
   // Ссылка на игру в Телеграме: https://t.me/<имя_бота>/play («play» — короткое имя из /newapp в BotFather)
   const BOT_APP = "https://t.me/klavaijora_bot/play";
   const BOT_CHAT = "https://t.me/klavaijora_bot";   // приглашения идут через чат с ботом: так бот узнаёт, кто кого позвал
@@ -142,59 +156,126 @@
     login: { lastDay: null, streak: 0 }, tickets: 0, timeShift: 0,
     refCode: "", refFriends: [], refBy: null,
     seen50: false, seen100: false, course: false, spent: { day: "", stars: 0 }, open: "hair",
+    items: [], wear: {}, looks: [], chestN: { s: 0, g: 0, d: 0 }, wrSeen: false, gamesSeen: 0,   // вещи из сундуков и образов, что надето
+    // глава 2: уровни зон, текущий ремонт, с какого момента копятся ❤️ (0 — салон ещё не открывали), накоплено, выданные звёзды
+    ch2: { lv: { walls: 0, mirror: 0, chair: 0, light: 0, sofa: 0, decor: 0 }, job: null, at: 0, bank: 0, stars: 0, seen: false },
     pays: [], claimed: [], savedAt: 0,   // покупки за звёзды, забранные подарки, время сохранения (для облака)
+    rev: 0,   // номер сохранения: растёт с каждым изменением, по нему видно, какая копия новее
   });
+  // Прогресс лежит в трёх местах: в телефоне (localStorage), в облаке Телеграма и копией у бота.
+  // При запуске игра берёт лучшую из копий (cmpSaves): уровни и покупки, которые только растут, важнее времени сохранения.
+  // Поэтому пустое или старое сохранение никогда не затрёт настоящий прогресс.
   let S;
-  const isNewPlayer = !localStorage.getItem(SAVE);   // приглашение засчитывается только новому игроку
-  try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(SAVE) || "{}")); } catch (e) { S = fresh(); }
+  const readLocal = () => { try { return localStorage.getItem(SAVE); } catch (e) { return null; } };
+  const writeLocal = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) { console.warn("local save", e); } };
+  const parseSave = (txt) => { try { const d = JSON.parse(txt); return d && typeof d === "object" && d.pick && d.lv ? d : null; } catch (e) { return null; } };
+  const rawLocal = readLocal();
+  const isNewPlayer = !rawLocal;   // приглашение засчитывается только новому игроку
+  S = Object.assign(fresh(), parseSave(rawLocal || "") || {});
   const body = () => { const t = S.savedAt; S.savedAt = 0; const j = JSON.stringify(S); S.savedAt = t; return j; };
-  let lastJson = isNewPlayer ? "" : body();
-  let cloud = null, cloudMeta = null, cloudReady = false, cloudBusy = false, cloudDirty = false, cloudTimer = 0;   // облако Телеграма, см. cloudSync
+  let lastJson = "";
   function save() {
     const j = body();
     if (j === lastJson) return;
-    lastJson = j; S.savedAt = Date.now();
-    localStorage.setItem(SAVE, JSON.stringify(S));
-    cloudSoon();
+    S.rev = (S.rev || 0) + 1; S.savedAt = Date.now();
+    lastJson = body();
+    writeLocal();
+    syncSoon();
+  }
+  // что в игре только растёт: уровни, ★, купленные вещи, покупки за звёзды, подарки, подруги
+  function progOf(st) {
+    const n = (a) => (Array.isArray(a) ? a.length : 0);
+    const sum = (o) => (o && typeof o === "object" ? Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0) : 0);
+    return [Number(st.restoreN) || 0, sum(st.lv), Number(st.stars) || 0,
+      n(st.ownedOutfits) + n(st.ownedAcc) + n(st.ownedColors) + n(st.ownedScenes) + n(st.ownedZhora) + n(st.items),
+      n(st.pays), n(st.claimed), n(st.refFriends), sum(st.ch2 && st.ch2.lv)];
+  }
+  // какая копия лучше: 1 — a, -1 — b, 0 — одинаковые. Копия, которую восстановил автор (/restore), главнее всех,
+  // что были до восстановления. Дальше прогресс: если у одной всё не меньше и что-то больше, она и есть настоящая
+  // (другая — старая или пустая). Иначе — у кого больше номер сохранения, потом — что свежее.
+  function cmpSaves(a, b) {
+    const na = Number(a.restoreN) || 0, nb = Number(b.restoreN) || 0;
+    if (na !== nb) return na > nb ? 1 : -1;
+    const pa = progOf(a), pb = progOf(b);
+    let ge = true, le = true;
+    pa.forEach((x, i) => { if (x < pb[i]) ge = false; if (x > pb[i]) le = false; });
+    if (ge && !le) return 1;
+    if (le && !ge) return -1;
+    const ra = a.rev || 0, rb = b.rev || 0;
+    if (ra !== rb) return ra > rb ? 1 : -1;
+    const ta = a.savedAt || 0, tb = b.savedAt || 0;
+    return ta > tb ? 1 : ta < tb ? -1 : 0;
   }
   // старые сохранения: купальник убран из игры (вернуть блёстки), кепка переехала в аксессуары
   let migrateNote = "";
-  function migrate() {
-    S.pick.acc = S.pick.acc || {};
-    S.ownedAcc = S.ownedAcc || [];
+  function migrateState(st) {
+    let note = "";
+    st.pick = Object.assign(fresh().pick, st.pick || {});
+    st.lv = Object.assign(fresh().lv, st.lv || {});
+    st.pick.acc = st.pick.acc || {};
+    st.pick.outfitColor = st.pick.outfitColor || {};
+    st.ownedAcc = st.ownedAcc || [];
+    st.ownedOutfits = st.ownedOutfits || []; st.ownedColors = st.ownedColors || [];
     // свой код для ссылки-приглашения (в настоящей игре его выдаёт сервер и привязывает к игроку)
-    if (!S.refCode) S.refCode = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
-    S.refFriends = S.refFriends || [];
+    if (!st.refCode) st.refCode = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
+    st.refFriends = st.refFriends || [];
     // смена в «Лепесток-24» переехала во вкладку «Игры»: перенести её ожидание
-    S.games = S.games || {};
-    delete S.shiftAt;
-    for (const k in S.games) delete S.games[k].cd;   // игры теперь без ожидания
-    if (!S.gamesV2) {   // заработок в играх стал втрое меньше — старые рекорды пересчитать так же
-      for (const k in S.games) S.games[k].best = Math.round((S.games[k].best || 0) / 3);
-      S.gamesV2 = true;
+    st.games = st.games || {};
+    delete st.shiftAt;
+    for (const k in st.games) delete st.games[k].cd;   // игры теперь без ожидания
+    if (!st.gamesV2) {   // заработок в играх стал втрое меньше — старые рекорды пересчитать так же
+      for (const k in st.games) st.games[k].best = Math.round((st.games[k].best || 0) / 3);
+      st.gamesV2 = true;
     }
     // одно кресло → все процедуры параллельно: перенести работу, что уже шла
-    S.jobs = S.jobs || {};
-    if (S.salon) {   // старая работа шла по старому времени (часы) — сократить до нового
-      const j = S.salon, OLD_H = [0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24];
+    st.jobs = st.jobs || {};
+    if (st.salon) {   // старая работа шла по старому времени (часы) — сократить до нового
+      const j = st.salon, OLD_H = [0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24];
       const startAt = j.endsAt - OLD_H[j.from] * HOUR;
-      S.jobs[j.proc] = { from: j.from, to: j.to, startAt, endsAt: Math.min(j.endsAt, startAt + MINS[j.from] * MIN) };
+      st.jobs[j.proc] = { from: j.from, to: j.to, startAt, endsAt: Math.min(j.endsAt, startAt + MINS[j.from] * MIN) };
     }
-    delete S.salon;
-    S.scene = S.scene || "room"; S.ownedScenes = S.ownedScenes || [];
-    S.zhoraWear = S.zhoraWear || ""; S.ownedZhora = S.ownedZhora || [];
-    S.makeup = S.makeup || {};
-    if (S.pick.cap) S.pick.acc.head = "cap";
-    delete S.pick.cap;
-    if (S.ownedOutfits.includes("swimsuit")) {
-      S.ownedOutfits = S.ownedOutfits.filter((x) => x !== "swimsuit");
-      S.glitter += 60; migrateNote = "Купальник убрали из игры — вернули 60 💎";
+    delete st.salon;
+    st.scene = st.scene || "room"; st.ownedScenes = st.ownedScenes || [];
+    st.zhoraWear = st.zhoraWear || ""; st.ownedZhora = st.ownedZhora || [];
+    st.makeup = st.makeup || {};
+    if (!st.home) { const t = Date.now(); st.home = { food: 70, foodAt: t, mood: 70, moodAt: t, photos: [], happyDay: null }; }   // дом Жоры (salon.js)
+    if (st.pick.cap) st.pick.acc.head = "cap";
+    delete st.pick.cap;
+    if (st.ownedOutfits.includes("swimsuit")) {
+      st.ownedOutfits = st.ownedOutfits.filter((x) => x !== "swimsuit");
+      st.glitter += 60; note = "Купальник убрали из игры — вернули 60 💎";
     }
-    if (!OUTFITS.some((o) => o.id === S.pick.outfit)) S.pick.outfit = "hoodie_dirty";
-    S.pays = S.pays || []; S.claimed = S.claimed || [];
-    save();
+    if (!OUTFITS.some((o) => o.id === st.pick.outfit)) st.pick.outfit = "hoodie_dirty";
+    st.pays = st.pays || []; st.claimed = st.claimed || [];
+    st.likes = Math.max(0, Number(st.likes) || 0); st.glitter = Math.max(0, Number(st.glitter) || 0);
+    // гардероб: вещи только добавляются (номера не выбрасываем, даже незнакомые — вдруг каталог не загрузился)
+    st.items = Array.isArray(st.items) ? [...new Set(st.items.filter((x) => typeof x === "string"))] : [];
+    st.looks = Array.isArray(st.looks) ? st.looks : [];
+    st.wear = st.wear && typeof st.wear === "object" && !Array.isArray(st.wear) ? st.wear : {};
+    for (const k in st.wear) {   // надето только своё и только на своё место; платье не носят поверх верха и низа
+      const it = KI && KI.byId(st.wear[k]);
+      if (!st.items.includes(st.wear[k]) || (it && it.slot !== k)) delete st.wear[k];
+    }
+    if (st.wear.dress) { delete st.wear.top; delete st.wear.bottom; }
+    st.chestN = Object.assign({ s: 0, g: 0, d: 0 }, st.chestN || {});
+    // глава 2: уровни 0…5; ремонт оставляем, только если он про следующий уровень этой зоны
+    const c2 = st.ch2 && typeof st.ch2 === "object" ? st.ch2 : {}, lv2 = {};
+    for (const z of CH2_ZONES) lv2[z] = Math.max(0, Math.min(5, Math.floor(Number(c2.lv && c2.lv[z]) || 0)));
+    const j2 = c2.job && typeof c2.job === "object" ? c2.job : null;
+    st.ch2 = {
+      lv: lv2,
+      job: j2 && CH2_ZONES.includes(j2.z) && j2.to === lv2[j2.z] + 1 && j2.to <= 5 && Number(j2.endsAt) > 0
+        ? { z: j2.z, to: j2.to, startAt: Number(j2.startAt) || 0, endsAt: Number(j2.endsAt) } : null,
+      at: Math.max(0, Number(c2.at) || 0), bank: Math.max(0, Number(c2.bank) || 0),
+      stars: Math.max(0, Math.min(5, Math.floor(Number(c2.stars) || 0))), seen: !!c2.seen,
+    };
+    return note;
   }
-  migrate();
+  // копия из облака или от бота → полноценное состояние игры (те же поправки, что и у своего сохранения)
+  const normalize = (d) => { const st = Object.assign(fresh(), JSON.parse(JSON.stringify(d))); migrateState(st); return st; };
+  migrateNote = migrateState(S);
+  lastJson = body();   // поправки старого сохранения — не новый прогресс: номер и время сохранения не трогаем
+  writeLocal();
   let mood = "normal", moodT = 0, tab = "proc", wtab = "clothes";
 
   const $ = (id) => document.getElementById(id);
@@ -249,9 +330,12 @@
       gap: st.lv.teeth < 3 ? true : st.pick.gap, nose: st.pick.nose, glasses: st.pick.glasses, glassesColor: st.pick.glassesColor,
       outfit: st.pick.outfit, outfitColor: st.pick.outfitColor[st.pick.outfit], mood: "normal", aura: st.stars,
       head: st.pick.acc.head === "cap" && !st.course ? null : st.pick.acc.head, ears: st.pick.acc.ears, neck: st.pick.acc.neck,
-      makeup: st.makeup,
+      makeup: st.makeup, wear: wearOf(st.wear), stage: stageOf(wowOf(st)),
     }, extra || {});
   }
+  const stageOf = (w) => w >= 80 ? 3 : w >= 40 ? 2 : w >= 10 ? 1 : 0;
+  // номера надетых вещей → сами вещи для рисунка
+  function wearOf(w) { const W = {}; if (KI && w) for (const k in w) { const it = KI.byId(w[k]); if (it) W[it.slot] = it; } return W; }
   function klavaOpts(extra) { return optsOf(S, Object.assign({ mood }, extra || {})); }
   function drawKlava() { $("klava").innerHTML = A.klavaSVG(klavaOpts()); }
   function setMood(m, ms) { mood = m; drawKlava(); clearTimeout(moodT); moodT = setTimeout(() => { mood = "normal"; drawKlava(); }, ms); }
@@ -420,7 +504,7 @@
       if (tab !== "proc" || $("modal").hidden) { jobsSeen = sig; if (tab === "proc") drawPanel(); }
     } else { drawSalon(); if (tab === "proc") updateProcTimers(); }
     const pb = document.querySelector('.tabs button[data-tab="proc"]');
-    if (pb) pb.classList.toggle("dot", jobIds().some((id) => !jobLeft(id)));
+    if (pb) pb.classList.toggle("dot", jobIds().some((id) => !jobLeft(id)) || ch2Dot());
   }
 
   // ---------------- панели ----------------
@@ -474,7 +558,8 @@
 
   function panelProc() {
     const w = wow();
-    let h = `<div class="hint">Улучшай всё сразу — у Зои хватит рук на все процедуры, были бы ❤️.${LIVE ? "" : " Прототип: оплата не настоящая."}</div>`;
+    let h = w >= 100 ? ch2Card() : "";
+    h += `<div class="hint">Улучшай всё сразу — у Зои хватит рук на все процедуры, были бы ❤️.${LIVE ? "" : " Прототип: оплата не настоящая."}</div>`;
     h += w >= 100
       ? `<div class="card star"><div class="row"><div><b>★ Сияние ${S.stars} → ${S.stars + 1}</b><div class="sub">Потолка нет. Каждая ★ — свечение, титул и рамка в топе.</div></div>
          <button class="btn gl" data-act="star">${starCost()} 💎</button></div></div>`
@@ -506,12 +591,16 @@
       if (open) h += `<div class="opts">${procOptions(p.id)}</div>`;
       h += `</div>`;
     }
-    return h;
+    return w >= 100 ? h : h + ch2Card();
   }
 
   const WTABS = [["clothes", "👗", "Одежда"], ["acc", "💍", "Аксессуары"], ["scenes", "🖼", "Фоны"], ["zhora", "🦜", "Жора"]];
   function panelWardrobe() {
-    let h = `<div class="subtabs">${WTABS.map(([k, i, n]) => `<button class="${wtab === k ? "on" : ""}" data-act="wtab" data-v="${k}"><i>${i}</i>${n}</button>`).join("")}</div>`;
+    const got = S.items.filter((id) => id[0] !== "p").length;
+    let h = !(WR && KI) ? "" : `<button class="wr-entry" data-act="wardrobe"><div class="wr-entry-ch">${WR.chestSVG("g", false)}</div>
+      <div class="wr-entry-t"><b>Сундуки и гардероб</b><span>${got ? `Собрано ${got} из 300 вещей` : "300 новых вещей в трёх сундуках"} · образы за 💎</span></div>
+      <i>${S.wrSeen ? "Открыть" : "NEW"}</i></button>`;
+    h += `<div class="subtabs">${WTABS.map(([k, i, n]) => `<button class="${wtab === k ? "on" : ""}" data-act="wtab" data-v="${k}"><i>${i}</i>${n}</button>`).join("")}</div>`;
     if (wtab === "scenes") return h + panelScenes();
     if (wtab === "zhora") return h + panelZhora();
     const w = wow();
@@ -519,7 +608,7 @@
       h += `<div class="hint">Одежда на вау не влияет — только на красоту. Наряды из новых серий появятся здесь на 48 часов.</div>`;
       for (const o of OUTFITS) {
         const owned = o.price ? S.ownedOutfits.includes(o.id) : w >= o.wow;
-        const on = S.pick.outfit === o.id;
+        const on = S.pick.outfit === o.id && !S.wear.top && !S.wear.dress;
         h += `<div class="card ${on ? "open" : ""}"><div class="row">
           <div class="pn"><b>${o.name}</b><div class="sub">${o.note || (o.price ? "из сериала" : owned ? "доступно" : `откроется на ${o.wow}% вау`)}</div></div>
           ${on ? `<span class="tag">надето</span>` : owned ? `<button class="btn mini" data-act="wear" data-v="${o.id}">Надеть</button>`
@@ -538,7 +627,7 @@
       if (a.course && !S.course) continue;   // кепка видна только купившим курс
       const key = accKey(a);
       const owned = a.course ? true : a.price ? S.ownedAcc.includes(key) : a.star ? S.stars >= a.star : w >= a.wow;
-      const on = S.pick.acc[a.slot] === a.kind;
+      const on = S.pick.acc[a.slot] === a.kind && !S.wear[a.slot];
       const sub = a.course ? "бонус за курс" : a.price ? (owned ? "куплено навсегда" : "в магазине блёсток")
         : a.star ? (owned ? "за ★ Сияние" : `откроется на ★${a.star}`) : owned ? "доступно" : `откроется на ${a.wow}% вау`;
       h += `<div class="card ${on ? "open" : ""}"><div class="row">
@@ -598,7 +687,7 @@
   const adDebug = () => !!(TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param === "adtest");
   const adsToday = () => S.ads && S.ads.day === dayIdx(clock()) ? S.ads.n : 0;   // сколько роликов досмотрено сегодня
   const adsLeft = () => AD_PER_DAY ? AD_PER_DAY - adsToday() : Infinity;
-  let adCtl = null, adSdk = null, adBusy = false, adWhy = "";
+  let adCtl = null, adSdk = null, adBusy = false, adWhy = "", adPay = null;
   // скрипт AdsGram грузим сами и не сразу: если он медленный или заблокирован, игра от этого не тормозит
   function adLoad() {
     if (window.Adsgram) return Promise.resolve();
@@ -622,6 +711,9 @@
     adCtl.addEventListener("onNonStopShow", () => { adWhy = "nonstop"; });
     adCtl.addEventListener("onTooLongSession", () => { adWhy = "long"; });
     adCtl.addEventListener("onError", () => { adWhy = adWhy || "error"; });
+    // «досмотрел до конца» — награда сразу, не дожидаясь, пока ролик закроют
+    // (если игрок нажмёт на рекламу и Телеграм свернёт игру, алмаз уже будет начислен и сохранён)
+    adCtl.addEventListener("onReward", () => { if (adPay) adPay(); });
     return adCtl;
   }
   function adCard() {
@@ -640,18 +732,31 @@
     if (adsLeft() <= 0) return toast("На сегодня всё — новые ролики в 04:00 по Москве");
     adBusy = true; adWhy = ""; drawPanel();
     const guard = setTimeout(() => { adBusy = false; drawPanel(); }, 120000);   // на случай, если ролик так и не ответил
-    adLoad()
-      .then(() => adController().show())
-      .then((r) => {
-        if (r && r.done === false) throw r;
-        const d = dayIdx(clock());
-        S.ads = { day: d, n: (S.ads && S.ads.day === d ? S.ads.n : 0) + 1 };
-        S.glitter += AD_REWARD;
+    // один ролик — один алмаз, даже если «досмотрел» придёт дважды (событие и ответ show)
+    let paid = false;
+    const pay = adPay = () => {
+      if (paid) return;
+      paid = true;
+      const d = dayIdx(clock());
+      S.ads = { day: d, n: (S.ads && S.ads.day === d ? S.ads.n : 0) + 1 };
+      S.adsAll = (S.adsAll || 0) + 1;
+      S.glitter += AD_REWARD;
+      save(); syncNow();   // в телефон, облако и боту — сразу
+      try {
         SND.sfx("sparkle"); haptic("success"); zhora("Блёстки! Блёстки!");
         const left = adsLeft();
         toast(`+${AD_REWARD} 💎 за рекламу · ${!AD_PER_DAY ? `сегодня: ${adsToday()}` : left > 0 ? `осталось сегодня: ${left}` : "на сегодня всё"}`);
+        redraw();
+      } catch (e) { console.error(e); }
+    };
+    adLoad()
+      .then(() => adController().show())
+      .then((r) => {
+        if (r && r.done === false && !paid) throw r;
+        pay();
       })
       .catch((r) => {
+        if (paid) return;   // награда уже пришла по событию — ошибку закрытия не показываем
         const why = adWhy || (r && r.message === "sdk" ? "sdk" : "error");
         toast({
           skip: `Ролик закрыт раньше времени — 💎 дают только за досмотренный до конца`,
@@ -661,7 +766,7 @@
           sdk: "Реклама не загрузилась — проверь интернет и попробуй ещё раз",
         }[why] || "Реклама не показалась — попробуй ещё раз позже");
       })
-      .finally(() => { clearTimeout(guard); adBusy = false; redraw(); });
+      .finally(() => { clearTimeout(guard); adBusy = false; if (adPay === pay) adPay = null; redraw(); });
   }
 
   // ---------------- приглашения ----------------
@@ -745,6 +850,7 @@
       ${TEST ? `<button class="btn link" data-act="dayTest">⏩ Тест: перевести часы на +1 день</button>` : ""}</div>`);
   }
 
+  function dailyIfNeeded() { if (!loginInfo().claimed && $("modal").hidden) dailyModal(); }
   function claimLogin() {
     const li = loginInfo();
     if (li.claimed) return dailyModal();
@@ -763,7 +869,8 @@
     let h = `<div class="hint">Играй сколько хочешь — без ожидания. Лайки трать у бабы Зои, на фоны для Клавы и наряды для Жоры.</div><div class="games">`;
     for (const g of KG.LIST) {
       const best = (S.games[g.id] || {}).best;
-      h += `<div class="gcard" data-act="play" data-v="${g.id}"><div class="gi">${g.icon}</div><b>${g.name}</b><div class="sub">${g.desc}</div>
+      const fresh = g.isNew && !(S.games[g.id] || {}).plays;
+      h += `<div class="gcard" data-act="play" data-v="${g.id}">${fresh ? `<span class="new">NEW</span>` : ""}<div class="gi">${g.icon}</div><b>${g.name}</b><div class="sub">${g.desc}</div>
         <div class="gm">до ${g.max} ❤️${best ? ` · рекорд ${best}` : ""}</div>
         <button class="btn ready" data-act="play" data-v="${g.id}">▶ Играть</button></div>`;
     }
@@ -862,7 +969,8 @@
   function panelAbout() {
     return `<div class="card about"><b>Клаву нарисовала нейросеть</b><div class="sub">И сериал, и эту игру. Хочешь так же?</div>
         <button class="btn big" data-act="course">🎬 Хочу свой мультсериал</button>
-        <button class="btn big" disabled>🎮 Хочу свою игру · скоро</button>
+        <button class="btn big" data-act="courseGame">🎮 Хочу свою игру</button>
+        <div class="note">Курс «Игра со звёздами»: как сделать игру в Телеграме без программиста, сервера и домена — как эту.</div>
         ${LIVE ? "" : `<div class="note">За курс — кепка режиссёра, значок «Автор» и 5 000 ❤️.</div>`}</div>
       ${LIVE ? "" : `<div class="card"><div class="row"><div class="pn"><b>Проверить бонус</b><div class="sub">В игре бонус придёт сам после покупки в Tribute.</div></div>
         <button class="btn mini" data-act="courseDemo" ${S.course ? "disabled" : ""}>${S.course ? "получен" : "Я купила (демо)"}</button></div></div>`}
@@ -878,9 +986,19 @@
     const f = { proc: panelProc, wardrobe: panelWardrobe, games: panelGames, earn: panelEarn, top: panelTop, about: panelAbout }[tab];
     $("panel").innerHTML = f();
     if (tab === "earn") updateEarn();
+    if (tab === "games" && (S.gamesSeen || 0) < GAMES_V) { S.gamesSeen = GAMES_V; save(); markWardrobe(); }
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   }
-  function redraw() { drawKlava(); drawHud(); drawSalon(); drawPanel(); save(); }
+  // сначала сохраняем, потом рисуем: ошибка в рисовании не должна съесть награду или покупку
+  // точка «новое» на вкладке «Гардероб», пока игрок не заглянул в сундуки
+  function markWardrobe() {
+    const b = document.querySelector('.tabs button[data-tab="wardrobe"]'); if (b) b.classList.toggle("dot", !S.wrSeen && !!WR);
+    const g = document.querySelector('.tabs button[data-tab="games"]'); if (g) g.classList.toggle("dot", (S.gamesSeen || 0) < GAMES_V);   // новые игры
+  }
+  function redraw() {
+    save();
+    for (const f of [drawKlava, drawHud, drawSalon, drawPanel, markWardrobe, () => { if (WR && WR.isOpen()) WR.refresh(); }, () => { if (C2 && C2.isOpen()) C2.refresh(); }]) { try { f(); } catch (e) { console.error(e); } }
+  }
 
   // ---------------- модальные окна ----------------
   function modal(html, cls) {
@@ -906,11 +1024,15 @@
     const lines = isHalf
       ? [["ЗОЯ", "Сорок лет стригу — такого не видела. Кто тебя рисует?"], ["КЛАВА", "Нейросеть! И меня, и эту игру. Хочешь, научу?"]]
       : [["СТАС", "Клава?.. Это… ты?!"], ["КЛАВА", "Я. Сделали меня вы, а нарисовала нейросеть. Хочешь свою историю — ссылка ниже."]];
+    // на 100% — приглашение во вторую главу (и тем, кто купил курс)
+    const ch2 = isHalf || !C2 ? "" : `<div class="say"><b>ЗОЯ:</b> Клавдия, ты готова. Забирай мой старый салон — сделай его таким же красивым!</div>
+          <button class="btn big" data-act="ch2">💈 Глава 2 · Салон Клавы</button>`;
     const body = S.course
-      ? `<div class="say"><b>КЛАВА:</b> Ты теперь тоже автор! Держи кепку режиссёра. Жду твой сериал!</div><button class="btn big" data-act="close">Ура!</button>`
+      ? `<div class="say"><b>КЛАВА:</b> Ты теперь тоже автор! Держи кепку режиссёра. Жду твой сериал!</div>${ch2}<button class="btn ${ch2 ? "link" : "big"}" data-act="close">${ch2 ? "Потом" : "Ура!"}</button>`
       : `${lines.map(([w, t]) => `<div class="say"><b>${w}:</b> ${t}</div>`).join("")}
+        ${ch2}
         <button class="btn big dark" data-act="course">🎬 Хочу свой мультсериал</button>
-        <button class="btn big dark" disabled>🎮 Хочу свою игру · скоро</button>
+        <button class="btn big dark" data-act="courseGame">🎮 Хочу свою игру</button>
         ${LIVE ? "" : `<div class="fine">За курс — образ «Режиссёр» и 5 000 ❤️ в подарок</div>`}
         <button class="btn link" data-act="close">Потом, я пока крашусь 💅</button>`;
     modal(`<div class="ms">
@@ -969,7 +1091,7 @@
   function grant(p, demo) {
     S.glitter += p.gl; S.spent.stars += p.stars;
     if (!demo) { S.pays.push({ p: p.id, t: Date.now(), r: null }); S.pays = S.pays.slice(-100); }
-    save(); if (!demo) cloudPush();
+    save(); syncNow();
     SND.sfx("kaching"); SND.voice("k_yay", 0.35); haptic("success"); confetti(40); toast(`+${fmt(p.gl)} 💎`); redraw();
   }
 
@@ -1007,62 +1129,171 @@
       toast(`🎁 Подарок: ${[h ? "+" + fmt(h) + " ❤️" : "", gl ? "+" + fmt(gl) + " 💎" : ""].filter(Boolean).join(" ")}`);
     } else return;
     S.claimed.push(id); S.claimed = S.claimed.slice(-500); S.pays = S.pays.slice(-100);
-    save(); cloudPush(); redraw();
+    save(); syncNow(); redraw();
   }
 
   // ---------------- облачное сохранение в Телеграме ----------------
   // Прогресс дублируется в облако Телеграма (CloudStorage бота): переживёт переустановку и откроется на другом телефоне.
   // Одно значение — до 4096 символов, поэтому сохранение режется на куски. Пишем в запасной слот (a/b),
   // и только потом переключаем на него «m» — если запись оборвётся, старое сохранение останется целым.
+  // Пока облако не прочитано, в него ничего не пишем: иначе при плохой связи пустое сохранение затёрло бы настоящее.
   const CHUNK = 4000;
-  const cs = (fn, ...a) => new Promise((ok, no) => cloud[fn](...a, (err, v) => (err ? no(err) : ok(v))));
-  function cloudSoon() { if (!cloudReady) return; cloudDirty = true; clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudPush, 4000); }
+  let cloud = null, cloudMeta = null, cloudReady = false, cloudBusy = false, cloudTimer = 0, cloudRetry = 0, cloudTries = 0;
+  let cloudHas = null;   // что сейчас лежит в облаке (прочитали или записали сами)
+  const cloudOn = () => !TEST && TG && TG.CloudStorage && TG.isVersionAtLeast && TG.isVersionAtLeast("6.9");   // ?test не трогает облако
+  // вызов облака Телеграма; если Телеграм не ответил за 15 с — ошибка (иначе игра ждала бы вечно)
+  const cs = (fn, ...a) => new Promise((ok, no) => {
+    const tm = setTimeout(() => no(new Error("cloud timeout")), 15000);
+    try { cloud[fn](...a, (err, v) => { clearTimeout(tm); err ? no(err) : ok(v); }); } catch (e) { clearTimeout(tm); no(e); }
+  });
   async function cloudPush() {
     if (!cloudReady) return;
     clearTimeout(cloudTimer);
-    if (cloudBusy) { cloudDirty = true; cloudTimer = setTimeout(cloudPush, 1500); return; }
-    cloudBusy = true; cloudDirty = false;
+    if (cloudBusy) { cloudTimer = setTimeout(cloudPush, 1500); return; }
+    if (cloudHas && cmpSaves(S, cloudHas) <= 0) return;   // в облаке уже это же (или лучше)
+    cloudBusy = true;
     try {
-      const j = JSON.stringify(S), slot = cloudMeta && cloudMeta.s === "a" ? "b" : "a", n = Math.ceil(j.length / CHUNK);
+      const j = JSON.stringify(S), snap = JSON.parse(j);
+      const slot = cloudMeta && cloudMeta.s === "a" ? "b" : "a", n = Math.ceil(j.length / CHUNK);
       if (n > 250) throw new Error("сохранение слишком большое: " + j.length);
       for (let i = 0; i < n; i++) await cs("setItem", slot + i, j.slice(i * CHUNK, (i + 1) * CHUNK));
-      const meta = { s: slot, n, t: S.savedAt };
+      // prev — прошлый слот: если текущий окажется битым, прочитаем его
+      const meta = { s: slot, n, t: snap.savedAt, r: snap.rev, prev: cloudMeta && cloudMeta.s ? { s: cloudMeta.s, n: cloudMeta.n } : null };
       await cs("setItem", "m", JSON.stringify(meta));
-      cloudMeta = meta;
-    } catch (e) { console.warn("cloud save", e); }
+      cloudMeta = meta; cloudHas = snap;
+    } catch (e) { console.warn("cloud save", e); cloudTimer = setTimeout(cloudPush, 20000); }
     cloudBusy = false;
   }
-  async function cloudPull() {
-    const m = JSON.parse((await cs("getItem", "m")) || "null");
-    if (!m || !m.n) return null;
+  async function readSlot(m) {
+    if (!m || !m.n || (m.s !== "a" && m.s !== "b") || m.n > 250) return null;
     const keys = Array.from({ length: m.n }, (_, i) => m.s + i);
     const v = await cs("getItems", keys);
-    return { meta: m, data: JSON.parse(keys.map((k) => v[k] || "").join("")) };
+    return parseSave(keys.map((k) => (v && v[k]) || "").join(""));
+  }
+  async function cloudPull() {
+    let m = null;
+    try { m = JSON.parse((await cs("getItem", "m")) || "null"); } catch (e) { if (e instanceof SyntaxError) m = null; else throw e; }
+    if (!m || !m.n) return { meta: null, data: null };
+    let data = await readSlot(m);
+    if (!data && m.prev) data = await readSlot(m.prev);   // текущий слот битый — берём прошлый
+    return { meta: m, data };
   }
   async function cloudSync() {
-    if (TEST || !TG || !TG.CloudStorage || !TG.isVersionAtLeast || !TG.isVersionAtLeast("6.9")) return;   // ?test не трогает облако
+    if (!cloudOn() || cloudReady) return;
     cloud = TG.CloudStorage;
+    clearTimeout(cloudRetry);
     try {
       const c = await cloudPull();
-      if (c) {
-        cloudMeta = c.meta;
-        if (c.data && c.data.pick && (isNewPlayer || (c.data.savedAt || 0) > (S.savedAt || 0))) adopt(c.data);
-      }
-    } catch (e) { console.warn("cloud load", e); }
-    cloudReady = true;
-    if (!cloudMeta || (S.savedAt || 0) > (cloudMeta.t || 0)) cloudPush();
+      cloudMeta = c.meta; cloudHas = c.data ? normalize(c.data) : null;
+      if (cloudHas) consider(cloudHas);
+      cloudReady = true;
+      cloudPush();   // в облаке хуже или пусто — кладём своё
+    } catch (e) {
+      console.warn("cloud load", e);
+      cloudTries++;   // нет связи с облаком — пробуем ещё (через 10 с, 20 с, 40 с … до 2 мин)
+      cloudRetry = setTimeout(cloudSync, Math.min(120000, 5000 * Math.pow(2, cloudTries)));
+    }
   }
-  // в облаке свежее (другой телефон или переустановка) — играем с него
-  function adopt(d) {
-    S = Object.assign(fresh(), d); migrate(); lastJson = body();
-    localStorage.setItem(SAVE, JSON.stringify(S));
+  // пришла копия из облака или от бота (уже через normalize): если она лучше нашей (другой телефон, переустановка, сбой) — играем с неё
+  function consider(st) {
+    if (cmpSaves(st, S) > 0) adopt(JSON.parse(JSON.stringify(st)));
+  }
+  function adopt(st, msg) {
+    S = st; lastJson = body(); writeLocal();
     closeModal(); tab = "proc"; announced.clear();
     jobIds().filter((id) => !jobLeft(id)).forEach((id) => announced.add(id));
     drawScene(true); drawZhora(); redraw();
-    toast("Прогресс загружен из Телеграма ☁️");
-    if (!loginInfo().claimed) setTimeout(() => { if ($("modal").hidden) dailyModal(); }, 1200);
+    toast(msg || "Прогресс загружен ☁️");
+    syncSoon(true);   // облако или бот могли хранить копию хуже — обновить
+    if (synced && !loginInfo().claimed) setTimeout(() => { if ($("modal").hidden) dailyModal(); }, 1200);
   }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { if (cloudDirty) cloudPush(); hit(false); } });
+
+  // ---------------- копия сохранения у бота ----------------
+  // Третья копия — на сервере бота. Выручит, если пропали и телефон, и облако Телеграма (или облака нет вовсе).
+  // Не дошло (в России Cloudflare бывает медленным) — не страшно: есть телефон и облако.
+  // Бот не даст старой копии затереть лучшую: в ответ пришлёт свою, игра сравнит и решит сама.
+  let srvSv = "", srvHas = null, srvBusy = false, srvAt = 0, srvTimer = 0;
+  const srvOn = () => LIVE && TG && TG.initData;
+  async function srvCall(path, obj) {
+    const ctl = window.AbortController ? new AbortController() : null;
+    const tm = setTimeout(() => { if (ctl) ctl.abort(); }, 12000);
+    try {
+      const r = await fetch(BOT_API + path, { method: "POST", body: JSON.stringify(Object.assign({ d: TG.initData }, obj)), signal: ctl ? ctl.signal : undefined });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } finally { clearTimeout(tm); }
+  }
+  // ответ бота с его копией: восстановление по просьбе автора (/restore) или просто копия лучше нашей
+  function srvGot(x) {
+    if (!x || !x.sv) return;
+    srvSv = x.sv;
+    const d = x.s ? parseSave(x.s) : null;
+    if (!d) return;
+    srvHas = normalize(d);
+    if (x.f && S.restored !== x.sv) {
+      const st = normalize(d); st.restored = x.sv; st.restoreN = Number(x.rn) || (Number(S.restoreN) || 0) + 1;
+      srvHas = null;   // боту нужно ответить «забрала» (сохранением с b = sv), иначе он будет ждать
+      adopt(st, "Прогресс восстановлен ✨");
+      return;
+    }
+    consider(srvHas);
+  }
+  async function srvLoad() {
+    if (!srvOn()) return;
+    try { srvGot(await srvCall("/load", {})); } catch (e) { console.warn("srv load", e); }
+  }
+  const srvMsg = () => ({ b: srvSv, r: S.rev, t: S.savedAt, p: progOf(S), s: JSON.stringify(S) });
+  async function srvPush() {
+    clearTimeout(srvTimer);
+    if (!srvOn() || srvBusy || (srvHas && cmpSaves(S, srvHas) <= 0)) return;
+    srvBusy = true; srvAt = Date.now();
+    const msg = srvMsg();
+    try {
+      const x = await srvCall("/save", msg);
+      if (x && x.ok) { srvSv = x.sv; srvHas = normalize(JSON.parse(msg.s)); }
+      else if (x && x.sv) { srvGot(x); srvTimer = setTimeout(srvPush, 3000); }   // у бота другая копия: сравнили, теперь шлём ещё раз
+    } catch (e) { console.warn("srv save", e); }
+    srvBusy = false;
+  }
+  // игру сворачивают: отправить без ожидания ответа
+  function srvBeacon() {
+    if (!srvOn() || (srvHas && cmpSaves(S, srvHas) <= 0)) return;
+    const b = JSON.stringify(Object.assign({ d: TG.initData }, srvMsg()));
+    try { if (navigator.sendBeacon && navigator.sendBeacon(BOT_API + "/save", b)) return; } catch (e) { }
+    try { fetch(BOT_API + "/save", { method: "POST", body: b, keepalive: true }).catch(() => { }); } catch (e) { }
+  }
+
+  // ---------------- когда отправлять копии ----------------
+  // Облако — через 3 с после изменения (блёстки и покупки — через полсекунды). Бот — не чаще раза в минуту
+  // (если поменялись блёстки или прогресс) или раз в 5 минут, и обязательно, когда игру сворачивают.
+  let synced = false;   // первая сверка копий при запуске закончилась
+  const SRV_KEY = (st) => [st.glitter, ...progOf(st)].join(",");
+  function syncSoon(urgent) {
+    if (cloudReady) {
+      const hot = urgent || !cloudHas || cloudHas.glitter !== S.glitter || progOf(cloudHas).join() !== progOf(S).join();
+      clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudPush, hot ? 500 : 3000);
+    }
+    if (srvOn() && synced && !srvBusy) {
+      const hot = urgent || !srvHas || SRV_KEY(srvHas) !== SRV_KEY(S);
+      const wait = Math.max(hot ? 2000 : 0, (hot ? 60000 : 300000) - (Date.now() - srvAt));
+      clearTimeout(srvTimer); srvTimer = setTimeout(srvPush, wait);
+    }
+  }
+  function syncNow() { if (cloudReady) cloudPush(); if (synced) srvPush(); }   // после покупки — сразу
+  function flushAll() { if (cloudReady) cloudPush(); if (synced) srvBeacon(); }
+  // при запуске: сверить облако и копию бота (ждём не дольше 6 с, остальное доедет позже)
+  function syncStart() {
+    const all = Promise.all([cloudSync(), srvLoad()]);
+    return Promise.race([all, new Promise((ok) => setTimeout(ok, 6000))]).then(() => {
+      synced = true;
+      all.then(() => syncSoon());
+    });
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { flushAll(); hit(false); }
+    else if (cloudOn() && !cloudReady) cloudSync();   // вернулись в игру — ещё раз попробовать облако
+  });
+  window.addEventListener("pagehide", flushAll);
   // open = запуск игры; при сворачивании шлём ещё раз, только если «вау» вырос — чтобы в /stats был свежий
   let hitKey = "";
   function hit(open) {
@@ -1080,6 +1311,57 @@
   let pendingBuy = null, pendingYay = true;
   const copyS = () => JSON.parse(JSON.stringify(S));
   // o.cur: "likes" — цена в ❤️ (фоны, Жора), иначе в 💎. before/after — параметры Клавы или готовая картинка (строка)
+  // ---------------- гардероб: сундуки, вещи, образы ----------------
+  const DRESSY = ["polka", "dress", "sundress", "offshoulder", "sequin"];   // наряды-платья: под ними штанов нет
+  function bestTop(st) {   // если к платью надели штаны — переодеть в лучший верх из старого гардероба
+    for (const id of ["leather", "blazer", "sweater", "hoodie"]) { const o = OUTFITS.find((x) => x.id === id); if (o.price ? st.ownedOutfits.includes(id) : wowOf(st) >= o.wow) return id; }
+    return "hoodie_dirty";
+  }
+  // надеть вещь (on=true — только надеть, иначе надеть/снять). Возвращает true, если теперь надета.
+  function applyWear(st, id, on) {
+    const it = KI && KI.byId(id); if (!it || !st.items.includes(id)) return false;
+    const W = st.wear;
+    if (W[it.slot] === id && !on) { delete W[it.slot]; return false; }
+    W[it.slot] = id;
+    if (it.slot === "dress") { delete W.top; delete W.bottom; }
+    if (it.slot === "top" || it.slot === "bottom") delete W.dress;
+    if (it.slot === "bottom" && !W.top && DRESSY.includes(st.pick.outfit)) st.pick.outfit = bestTop(st);
+    if (it.slot === "head" || it.slot === "ears" || it.slot === "neck") delete st.pick.acc[it.slot];
+    return true;
+  }
+  function wearItem(id, on) { const r = applyWear(S, id, on); save(); drawKlava(); return r; }
+  function applyLook(st, L) { st.wear = {}; for (const id of L.items) applyWear(st, id, true); }
+  function lookWear(lid) {   // как сидит образ (для картинки), даже если он ещё не куплен
+    const L = KI.LOOKS.find((x) => x.id === lid), T = { items: L.items, wear: {}, pick: JSON.parse(JSON.stringify(S.pick)), ownedOutfits: S.ownedOutfits, lv: S.lv };
+    applyLook(T, L); return wearOf(T.wear);
+  }
+  function openChest(t) {
+    const T = KI.TIER[t], left = KI.CHESTS[t].filter((id) => !S.items.includes(id));
+    if (!left.length) return null;
+    if (T.cur === "likes" ? !spendLikes(T.price) : !spend(T.price)) return null;
+    const id = left[Math.floor(Math.random() * left.length)];
+    S.items.push(id); S.chestN[t] = (S.chestN[t] || 0) + 1;
+    save(); syncNow();   // потратили валюту — сохраняем сразу во все копии
+    return id;
+  }
+  function buyLook(lid) {
+    const L = KI.LOOKS.find((x) => x.id === lid); if (!L) return;
+    if (S.looks.includes(lid)) return wearLook(lid);
+    const T = copyS(); T.items = T.items.concat(L.items); applyLook(T, L);
+    previewBuy({ title: "ОБРАЗ «" + L.name.toUpperCase() + "»", cls: "full", before: optsOf(S, { full: true }), after: optsOf(T, { full: true, mood: "happy" }), cost: L.price,
+      lines: [L.items.map((id) => KI.byId(id).name).join(" · "), "Навсегда в гардеробе: вещи можно носить и по отдельности"],
+      run: () => {
+        if (S.looks.includes(lid) || !spend(L.price)) return;
+        S.looks.push(lid); for (const id of L.items) if (!S.items.includes(id)) S.items.push(id);
+        applyLook(S, L); setMood("sparkle", 2000); confetti(); haptic("success"); toast(`Образ «${L.name}» — твой навсегда`);
+        save(); syncNow(); redraw(); if (WR) WR.refresh();
+      } });
+  }
+  function wearLook(lid) { const L = KI.LOOKS.find((x) => x.id === lid); if (!L || !S.looks.includes(lid)) return; applyLook(S, L); save(); drawKlava(); if (WR) WR.refresh(); }
+  function undress() { S.wear = {}; save(); drawKlava(); }
+  // старый гардероб: без вещей из сундуков, которые закрыли бы примеряемое
+  function wearWithout(slots) { const w = Object.assign({}, S.wear); for (const k of slots) delete w[k]; return wearOf(w); }
+
   function previewBuy(o) {
     pendingBuy = o.run; pendingYay = o.yay !== false;
     const L = o.cur === "likes", have = L ? S.likes : S.glitter, sym = L ? "❤️" : "💎";
@@ -1094,7 +1376,7 @@
       ${enough ? `<button class="btn big gl" data-act="confirmBuy">Купить за ${fmt(o.cost)} ${sym}</button>`
         : L ? `<button class="btn big" data-act="goGames">🎮 Заработать ❤️ в играх</button>`
         : `<button class="btn big gl" data-act="needGl" data-v="${o.cost - S.glitter}">Пополнить блёстки</button>`}
-      <button class="btn link" data-act="close">Не сейчас</button></div>`);
+      <button class="btn link" data-act="close">Не сейчас</button></div>`, o.cls);
   }
   function previewLevel(id, kind) {   // kind: "maldives" — сразу и без провала; "rush" — ускорить работу Зои
     const p = PROCS.find((x) => x.id === id);
@@ -1126,6 +1408,113 @@
     if (S.glitter < gl) { shop(gl - S.glitter); return false; }
     S.glitter -= gl; return true;
   }
+
+  // ---------------- глава 2 · «Салон Клавы» ----------------
+  // ❤️ от клиенток не пишем в сохранение каждую секунду: копилка = bank + (сейчас − at) × доход, но не больше потолка.
+  // В сохранение (ch2Settle) — только когда меняется доход (ремонт закончен) или игрок забирает ❤️.
+  const ch2Sum = () => CH2_ZONES.reduce((a, z) => a + S.ch2.lv[z], 0);
+  const ch2Rate = () => 30 + 10 * ch2Sum();
+  const ch2Open = () => wow() >= 100;
+  function ch2BankAt(t) {
+    const c = S.ch2, cap = ch2Rate() * CH2_CAP_H;
+    if (!c.at) return Math.min(cap, c.bank);
+    return Math.min(cap, c.bank + Math.max(0, t - c.at) / HOUR * ch2Rate());
+  }
+  function ch2Settle(t) {
+    const c = S.ch2;
+    if (!c.at || t <= c.at) return;
+    c.bank = ch2BankAt(t); c.at = t;
+  }
+  const ch2RushCost = () => { const j = S.ch2.job; return j ? Math.max(3, Math.ceil(Math.max(0, j.endsAt - Date.now()) / HOUR * 5)) : 0; };
+  const ch2Zone = (z) => (C2 && C2.ZONES.find((x) => x.id === z)) || { icon: "🛠", name: "Ремонт", st: [] };
+  // ремонт закончился (по времени или ускорили) — поднять уровень, выдать 💎 за новую звезду салона
+  function ch2Tick() {
+    const c = S.ch2, j = c.job;
+    if (!j || Date.now() < j.endsAt) return;
+    ch2Settle(j.endsAt);   // до конца ремонта клиентки платили по старому
+    c.job = null;
+    c.lv[j.z] = Math.max(c.lv[j.z], j.to);
+    const sum = ch2Sum(), st = Math.min(5, Math.floor(sum / 6));
+    let gift = 0;
+    while (c.stars < st) gift += CH2_GIFT[c.stars++];
+    S.glitter += gift;
+    save(); syncNow();
+    const ev = { z: j.z, lv: c.lv[j.z], star: gift ? c.stars : 0, gift, final: sum >= 30 };
+    SND.sfx(gift ? "fanfare" : "tada", { vol: 0.5 }); haptic("success");
+    if (gift || ev.final) confetti();
+    if (C2 && C2.isOpen()) { C2.celebrate(ev); return; }
+    const z = ch2Zone(j.z);
+    toast(gift ? `💈 Салон получил ★${c.stars}! +${gift} 💎` : `💈 ${z.icon} ${z.name}: ремонт готов!`);
+    redraw();
+  }
+  function ch2Info() {
+    const c = S.ch2, now = Date.now(), sum = ch2Sum(), rate = ch2Rate(), stars = Math.min(5, Math.floor(sum / 6)), j = c.job;
+    return {
+      lv: Object.assign({}, c.lv), pct: Math.round(sum / 30 * 100), stars, rate, cap: rate * CH2_CAP_H, capH: CH2_CAP_H,
+      bank: Math.floor(ch2BankAt(now)),
+      job: j ? { z: j.z, to: j.to, left: Math.max(0, j.endsAt - now), rush: ch2RushCost(),
+        pct: Math.min(100, Math.max(0, (now - j.startAt) / Math.max(1, j.endsAt - j.startAt) * 100)) } : null,
+      costs: CH2_COST, mins: CH2_MINS, nextReward: CH2_GIFT[stars] || 0,
+      sig: [CH2_ZONES.map((z) => c.lv[z]).join(""), j ? j.z + j.to : "-", S.likes, S.glitter].join("|"),
+    };
+  }
+  function ch2Upgrade(z) {
+    const c = S.ch2;
+    if (!CH2_ZONES.includes(z) || !ch2Open()) return false;
+    ch2Tick();
+    if (c.job) { toast("Бригада занята — дождись конца ремонта или ускорь"); return false; }
+    const l = c.lv[z];
+    if (l >= 5 || !spendLikes(CH2_COST[l])) return false;
+    const now = Date.now();
+    if (!c.at) c.at = now;
+    c.job = { z, to: l + 1, startAt: now, endsAt: now + CH2_MINS[l] * MIN };
+    save(); syncNow();
+    haptic("light"); SND.sfx("magic", { vol: 0.5 });
+    toast(`🛠 Бригада взялась! Готово через ${minText(CH2_MINS[l])}`);
+    return true;
+  }
+  function ch2Rush() {
+    const j = S.ch2.job;
+    if (!j) return false;
+    if (j.endsAt > Date.now()) {
+      if (!spend(ch2RushCost())) return false;   // не хватает 💎 — откроется магазин
+      j.endsAt = Date.now();
+    }
+    ch2Tick();
+    return true;
+  }
+  function ch2Collect() {
+    ch2Tick();
+    const c = S.ch2;
+    ch2Settle(Date.now());
+    const got = Math.floor(c.bank);
+    if (got < 1) return 0;
+    c.bank -= got; S.likes += got;
+    save();   // как и ❤️ из мини-игр: в облако через 3 с, боту — с ближайшей отправкой
+    SND.sfx("coins", { vol: 0.5 });
+    return got;
+  }
+  function ch2Start() {   // первый вход в главу: с этой минуты клиентки начинают приносить ❤️
+    if (!S.ch2.at) { S.ch2.at = Date.now(); save(); }
+  }
+  // красная точка на «Салоне»: новая глава ещё не открыта или копилка заполнилась наполовину
+  const ch2Dot = () => !!C2 && ch2Open() && (!S.ch2.seen || ch2BankAt(Date.now()) >= ch2Rate() * CH2_CAP_H * 0.5);
+  function ch2Line() {   // строка на карточке главы во вкладке «Салон»
+    const I = ch2Info();
+    if (I.job) { const z = ch2Zone(I.job.z); return `🛠 ${z.icon} ${z.name}: ещё ${clockText(I.job.left)}`; }
+    if (I.bank >= 1) return `👩‍🦰 Клиентки принесли ${fmt(I.bank)} ❤️ — забери`;
+    return I.pct >= 100 ? `👩‍🦰 Клиентки: +${fmt(I.rate)} ❤️ в час` : `Бригада свободна · клиентки: +${fmt(I.rate)} ❤️ в час`;
+  }
+  function ch2Card() {
+    if (!C2) return "";
+    if (!ch2Open()) return `<div class="card locked"><b>💈 Глава 2 · Салон Клавы</b><div class="sub">Откроется на 100% вау: баба Зоя отдаст Клаве свой старый салон. Отремонтируешь его — клиентки будут приносить ❤️.</div></div>`;
+    const I = ch2Info(), seen = S.ch2.seen;
+    return `<button class="c2-entry" data-act="ch2"><div class="c2-entry-pic">${C2.sceneSVG(I.lv)}</div>
+      <div class="c2-entry-t"><b>Глава 2 · Салон Клавы</b>
+        <span>${seen ? `<em>${"★".repeat(I.stars)}${"☆".repeat(5 - I.stars)}</em> ${I.pct}%` : "Новая глава: баба Зоя отдаёт Клаве свой салон!"}</span>
+        <span id="c2cLine">${seen ? ch2Line() : ""}</span></div><i>${seen ? "Открыть" : "NEW"}</i></button>`;
+  }
+  function updateCh2Card() { const el = $("c2cLine"); if (el && S.ch2.seen) el.textContent = ch2Line(); }
 
   // ---------------- действия ----------------
   // поднимает уровень в переданном состоянии (настоящем или копии для предпросмотра), возвращает, что открылось
@@ -1230,22 +1619,29 @@
       case "nose": if (el.classList.contains("locked")) return toast("Ещё рано — прокачай нос"); S.pick.nose = v; redraw(); break;
       case "glasses": if (el.classList.contains("locked")) return toast("Ещё рано — прокачай глаза"); S.pick.glasses = v; redraw(); break;
       case "frame": S.pick.glassesColor = v; redraw(); break;
-      case "wear": S.pick.outfit = v; setMood("happy", 1200); SND.sfx("pop", { vol: 0.5 }); redraw(); break;
+      case "wear": S.pick.outfit = v; delete S.wear.top; delete S.wear.dress; if (DRESSY.includes(v)) delete S.wear.bottom;
+        setMood("happy", 1200); SND.sfx("pop", { vol: 0.5 }); redraw(); break;
+      case "ch2":
+        closeModal();
+        if (!C2) { toast("Закрой игру и открой снова — глава догрузится"); break; }
+        if (!ch2Open()) { toast("Глава 2 откроется на 100% вау"); break; }
+        ch2Start(); SND.sfx("whoosh"); C2.open(); break;
+      case "wardrobe": if (!WR || !KI) { toast("Закрой игру и открой снова — гардероб догрузится"); break; } S.wrSeen = true; save(); markWardrobe(); SND.sfx("whoosh"); WR.open(v || undefined); break;
       case "buyOutfit": {
         const o = OUTFITS.find((x) => x.id === v);
-        previewBuy({ title: "ПРИМЕРКА", before: optsOf(S), after: optsOf(S, { outfit: o.id, outfitColor: S.pick.outfitColor[o.id] || o.def, mood: "happy" }), cost: o.price,
+        previewBuy({ title: "ПРИМЕРКА", before: optsOf(S), after: optsOf(S, { outfit: o.id, outfitColor: S.pick.outfitColor[o.id] || o.def, mood: "happy", wear: wearWithout(DRESSY.includes(o.id) ? ["top", "dress", "bottom"] : ["top", "dress"]) }), cost: o.price,
           lines: [`<b>${o.name}</b>`, o.note, o.colors && "Цвет можно менять — 10 вариантов", "Навсегда в гардеробе"],
-          run: () => { if (spend(o.price)) { S.ownedOutfits.push(v); S.pick.outfit = v; setMood("sparkle", 2000); redraw(); } } });
+          run: () => { if (spend(o.price)) { S.ownedOutfits.push(v); S.pick.outfit = v; delete S.wear.top; delete S.wear.dress; if (DRESSY.includes(v)) delete S.wear.bottom; setMood("sparkle", 2000); redraw(); } } });
         break;
       }
       case "cloth": S.pick.outfitColor[S.pick.outfit] = v; redraw(); break;
-      case "acc": { const [slot, kind] = v.split(":"); S.pick.acc[slot] = kind; setMood("happy", 1200); redraw(); break; }
-      case "accOff": delete S.pick.acc[v]; redraw(); break;
+      case "acc": { const [slot, kind] = v.split(":"); S.pick.acc[slot] = kind; delete S.wear[slot]; setMood("happy", 1200); redraw(); break; }
+      case "accOff": delete S.pick.acc[v]; delete S.wear[v]; redraw(); break;
       case "buyAcc": {
         const a = ACCESSORIES.find((x) => accKey(x) === v);
-        previewBuy({ title: "ПРИМЕРКА", before: optsOf(S), after: optsOf(S, { [a.slot]: a.kind, mood: "happy" }), cost: a.price,
+        previewBuy({ title: "ПРИМЕРКА", before: optsOf(S), after: optsOf(S, { [a.slot]: a.kind, mood: "happy", wear: wearWithout([a.slot]) }), cost: a.price,
           lines: [`<b>${a.name}</b>`, a.slot === "head" ? "Шляпа и кепка прячут гнездо" : "", "Навсегда в гардеробе, снять и надеть — бесплатно"],
-          run: () => { if (spend(a.price)) { S.ownedAcc.push(v); S.pick.acc[a.slot] = a.kind; setMood("sparkle", 2000); toast("«" + a.name + "» — навсегда в гардеробе"); redraw(); } } });
+          run: () => { if (spend(a.price)) { S.ownedAcc.push(v); S.pick.acc[a.slot] = a.kind; delete S.wear[a.slot]; setMood("sparkle", 2000); toast("«" + a.name + "» — навсегда в гардеробе"); redraw(); } } });
         break;
       }
       case "play": SND.sfx("whoosh"); KG.open(v); break;
@@ -1282,6 +1678,7 @@
         if ((S.tickets || 0) > 0 && S.lv[v] < 10) { S.tickets--; levelUp(v, "ticket"); } break;
       case "course": if (TG) TG.openLink(COURSE_SERIAL); else window.open(COURSE_SERIAL, "_blank"); break;
       case "donate": if (TG) TG.openTelegramLink(DONATE); else window.open(DONATE, "_blank"); break;
+      case "courseGame": if (TG) TG.openTelegramLink(COURSE_GAME); else window.open(COURSE_GAME, "_blank"); break;
       case "refShare": refShare(); break;
       case "refCopy": copyText(refLink()); break;
       case "refDemo": {
@@ -1324,6 +1721,7 @@
     if (tab === "earn") updateEarn();
     markDaily();
     markHungry();
+    try { ch2Tick(); if (tab === "proc") updateCh2Card(); } catch (e) { console.error(e); }
   }, 500);
   // Жора иногда сам что-нибудь говорит
   setInterval(() => { if ($("modal").hidden && !inGame() && !document.hidden && Math.random() < 0.6) zhora(); }, 11000);
@@ -1336,7 +1734,19 @@
 
   // в играх каждое касание ещё и звучит
   const gameHaptic = (k) => { haptic(k); SND.sfx(k === "error" ? "boing" : k === "success" ? "sparkle" : "pop", { vol: 0.45, rate: 0.9 + Math.random() * 0.3 }); };
-  KG.init({ toast, haptic: gameHaptic, confetti, tg: () => TG, onEnd: gameEnd, onClose: gameClosed });
+  KG.init({ toast, haptic: gameHaptic, confetti, tg: () => TG, onEnd: gameEnd, onClose: gameClosed,
+    opts: (extra) => optsOf(S, extra), zhora: () => A.zhoraSVG(S.zhoraWear), sfx: (n, o) => SND.sfx(n, o) });
+  if (C2) C2.init({
+    S: () => S, info: ch2Info, tick: ch2Tick, upgrade: ch2Upgrade, rush: ch2Rush, collect: ch2Collect,
+    seen: () => { S.ch2.seen = true; save(); updateJobs(); }, cost: (z) => CH2_COST[S.ch2.lv[z]], rushCost: ch2RushCost,
+    opts: (extra) => optsOf(S, extra), zhora: () => A.zhoraSVG(S.zhoraWear), toast, haptic, confetti, tg: () => TG,
+    onClose: () => { SND.sfx("whoosh", { vol: 0.4 }); redraw(); },
+  });
+  if (WR) WR.init({
+    S: () => S, toast, haptic, confetti, tg: () => TG,
+    opts: (extra) => optsOf(S, extra), openChest, wear: wearItem, undress, buyLook, wearLook, lookWear,
+    onClose: () => { SND.sfx("whoosh", { vol: 0.4 }); redraw(); },
+  });
   SAL.init({
     S: () => S, save, toast, haptic, confetti, tg: () => TG, wow,
     opts: (extra) => optsOf(S, extra), spendLikes, addLikes: (n) => { S.likes += n; save(); },
@@ -1352,7 +1762,10 @@
   redraw();
   updateJobs();
   markDaily();
+  markWardrobe();
   zhora(hungry() ? "Есть хочу! Есть хочу!" : wow() >= 50 ? undefined : "Клава — чучело!");
-  if (!loginInfo().claimed) setTimeout(() => { if ($("modal").hidden) dailyModal(); }, 500);
+  // в Телеграме награду за вход покажем после сверки сохранений (initTG), иначе — сразу
+  setTimeout(() => { if (!TG) dailyIfNeeded(); }, 1500);
   if (migrateNote) setTimeout(() => toast(migrateNote), 900);
+  try { sessionStorage.removeItem("klava_retry"); } catch (e) { }   // загрузились целиком
 })();

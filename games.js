@@ -9,6 +9,10 @@
   const RATE = 3;   // очков за 1 ❤️
   const toHearts = (p) => Math.round(p / RATE);
   const LIST = [
+    { id: "zhora", icon: "🦜", name: "Жора, повтори!", desc: "Жора показывает цепочку — повтори её. С каждым разом длиннее!", maxP: 150, isNew: 1 },
+    { id: "run", icon: "🏃‍♀️", name: "Бегом на свадьбу", desc: "Клава опаздывает! Прыгай через носки Жоры и котов, лови букеты.", maxP: 180, isNew: 1 },
+    { id: "diff", icon: "🔍", name: "Найди отличия", desc: "Две Клавы в разных нарядах. Найди все отличия, пока идёт время.", maxP: 180, isNew: 1 },
+    { id: "words", icon: "📝", name: "Словечки", desc: "Собери слово из букв: косметика, свадьба, салон бабы Зои.", maxP: 180, isNew: 1 },
     { id: "petal", icon: "🌷", name: "Смена в «Лепесток-24»", desc: "Лови заказы в цветочном киоске. Жору не трогай!", maxP: 180 },
     { id: "rain", icon: "🌸", name: "Цветочный дождь", desc: "Лови корзинкой цветы с неба. Носки Жоры и кетчуп — мимо!", maxP: 180 },
     { id: "gems", icon: "💠", name: "Кристаллики", desc: "Меняй соседние кристаллики местами: три в ряд — и они твои.", maxP: 200 },
@@ -16,7 +20,7 @@
     { id: "nails", icon: "💅", name: "Маникюр", desc: "Жми, когда кисточка над ногтем. Ровно — больше лайков.", maxP: 150 },
     { id: "cake", icon: "🎂", name: "Свадебный торт", desc: "Ставь коржи ровно друг на друга — торт на свадьбу бывшего.", maxP: 180 },
   ];
-  LIST.forEach((g) => (g.max = toHearts(g.maxP)));   // 60 / 60 / 67 / 50 / 50 / 60 ❤️
+  LIST.forEach((g) => (g.max = toHearts(g.maxP)));   // 50 / 60 / 60 / 60 · 60 / 60 / 67 / 50 / 50 / 60 ❤️
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -342,6 +346,350 @@
     return stop;
   };
 
+  // ---------- 7. Жора, повтори! 10 раундов: цепочки из 3…12 нажатий, за цепочку 2 очка за нажатие ----------
+  // Жора показывает цепочку (у каждой кнопки своя нота), игрок повторяет. Одну ошибку можно — Жора покажет ещё раз.
+  G.zhora = (area, hud, end, api) => {
+    const PADS = [["💄", "#FF8CC4"], ["👗", "#7FDDB9"], ["👠", "#B79CF0"], ["🎀", "#FFD34D"]];
+    const RATES = [0.84, 1, 1.19, 1.41];
+    const MAXR = 10;
+    area.innerHTML = `<div class="zs">
+        <div class="zs-top"><div class="zs-zh" id="zsZh">${api.zhora ? api.zhora() : "🦜"}</div><div class="zs-bub" id="zsBub">Смотр-р-ри!</div></div>
+        <div class="zs-pad">${PADS.map(([e, c], i) => `<button class="zs-b" data-k="${i}" style="--c:${c}"><span>${e}</span></button>`).join("")}</div>
+        <div class="zs-lives" id="zsLives"></div></div>
+      <div class="mg-tip">Жора показывает цепочку — нажми кнопки в том же порядке. Одну ошибку можно.</div>`;
+    const btns = [...area.querySelectorAll(".zs-b")], bub = area.querySelector("#zsBub"), zh = area.querySelector("#zsZh"), livesEl = area.querySelector("#zsLives");
+    let seq = [], pos = 0, round = 0, lives = 2, got = 0, input = false, done = false;
+    const timers = [], later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    const r4 = () => Math.floor(Math.random() * 4);
+    const say = (t) => { bub.textContent = t; zh.classList.remove("talk"); void zh.offsetWidth; zh.classList.add("talk"); };
+    const drawLives = () => { livesEl.innerHTML = lives > 1 ? "Можно ошибиться: 💚" : "Без ошибок: 🤍"; };
+    function light(k, ms) {
+      const b = btns[k]; b.classList.add("on");
+      if (api.sfx) api.sfx("ding", { rate: RATES[k], vol: 0.55 });
+      later(() => b.classList.remove("on"), ms);
+    }
+    function show() {
+      input = false; pos = 0; area.classList.add("watch");
+      const on = Math.max(250, 470 - round * 20), gap = Math.max(130, 230 - round * 10);
+      seq.forEach((k, i) => later(() => light(k, on), 650 + i * (on + gap)));
+      later(() => { if (done) return; input = true; area.classList.remove("watch"); say("Твоя очер-р-редь!"); }, 650 + seq.length * (on + gap));
+    }
+    function nextRound() {
+      round++; hud.time(`раунд ${round} из ${MAXR}`);
+      if (round === 1) seq = [r4(), r4(), r4()]; else seq.push(r4());
+      say(round === 1 ? "Смотр-р-ри и запоминай!" : pickOne(["Ещё длиннее!", "Запоминай!", "Смотр-р-ри!"]));
+      show();
+    }
+    btns.forEach((b, k) => b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (!input || done) return;
+      light(k, 180);
+      if (k === seq[pos]) {
+        pos++;
+        if (pos < seq.length) return;
+        input = false; got += seq.length * 2; hud.score(got); api.haptic("success");
+        if (round >= MAXR) { done = true; say("Кр-р-расота! Всё повтор-р-рила!"); later(() => end({ score: got, title: "ЖОРА В ВОСТОРГЕ", text: "Все 10 цепочек повторены" }), 1000); return; }
+        say(pickOne(["Кр-р-расота!", "Умница!", "Бр-р-раво!"])); later(nextRound, 950);
+      } else {
+        input = false; lives--; drawLives(); api.haptic("error");
+        if (api.sfx) api.sfx("squawk", { vol: 0.5 });
+        b.classList.add("bad"); later(() => b.classList.remove("bad"), 450);
+        if (lives <= 0) { done = true; say("Не то! Не то!"); later(() => end({ score: got, title: "ЖОРА ОБИДЕЛСЯ", text: `Повторено цепочек: ${round - 1} из ${MAXR}` }), 1100); return; }
+        say("Не то! Смотр-р-ри ещё р-р-раз!"); later(show, 1200);
+      }
+    }));
+    drawLives(); hud.time(`раунд 1 из ${MAXR}`); later(nextRound, 350);
+    function stop() { done = true; timers.forEach(clearTimeout); }
+    return stop;
+  };
+
+  // ---------- 8. Бегом на свадьбу: 40 с. Касание — прыжок. Букет 6 очков, кольцо 15, препятствие позади 2, врезалась −6 ----------
+  // Бежит Клава игрока — в своей причёске и наряде.
+  G.run = (area, hud, end, api) => {
+    const TIME = 40000;
+    const W = area.clientWidth, dpr = window.devicePixelRatio || 1;
+    const H = Math.max(300, Math.min(460, (area.clientHeight || 460) - 40));
+    const GY = H - 38;                                       // линия земли
+    const KH = Math.round(H * 0.4), KW = Math.round(KH * 1004 / 2520), KX = Math.round(Math.max(24, W * 0.1));
+    const JH = Math.max(100, H * 0.3), AIR = 640;            // высота и время прыжка
+    const GR = 8 * JH / (AIR * AIR), JV = 4 * JH / AIR;
+    const A = window.KlavaArt;
+    const me = A && api.opts ? A.klavaSVG(api.opts({ full: true, mood: "happy" })) : `<div style="font-size:${KH * 0.6}px">🏃‍♀️</div>`;
+    area.innerHTML = `<div class="run" style="height:${H}px"><canvas></canvas>
+        <div class="run-k" style="left:${KX}px;width:${KW}px;height:${KH}px;bottom:${H - GY - Math.round(KH * 0.015)}px"><div class="run-in">${me}</div></div></div>
+      <div class="mg-tip">Нажимай на поле — Клава прыгает. Перепрыгивай препятствия, лови букеты 💐 и кольца 💍</div>`;
+    const box = area.querySelector(".run"), cv = box.querySelector("canvas"), ctx = cv.getContext("2d"), kd = box.querySelector(".run-k");
+    cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+    const OBST = [["🧦", "Носок Жоры!"], ["🐈", "Кот!"], ["🚧", "Ремонт!"], ["🧳", "Чемодан!"], ["🪣", "Ведро!"]];
+    let y = 0, vy = 0, buf = 0, inv = 0, got = 0, left = TIME, last = performance.now(), raf = 0, done = false;
+    let dist = 0, nextObst = W * 0.9, nextPick = W * 0.55, nb = 0, nr = 0;
+    const obst = [], picks = [];
+    const clouds = [[W * 0.2, H * 0.14], [W * 0.65, H * 0.08], [W * 1.05, H * 0.2]];
+    const houses = []; for (let x = 0; x < W + 120; x += 70 + Math.random() * 30) houses.push({ x, w: 50 + Math.random() * 26, h: 40 + Math.random() * 60, c: pickOne(["#FFD6E8", "#E5DBFF", "#D6F0FF", "#FFE9C7"]) });
+    const sky = ctx.createLinearGradient(0, 0, 0, GY); sky.addColorStop(0, "#BFE6FF"); sky.addColorStop(1, "#FFE6F2");
+    const jump = () => { if (done) return; if (y <= 0.5) { vy = JV; kd.classList.add("air"); } else buf = 150; };
+    box.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(); });
+    const speed = () => (W / 1450) * (1 + 0.5 * (1 - Math.max(0, left) / TIME));   // к концу на 50 % быстрее
+    function draw() {
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, GY);
+      ctx.fillStyle = "#FFF4B8"; ctx.beginPath(); ctx.arc(W - 46, 46, 22, 0, 7); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.9)";
+      for (const [cx, cy] of clouds) { ctx.beginPath(); ctx.ellipse(cx, cy, 34, 13, 0, 0, 7); ctx.ellipse(cx + 20, cy - 8, 20, 12, 0, 0, 7); ctx.fill(); }
+      for (const h of houses) {
+        ctx.fillStyle = h.c; ctx.fillRect(h.x, GY - h.h, h.w, h.h);
+        ctx.fillStyle = "rgba(255,255,255,.75)";
+        for (let wy = GY - h.h + 10; wy < GY - 14; wy += 18) for (let wx = h.x + 8; wx < h.x + h.w - 12; wx += 16) ctx.fillRect(wx, wy, 8, 9);
+      }
+      ctx.fillStyle = "#BFE8B8"; ctx.fillRect(0, GY, W, H - GY);
+      ctx.fillStyle = "#A6DB9E"; for (let x = -((dist * 1) % 40); x < W; x += 40) ctx.fillRect(x, GY + 14, 20, 5);
+      ctx.fillStyle = "#3A2730"; ctx.fillRect(0, GY, W, 3);
+      ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+      if (left < 3500) { ctx.font = `${Math.round(KH * 0.7)}px ${EMOJI_FONT}`; ctx.fillText("💒", KX + KW + 30 + (left / 3500) * (W - KX), GY + 4); }
+      ctx.font = `32px ${EMOJI_FONT}`;
+      for (const o of obst) ctx.fillText(o.e, o.x, GY + 3);
+      for (const p of picks) { ctx.font = `${p.ring ? 30 : 30}px ${EMOJI_FONT}`; ctx.fillText(p.ring ? "💍" : "💐", p.x, GY - p.h + 12); }
+    }
+    function frame(now) {
+      const dt = Math.min(50, now - last); last = now; if (done) return;
+      left -= dt; inv = Math.max(0, inv - dt); buf = Math.max(0, buf - dt);
+      const v = speed(), dx = v * dt; dist += dx;
+      // прыжок
+      if (y > 0 || vy > 0) { y += vy * dt; vy -= GR * dt; if (y <= 0) { y = 0; vy = 0; kd.classList.remove("air"); if (buf > 0) { buf = 0; jump(); } } }
+      kd.style.transform = `translateY(${-y}px)`;
+      kd.classList.toggle("hit", inv > 0);
+      // фон
+      for (const c of clouds) { c[0] -= dx * 0.08; if (c[0] < -70) c[0] = W + 50; }
+      for (const h of houses) { h.x -= dx * 0.3; if (h.x + h.w < 0) { h.x += W + 160; h.h = 40 + Math.random() * 60; } }
+      // новые препятствия и букеты — по пройденному пути
+      nextObst -= dx; nextPick -= dx;
+      if (nextObst <= 0 && left > 2500) {
+        const o = pickOne(OBST); obst.push({ x: W + 30, e: o[0], msg: o[1], hit: false, passed: false });
+        nextObst = v * AIR * 1.15 + 40 + Math.random() * W * 0.55;   // между препятствиями всегда можно приземлиться
+      }
+      if (nextPick <= 0 && left > 1500) {
+        const ring = Math.random() < 0.12, air = ring || Math.random() < 0.55;
+        let h = air ? KH * (1 + Math.random() * 0.35) : 22;   // в воздухе — выше головы: только в прыжке
+        if (!air && obst.some((o) => Math.abs(o.x - (W + 30)) < 70)) h = KH * 1.05;
+        picks.push({ x: W + 30, h, ring });
+        nextPick = W * (0.7 + Math.random() * 0.6);
+      }
+      const kl = KX + KW * 0.3, kr = KX + KW * 0.7;
+      for (const o of obst) {
+        o.x -= dx;
+        if (!o.hit && !o.passed && o.x + 14 > kl && o.x - 14 < kr && y < 28) {
+          o.hit = true;
+          if (inv <= 0) { got = Math.max(0, got - 6); inv = 1100; hud.score(got); api.toast(o.msg + " −2 ❤️"); api.haptic("error"); }
+        }
+        if (!o.passed && !o.hit && o.x + 14 < kl) { o.passed = true; got += 2; hud.score(got); }
+      }
+      for (let i = picks.length - 1; i >= 0; i--) {
+        const p = picks[i]; p.x -= dx;
+        if (p.x + 16 > kl - 8 && p.x - 16 < kr + 8 && p.h > y - 6 && p.h < y + KH * 0.85) {
+          picks.splice(i, 1); if (p.ring) { got += 15; nr++; } else { got += 6; nb++; }
+          hud.score(got); api.haptic("light");
+        } else if (p.x < -30) picks.splice(i, 1);
+      }
+      while (obst.length && obst[0].x < -40) obst.shift();
+      draw(); hud.time(Math.ceil(Math.max(0, left) / 1000) + " с");
+      if (left <= 0) { done = true; kd.classList.remove("air"); end({ score: got, title: "УСПЕЛА НА СВАДЬБУ!", text: `Букетов: ${nb}, колец: ${nr}. Стас в шоке` }); return; }
+      raf = requestAnimationFrame(frame);
+    }
+    hud.time("40 с"); draw(); raf = requestAnimationFrame(frame);
+    function stop() { done = true; cancelAnimationFrame(raf); }
+    return stop;
+  };
+
+  // ---------- 9. Найди отличия: две Клавы, 60 с. Отличие 7 очков, вся картинка ещё 5, промах −3 с ----------
+  // Основа — Клава игрока (причёска, нос, макияж), вещи из сундуков подбираются случайно.
+  const DIFF = (() => {
+    const VIEW = "-60 -160 904 1260";
+    const LIPS = ["#D9667A", "#A8325A", "#C8243C", "#F07264", "#7D3C6B", "#F48FB1"];
+    const HAIRC = ["#FF8CC4", "#5A3A2E", "#F3D27A", "#E8743B", "#2B2230", "#7CC6F2", "#B79CF0", "#7FDDB9"];
+    // где искать каждое отличие (в координатах рисунка Клавы), с запасом
+    const REG = {
+      head: [[60, -160, 724, 370]], eyes: [[110, 340, 674, 570]], ears: [[30, 430, 215, 730], [569, 430, 754, 730]],
+      neck: [[230, 770, 554, 1100]], top: [[60, 800, 724, 1100]], lips: [[280, 575, 504, 725]], nose: [[305, 455, 479, 615]],
+      hair: [[-60, -60, 260, 1100], [524, -60, 844, 1100], [60, -60, 724, 240]],
+    };
+    // волосы — всё вокруг лица, но не само лицо
+    const NOT = { hair: (x, y) => ((x - 392) / 272) ** 2 + ((y - 455) / 280) ** 2 < 1 };
+    const hit = (t, x, y, m) => !(NOT[t] && NOT[t](x, y)) && REG[t].some((q) => x >= q[0] - (m || 0) && x <= q[2] + (m || 0) && y >= q[1] - (m || 0) && y <= q[3] + (m || 0));
+    let POOL = null;
+    const pool = () => {
+      if (POOL) return POOL;
+      const KI = window.KlavaItems, of = (s, skip) => KI.ALL.filter((it) => it.slot === s && !(skip || []).includes(it.kind));
+      return (POOL = { top: of("top"), neck: of("neck"), ears: of("ears", ["studs"]), head: of("head", ["veil_hat"]), eyes: of("eyes") });
+    };
+    const swap = (slot, cur) => pickOne(pool()[slot].filter((it) => !cur || it.kind !== cur.kind || it.c !== cur.c));
+    const toggle = (slot) => (o) => { o.wear[slot] = o.wear[slot] && Math.random() < 0.45 ? undefined : swap(slot, o.wear[slot]); };
+    const MUT = {
+      top: (o) => { const c = o.wear.top && o.wear.top.c; o.wear.top = pickOne(pool().top.filter((it) => it.c !== c)); }, neck: toggle("neck"), ears: toggle("ears"), head: toggle("head"), eyes: toggle("eyes"),
+      lips: (o) => { o.makeup.lips = pickOne(LIPS.filter((c) => c !== o.makeup.lips)); },
+      nose: (o) => { o.nose = pickOne(["drop", "button", "upturned", "pig"].filter((n) => n !== o.nose)); },
+      hair: (o) => { o.hairColor = pickOne(HAIRC.filter((c) => c !== o.hairColor)); },
+    };
+    function look(me) {
+      const P = pool(), o = Object.assign({}, me, { mood: "normal", view: VIEW, aura: 0, head: null, ears: null, neck: null, wear: {}, makeup: Object.assign({}, me.makeup || {}) });
+      o.wear.top = pickOne(P.top);
+      for (const [s, p] of [["neck", 0.6], ["ears", 0.6], ["head", 0.5], ["eyes", 0.35]]) if (Math.random() < p) o.wear[s] = pickOne(P[s]);
+      return o;
+    }
+    const copy = (o) => Object.assign({}, o, { wear: Object.assign({}, o.wear), makeup: Object.assign({}, o.makeup) });
+    // раунд: основа, её копия с n отличиями; «волосы» и «голова» вместе не бывают — их места на картинке перекрываются
+    function round(me, n) {
+      const base = look(me), v = copy(base);
+      let types = shuffle(Object.keys(MUT));
+      if (me.hairStyle === "nest") types = types.filter((t) => t !== "hair");   // у «гнезда» цвет не меняется
+      const diffs = [];
+      for (const t of types) { if (diffs.length >= n) break; if ((t === "hair" && diffs.includes("head")) || (t === "head" && diffs.includes("hair"))) continue; diffs.push(t); }
+      diffs.forEach((t) => MUT[t](v));
+      return { base, v, diffs };
+    }
+    return { VIEW, REG, hit, MUT, look, copy, round };
+  })();
+  G.diff = (area, hud, end, api) => {
+    const A = window.KlavaArt, REG = DIFF.REG, TIME = 60000;
+    const me = api.opts ? api.opts({ mood: "normal" }) : { hairStyle: "long", hairColor: "#FF8CC4", skinLv: 10, teethLv: 9, nose: "upturned", glasses: "lenses" };
+    area.innerHTML = `<div class="df"><div class="df-info" id="dfInfo"></div>
+        <div class="df-pics"><div class="df-pic" id="dfL"></div><div class="df-pic" id="dfR"></div></div></div>
+      <div class="mg-tip">Нажимай на отличия на любой из картинок. Промах — минус 3 секунды.</div>`;
+    const info = area.querySelector("#dfInfo"), picL = area.querySelector("#dfL"), picR = area.querySelector("#dfR");
+    let round = 0, diffs = [], found = [], got = 0, total = 0, lock = false, done = false, endAt = Date.now() + TIME, optL = null, optR = null;
+    const timers = [], later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    function newRound() {
+      round++; found = []; lock = false;
+      const r = DIFF.round(me, round >= 3 ? 4 : 3), flip = Math.random() < 0.5;
+      diffs = r.diffs; optL = flip ? r.v : r.base; optR = flip ? r.base : r.v;
+      picL.innerHTML = A.klavaSVG(optL); picR.innerHTML = A.klavaSVG(optR);
+      drawInfo();
+    }
+    // попали ли пальцем в волосы: у волос свой цвет (и его тень и блик)
+    function hairAt(el, o, svg) {
+      const hc = String(o.hairColor || ""), set = [hc, A.shade(hc, -0.2), A.shade(hc, 0.4)].map((c) => String(c).toLowerCase());
+      for (let n = el; n && n !== svg && n.getAttribute; n = n.parentNode) {
+        if (set.includes((n.getAttribute("fill") || "").toLowerCase()) || set.includes((n.getAttribute("stroke") || "").toLowerCase())) return true;
+      }
+      return false;
+    }
+    const drawInfo = () => { info.innerHTML = `Найди ${diffs.length} отличия <span>${diffs.map((t) => (found.includes(t) ? "●" : "○")).join(" ")}</span>`; };
+    function mark(r) {
+      for (const pic of [picL, picR]) {
+        const svg = pic.querySelector("svg"); if (!svg) continue;
+        const [x1, y1, x2, y2] = r;
+        svg.insertAdjacentHTML("beforeend", `<ellipse class="df-ok" cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" rx="${(x2 - x1) / 2 + 8}" ry="${(y2 - y1) / 2 + 8}" fill="none" stroke="#FF2F7D" stroke-width="16"/>`);
+      }
+    }
+    function miss(pic, e) {
+      const r = pic.getBoundingClientRect(), x = document.createElement("i");
+      x.className = "df-x"; x.textContent = "✕"; x.style.left = e.clientX - r.left + "px"; x.style.top = e.clientY - r.top + "px";
+      pic.appendChild(x); later(() => x.remove(), 650);
+      endAt -= 3000; api.haptic("error");
+    }
+    function tap(pic, e) {
+      e.preventDefault();
+      if (lock || done) return;
+      const svg = pic.querySelector("svg"); if (!svg || !svg.getScreenCTM()) return;
+      const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      let best = null, bestA = Infinity;
+      if (diffs.includes("hair") && !found.includes("hair") && hairAt(e.target, pic === picL ? optL : optR, svg)) best = ["hair", [p.x - 80, p.y - 80, p.x + 80, p.y + 80]];
+      else for (const t of diffs) if (t !== "hair") for (const r of REG[t]) {   // из подходящих мест берём самое маленькое (серьга важнее одежды вокруг)
+        const a = (r[2] - r[0]) * (r[3] - r[1]);
+        if (p.x >= r[0] && p.x <= r[2] && p.y >= r[1] && p.y <= r[3] && a < bestA) { best = [t, r]; bestA = a; }
+      }
+      if (!best) return miss(pic, e);
+      if (found.includes(best[0])) return;   // уже найдено — не штрафуем
+      found.push(best[0]); total++; got += 7; hud.score(got); api.haptic("success"); mark(best[1]); drawInfo();
+      if (found.length === diffs.length) { lock = true; got += 5; hud.score(got); info.innerHTML = "Все отличия найдены! ✨"; later(newRound, 900); }
+    }
+    for (const pic of [picL, picR]) pic.addEventListener("pointerdown", (e) => tap(pic, e));
+    area.__st = () => ({ diffs, found, optL, optR, round, got });   // для автотестов
+    newRound(); hud.time("60 с");
+    const timer = setInterval(() => {
+      const left = Math.max(0, endAt - Date.now()); hud.time(Math.ceil(left / 1000) + " с");
+      if (left <= 0 && !done) { done = true; clearInterval(timer); end({ score: got, title: "ВРЕМЯ!", text: `Найдено отличий: ${total}` }); }
+    }, 200);
+    function stop() { done = true; clearInterval(timer); timers.forEach(clearTimeout); }
+    return stop;
+  };
+
+  // ---------- 10. Словечки: собери слово из букв, 60 с. Буква — 3 очка, каждая подсказка −3 ----------
+  G.words = (area, hud, end, api) => {
+    const WORDS = {
+      "Косметика": ["ПОМАДА", "ТУШЬ", "РУМЯНА", "ПУДРА", "ТЕНИ", "БЛЕСК", "КРЕМ", "ДУХИ", "КИСТОЧКА", "МАСКА", "ПОДВОДКА"],
+      "Салон бабы Зои": ["СТРИЖКА", "ЛОКОН", "БИГУДИ", "РАСЧЁСКА", "ЗЕРКАЛО", "МАНИКЮР", "КОСА", "ПРИЧЁСКА", "ЧЁЛКА", "ФЕН"],
+      "Свадьба": ["НЕВЕСТА", "ЖЕНИХ", "ФАТА", "БУКЕТ", "КОЛЬЦО", "ТОРТ", "ГОСТИ", "ТАНЕЦ", "ЛИМУЗИН", "ГОРЬКО", "ВАЛЬС"],
+      "Гардероб": ["ПЛАТЬЕ", "ТУФЛИ", "ЮБКА", "БЛУЗКА", "КОРСЕТ", "ШУБКА", "БЕРЕТ", "СЕРЬГИ", "КОЛЬЕ", "ДИАДЕМА", "СУМОЧКА", "ШАРФ", "КОРОНА"],
+      "Из игры": ["КЛАВА", "ЖОРА", "ПОПУГАЙ", "ЧУЧЕЛО", "КРАСОТКА", "МАЛЬДИВЫ", "ЛЕПЕСТОК", "СУНДУК", "САЛОН"],
+      "Цветы": ["РОЗА", "ТЮЛЬПАН", "РОМАШКА", "ПИОН", "ЛИЛИЯ", "ОРХИДЕЯ", "ЛАНДЫШ"],
+    };
+    const all = []; for (const c in WORDS) for (const w of WORDS[c]) all.push([c, w]);
+    shuffle(all);
+    area.innerHTML = `<div class="wd"><div class="wd-cat" id="wdCat"></div><div class="wd-slots" id="wdSlots"></div><div class="wd-tiles" id="wdTiles"></div>
+        <div class="wd-acts"><button class="btn" id="wdBack">⌫ Стереть</button><button class="btn" id="wdHint">💡 Подсказка</button><button class="btn" id="wdSkip">⏭ Другое</button></div></div>
+      <div class="mg-tip">Нажимай буквы по порядку. Подсказка ставит верную букву, но слово даст на 1 ❤️ меньше.</div>`;
+    const catEl = area.querySelector("#wdCat"), slotsEl = area.querySelector("#wdSlots"), tilesEl = area.querySelector("#wdTiles");
+    let k = -1, word = "", cat = "", tiles = [], built = [], hints = 0, got = 0, solved = 0, lock = false, done = false;
+    const timers = [], later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    const letters = (n) => (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 > 20) ? "буквы" : "букв");
+    function next() {
+      k = (k + 1) % all.length; [cat, word] = all[k]; hints = 0; built = []; lock = false;
+      let ls; do { ls = shuffle(word.split("")); } while (ls.join("") === word);
+      tiles = ls.map((ch) => ({ ch, used: false }));
+      slotsEl.className = "wd-slots"; render();
+    }
+    function render() {
+      catEl.innerHTML = `${cat} · ${word.length} ${letters(word.length)}`;
+      slotsEl.innerHTML = word.split("").map((_, i) => { const b = built[i]; return `<i class="${b ? "on" : ""}${b && b.hint ? " hint" : ""}">${b ? b.ch : ""}</i>`; }).join("");
+      tilesEl.innerHTML = tiles.map((t, i) => `<button class="wd-t" data-i="${i}"${t.used ? " disabled" : ""}>${t.ch}</button>`).join("");
+    }
+    function add(i, hint) {
+      const t = tiles[i]; if (!t || t.used) return;
+      t.used = true; built.push({ ch: t.ch, i, hint: !!hint }); render();
+      if (built.length === word.length) check();
+    }
+    function check() {
+      lock = true;
+      if (built.map((b) => b.ch).join("") === word) {
+        const pts = Math.max(word.length, word.length * 3 - hints * 3);
+        got += pts; solved++; hud.score(got); api.haptic("success");
+        slotsEl.className = "wd-slots win"; later(next, 650);
+      } else {
+        api.haptic("error"); slotsEl.className = "wd-slots bad";
+        later(() => { while (built.length && !built[built.length - 1].hint) tiles[built.pop().i].used = false; slotsEl.className = "wd-slots"; lock = false; render(); }, 520);
+      }
+    }
+    tilesEl.addEventListener("pointerdown", (e) => {
+      const b = e.target.closest(".wd-t"); if (!b) return; e.preventDefault();
+      if (lock || done) return; add(+b.dataset.i);
+    });
+    area.querySelector("#wdBack").addEventListener("click", () => {
+      if (lock || done || !built.length || built[built.length - 1].hint) return;
+      tiles[built.pop().i].used = false; render();
+    });
+    area.querySelector("#wdHint").addEventListener("click", () => {
+      if (lock || done) return;
+      let p = 0; while (p < built.length && built[p].ch === word[p]) p++;
+      while (built.length > p) tiles[built.pop().i].used = false;   // неверный хвост возвращаем
+      const i = tiles.findIndex((t) => !t.used && t.ch === word[p]);
+      if (i < 0) return;
+      hints++; add(i, true);
+    });
+    area.querySelector("#wdSkip").addEventListener("click", () => {
+      if (lock || done) return;
+      lock = true; catEl.innerHTML = `Это было слово <b>${word}</b>`; later(next, 900);
+    });
+    area.__st = () => ({ word, built: built.map((b) => b.ch).join(""), solved, got, hints });   // для автотестов
+    next(); hud.time("60 с");
+    const endAt = Date.now() + 60000;
+    const timer = setInterval(() => {
+      const left = Math.max(0, endAt - Date.now()); hud.time(Math.ceil(left / 1000) + " с");
+      if (left <= 0 && !done) { done = true; clearInterval(timer); end({ score: got, title: "ВРЕМЯ!", text: `Слов собрано: ${solved}` }); }
+    }, 250);
+    function stop() { done = true; clearInterval(timer); timers.forEach(clearTimeout); }
+    return stop;
+  };
+
   // ---------- запуск: отдельный экран на весь экран ----------
   // В Телеграме на телефоне игра ещё и просит полноэкранный режим (Bot API 8.0), кнопка «Назад» Телеграма = «Закрыть».
   let api = null, running = null, cur = null, scr = null, full = false, lastGot = 0;   // running — stop() текущей игры
@@ -429,5 +777,5 @@
     api.onClose(lastGot);
   }
 
-  window.KlavaGames = { LIST, open, close, init: (a) => { api = a; } };
+  window.KlavaGames = { LIST, open, close, init: (a) => { api = a; }, DIFF };
 })();
