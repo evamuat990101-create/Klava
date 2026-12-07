@@ -563,8 +563,13 @@
       picL.innerHTML = A.klavaSVG(optL); picR.innerHTML = A.klavaSVG(optR);
       drawInfo();
     }
-    // попали ли пальцем в волосы: у волос свой цвет (и его тень и блик)
-    function hairAt(el, o, svg) {
+    // попали ли пальцем в волосы: у волос свой цвет (и его тень и блик). Волосы из сериала — картинка:
+    // она ловит нажатия всем прямоугольником, даже на лице, поэтому проверяем её прозрачность в этой точке
+    function hairAt(el, o, svg, p) {
+      if (el.closest && el.closest("[data-hair]")) {
+        if (String(el.tagName).toLowerCase() !== "image") return true;
+        return !!(A.serialHit && A.serialHit(p.x, p.y, (el.getAttribute("href") || "").includes("back")));
+      }
       const hc = String(o.hairColor || ""), set = [hc, A.shade(hc, -0.2), A.shade(hc, 0.4)].map((c) => String(c).toLowerCase());
       for (let n = el; n && n !== svg && n.getAttribute; n = n.parentNode) {
         if (set.includes((n.getAttribute("fill") || "").toLowerCase()) || set.includes((n.getAttribute("stroke") || "").toLowerCase())) return true;
@@ -592,7 +597,7 @@
       const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
       const p = pt.matrixTransform(svg.getScreenCTM().inverse());
       let best = null, bestA = Infinity;
-      if (diffs.includes("hair") && !found.includes("hair") && hairAt(e.target, pic === picL ? optL : optR, svg)) best = ["hair", [p.x - 80, p.y - 80, p.x + 80, p.y + 80]];
+      if (diffs.includes("hair") && !found.includes("hair") && hairAt(e.target, pic === picL ? optL : optR, svg, p)) best = ["hair", [p.x - 80, p.y - 80, p.x + 80, p.y + 80]];
       else for (const t of diffs) if (t !== "hair") for (const r of REG[t]) {   // из подходящих мест берём самое маленькое (серьга важнее одежды вокруг)
         const a = (r[2] - r[0]) * (r[3] - r[1]);
         if (p.x >= r[0] && p.x <= r[2] && p.y >= r[1] && p.y <= r[3] && a < bestA) { best = [t, r]; bestA = a; }

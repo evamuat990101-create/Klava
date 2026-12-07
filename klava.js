@@ -24,13 +24,16 @@
   }
 
   // ---------------- глаза (без век) ----------------
-  function eye(cx, cy, kind) {
+  // iris — цвет глаз (цветные линзы из «Бьюти-процедур»), по умолчанию свои карие
+  function eye(cx, cy, kind, iris) {
     if (kind === "happy") return P(`M ${cx - 46},${cy + 14} Q ${cx},${cy - 42} ${cx + 46},${cy + 14}`, "none", OL, 13);
     let r = 66, ir = 47, pr = 21, hl = 13;
     if (kind === "wide") { r = 74; ir = 27; pr = 12; hl = 7; }
     if (kind === "sparkle") { r = 70; ir = 52; pr = 22; hl = 17; }
     let g = C(cx, cy, r, "#FFFFFF", RING, 11);
-    g += C(cx, cy, ir, IRIS, OL, 3) + C(cx, cy, pr, OL, OL, 1);
+    g += C(cx, cy, ir, iris || IRIS, OL, 3);
+    if (iris && iris !== IRIS) g += C(cx, cy, ir * 0.72, shade(iris, 0.28), "none", 0, 'opacity="0.55"');   // у линз светлее к зрачку
+    g += C(cx, cy, pr, OL, OL, 1);
     g += C(cx + ir * 0.33, cy - ir * 0.36, hl, "#FFFFFF", "none", 0);
     g += C(cx - ir * 0.32, cy + ir * 0.33, hl * 0.45, "#FFFFFF", "none", 0);
     if (kind === "sparkle") {
@@ -62,8 +65,78 @@
     return g;
   }
 
+  // тонкая сужающаяся линия по точкам (ресничка, волосок брови): ширина от w0 к w1
+  function taper(pts, w0, w1, col) {
+    const n = pts.length, L = [], R = [];
+    for (let i = 0; i < n; i++) {
+      const [x, y] = pts[i], [xa, ya] = pts[Math.max(i - 1, 0)], [xb, yb] = pts[Math.min(i + 1, n - 1)];
+      const tx = xb - xa, ty = yb - ya, l = Math.hypot(tx, ty) || 1, w = (w0 + (w1 - w0) * i / (n - 1)) / 2;
+      L.push([x - ty / l * w, y + tx / l * w]); R.push([x + ty / l * w, y - tx / l * w]);
+    }
+    const f = (p) => p[0].toFixed(1) + "," + p[1].toFixed(1);
+    return `<path d="M ${L.map(f).join(" L ")} L ${R.reverse().map(f).join(" L ")} Z" fill="${col}"/>` + C(pts[0][0], pts[0][1], w0 / 2, col, "none", 0);
+  }
+  const bez = (p0, p1, p2, n) => Array.from({ length: n + 1 }, (_, k) => { const u = k / n, v = 1 - u;
+    return [v * v * p0[0] + 2 * v * u * p1[0] + u * u * p2[0], v * v * p0[1] + 2 * v * u * p1[1] + u * u * p2[1]]; });
+
+  // ресницы «лиса-лучики», как у Клавы с 20 серии (kod/build/lashes20.py, стиль 3): к внешнему уголку длиннее,
+  // каждая четвёртая — длинный «лучик». side: −1 — левый на картинке глаз (наружный уголок слева), 1 — правый.
+  // r — внешний край кольца глаза. Мерки из сериала (глаз r=106) уменьшены под глаз игры.
+  function foxLashes(cx, cy, side, col, r) {
+    const c = col || "#1E1418", f = r / 106;
+    const aIn = (side < 0 ? 322 : 218) * Math.PI / 180, aOut = (side < 0 ? 186 : 354) * Math.PI / 180;
+    let g = "";
+    const inner = [], outer = [];   // линия ресниц: тёмная полоска по кольцу, к наружному уголку толще
+    for (let k = 0; k <= 30; k++) {
+      const u = k / 30, a = aIn + (aOut - aIn) * u, th = 4 + 5 * Math.pow(u, 1.3);
+      inner.push([cx + (r - 9) * Math.cos(a), cy + (r - 9) * Math.sin(a)]);
+      outer.push([cx + (r + th) * Math.cos(a), cy + (r + th) * Math.sin(a)]);
+    }
+    g += `<path d="M ${inner.concat(outer.reverse()).map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" L ")} Z" fill="${c}"/>`;
+    const n = 17, ox = side * 0.93, oy = -0.36;
+    for (let k = 0; k < n; k++) {
+      const u = k / (n - 1), a = aIn + (aOut - aIn) * u, rx = Math.cos(a), ry = Math.sin(a);
+      const root = [cx + (r - 2) * rx, cy + (r - 2) * ry];
+      let L = (16 + (52 - 16) * Math.pow(u, 1.6)) * f * 1.25, w = 6;
+      if (k % 4 === 3) { L *= 1.5; w = 8.5; }   // лучик
+      const b = 0.12 + 0.43 * u;
+      let dx = rx * (1 - b) + ox * b, dy = ry * (1 - b) + oy * b; const l = Math.hypot(dx, dy); dx /= l; dy /= l;
+      const mid = [root[0] + rx * L * 0.5, root[1] + ry * L * 0.5], end = [root[0] + dx * L, root[1] + dy * L - L * 0.1];
+      g += taper(bez(root, mid, end, 10), w, 0.8, c);
+    }
+    return g;
+  }
+
   // ---------------- брови ----------------
-  function brows(neat, col) {
+  // shape — форма из «Бьюти-процедур» (как в голосовании 20 серии): fluffy — пушистые, ламинирование;
+  // fox — тонкие с лисьим изломом. Рисуем левую (на картинке) бровь, правую — зеркально.
+  function browsShaped(shape, col) {
+    const c = col || "#5C3B2A";
+    const one = (mir) => {
+      const X = (x) => mir ? 784 - x : x;
+      let g = "";
+      if (shape === "fox") {   // от головки у переносицы круто вверх к излому, короткий хвостик к виску
+        const pts = bez([352, 344], [306, 330], [262, 300], 12).concat(bez([262, 300], [244, 302], [226, 318], 6).slice(1));
+        return taper(pts.map(([x, y]) => [X(x), y]), 15, 3.5, c);
+      }
+      // пушистые: мягкая подложка по форме брови и волоски, зачёсанные вверх и к виску
+      const top = bez([356, 326], [290, 290], [220, 330], 24), bot = bez([356, 356], [290, 334], [222, 350], 24);
+      g += `<path d="M ${top.concat(bot.slice().reverse()).map(([x, y]) => X(x).toFixed(1) + "," + y.toFixed(1)).join(" L ")} Z" fill="${c}" opacity="0.38"/>`;
+      let s = 7;
+      const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      for (let k = 0; k < 34; k++) {
+        const u = k / 33, j = Math.round(u * 24), [xt, yt] = top[j], [xb, yb] = bot[j];
+        const v = 0.15 + rnd() * 0.45, x0 = xb + (xt - xb) * v * 0.3, y0 = yb + (yt - yb) * v * 0.3;
+        const len = (yb - yt) * (0.75 + rnd() * 0.25), ang = (-95 + 50 * u + (rnd() - 0.5) * 14) * Math.PI / 180;
+        const x1 = x0 + len * Math.cos(ang), y1 = y0 + len * Math.sin(ang);
+        g += taper([[X(x0), y0], [X((x0 + x1) / 2 + 1.5), (y0 + y1) / 2], [X(x1), y1]], 5, 1.6, c);
+      }
+      return g;
+    };
+    return one(false) + one(true);
+  }
+  function brows(neat, col, shape) {
+    if (shape === "fluffy" || shape === "fox") return browsShaped(shape, col);
     if (!neat) {   // густые неровные, с торчащими волосками (этап 0)
       const c = col || "#4A2E22";
       return P("M 222,352 Q 285,312 352,342", "none", c, 30) + P("M 432,342 Q 499,312 562,352", "none", c, 25)
@@ -370,6 +443,41 @@
     return g;
   }
 
+  // «Как в сериале» — ягодные волосы до пояса, как у Клавы с 14 серии. Это настоящие волосы с картинки
+  // сериала (вырезаны и почищены: kod/build/game_hair_serial.py). box — где они на той картинке, face — центр её лица;
+  // k — во сколько раз увеличить, чтобы лицо картинки легло на лицо Клавы в игре (392, 455).
+  // Волосы лежат поверх лица, как в сериале (пряди обрамляют лицо); за головой и плечами — тёмный силуэт тех же
+  // волос (back), чтобы между прядями не было просветов (так же сделано в сериале).
+  const SERIAL = { href: "assets/hair_serial.webp", back: "assets/hair_serial_back.webp", box: [205, 156.5, 960.5, 1280],
+    face: [587, 537], k: 1.31, col: "#975460", dark: "#703744", lum: 0.3888 };
+  const isSerialCol = (hc) => !hc || hc.toLowerCase() === SERIAL.col.toLowerCase();
+  function serialRect() {
+    const [x0, y0, x1, y1] = SERIAL.box, [fx, fy] = SERIAL.face, k = SERIAL.k;
+    return `x="${(392 + (x0 - fx) * k).toFixed(1)}" y="${(455 + (y0 - fy) * k).toFixed(1)}" width="${((x1 - x0) * k).toFixed(1)}" height="${((y1 - y0) * k).toFixed(1)}" preserveAspectRatio="none"`;
+  }
+  // тёмный силуэт за головой: при своём цвете волос — тот цвет, только темнее
+  function serialBack(hc) {
+    let def = "", f = "";
+    if (!isSerialCol(hc)) {
+      const n = parseInt(shade(hc, -0.42).slice(1), 16), id = "hb" + (++gid), v = (x) => (x / 255).toFixed(4);
+      def = `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="matrix" values="0 0 0 0 ${v(n >> 16)} 0 0 0 0 ${v((n >> 8) & 255)} 0 0 0 0 ${v(n & 255)} 0 0 0 1 0"/></filter>`;
+      f = ` filter="url(#${id})"`;
+    }
+    return `<g data-hair="1">${def}<image href="${SERIAL.back}" ${serialRect()}${f}/></g>`;
+  }
+  // свой цвет волос: картинка перекрашивается по яркости (тени и блики остаются), свой ягодный — без фильтра
+  function hairTint(hc) {
+    if (isSerialCol(hc)) return null;
+    const n = parseInt(hc.slice(1), 16), T = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255], c = 1.25, L = SERIAL.lum;
+    const row = (t) => `${(0.2126 * t * c / L).toFixed(4)} ${(0.7152 * t * c / L).toFixed(4)} ${(0.0722 * t * c / L).toFixed(4)} 0 ${(t * (1 - c)).toFixed(4)}`;
+    const id = "ht" + (++gid);
+    return { id, def: `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="matrix" values="${T.map(row).join(" ")} 0 0 0 1 0"/></filter>` };
+  }
+  function hairSerial(hc) {
+    const t = hairTint(hc);
+    return `<g data-hair="1">${t ? t.def : ""}<image href="${SERIAL.href}" ${serialRect()}${t ? ` filter="url(#${t.id})"` : ""}/></g>`;
+  }
+
   // ---------------- одежда (торс) ----------------
   const BODY = "M 108,1320 L 142,975 Q 156,884 252,862 L 330,836 L 454,836 L 532,862 Q 628,884 642,975 L 676,1320 Z";
   // полный рост (гардероб): кофта до подола HEM, руки с варежками, ноги, обувь — как на модели персонажа
@@ -599,17 +707,22 @@
   }
 
   // ---------------- сборка ----------------
-  // o: {hairStyle, hairColor, skinLv, teethLv, gap, nose, glasses, glassesColor, outfit, outfitColor, mood, aura, head, ears, neck}
+  // o: {hairStyle, hairColor, skinLv, teethLv, gap, nose, glasses, glassesColor, outfit, outfitColor, mood, aura, head, ears, neck,
+  //     eyeColor, browShape, lashExt}
+  // «Голливуд» на 10 уровне волос заменён волосами из сериала: старые снимки в альбоме тоже рисуем по-новому
+  const styleOf = (s) => s === "hollywood" ? "serial" : s;
   function klavaSVG(o) {
     uid = 0;
-    const hc = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor;
+    o = Object.assign({}, o, { hairStyle: styleOf(o.hairStyle) });
+    const hc = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor || (o.hairStyle === "serial" ? SERIAL.col : "#FF8CC4");
     const hd = shade(hc, -0.2), hl = shade(hc, 0.4);
-    const long = ["long", "waves", "hollywood"].includes(o.hairStyle);
+    const long = ["long", "waves", "serial"].includes(o.hairStyle), serial = o.hairStyle === "serial";
     const g = [];
     if (o.aura > 0) {
       g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
     }
     if (!long) g.push(hairShortBack(hc, hd));
+    else if (serial) g.push(serialBack(hc));
     // вещи из сундуков (o.wear) — поверх нарядов; ниже груди видно только в полный рост (o.full)
     const W = o.wear || {}, IT = window.KlavaItems, full = !!o.full;
     const cloth = IT && (W.dress || W.top);
@@ -637,7 +750,7 @@
       }
     }
     if (full && W.bag && IT) g.push(IT.art(W.bag, { full }));
-    if (long) g.push(hairLongBack(hc, hd, hl, o.hairStyle !== "long"));
+    if (long && !serial) g.push(hairLongBack(hc, hd, hl, o.hairStyle !== "long"));
     if (open) {   // открытые плечи: шея без нижнего края
       // с длинными волосами шея доходит до нижнего края волос (y≈905), иначе под ней видна полоска волос
       const ny = long ? 902 : 838;
@@ -666,19 +779,23 @@
     const mood = o.mood || "normal", er = eyeR(mood);
     if (m.shadow) g.push(eyeShadow(285, 458, m.shadow, 1, er) + eyeShadow(499, 458, m.shadow, -1, er));
     if (m.liner && m.liner.s === "bold" && mood !== "happy") g.push(linerSmoke(285, 458, 1, er, m.liner.c) + linerSmoke(499, 458, -1, er, m.liner.c));
-    g.push(eye(285, 458, mood) + eye(499, 458, mood));
+    g.push(eye(285, 458, mood, o.eyeColor) + eye(499, 458, mood, o.eyeColor));
     if (m.liner) g.push(liner(285, 458, 1, er, mood, m.liner.s, m.liner.c) + liner(499, 458, -1, er, mood, m.liner.s, m.liner.c));
     if (mood !== "happy") {
-      if (m.lashes) g.push(lashes(285, 458, 1, m.lashes.s, m.lashes.c, er) + lashes(499, 458, -1, m.lashes.s, m.lashes.c, er));
+      // наращенные «лиса-лучики» — свои ресницы: тушь «Свои» красит их, «Длинные» и «Кукольные» рисуются вместо них
+      const fox = o.lashExt === "fox" && (!m.lashes || m.lashes.s === "natural");
+      if (fox) g.push(foxLashes(285, 458, -1, m.lashes && m.lashes.c, er + 5.5) + foxLashes(499, 458, 1, m.lashes && m.lashes.c, er + 5.5));
+      else if (m.lashes) g.push(lashes(285, 458, 1, m.lashes.s, m.lashes.c, er) + lashes(499, 458, -1, m.lashes.s, m.lashes.c, er));
       else if (o.skinLv >= 6) g.push(lashes(285, 458, 1) + lashes(499, 458, -1));
     }
-    g.push(brows(o.skinLv >= 2, m.brows));
+    g.push(brows(o.skinLv >= 2, m.brows, o.browShape));
     g.push(nose(o.nose));
     g.push(mouth(o.teethLv, o.gap, null));
     if (m.lips || m.gloss) g.push(lips(o.teethLv, m.lips, m.gloss));
     const hides = W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat";   // кепка и шляпа закрывают гнездо
     if (o.hairStyle === "nest") { g.push(hairShortFront(hc, hd, hl, true)); if (!hides) g.push(nest(hc, hd)); }
-    else if (long) g.push(hairLongFront(hc, hd, hl, o.hairStyle === "hollywood"));
+    else if (serial) g.push(hairSerial(hc));
+    else if (long) g.push(hairLongFront(hc, hd, hl, false));
     else g.push(hairShortFront(hc, hd, hl, false));
     if (W.ears && IT) g.push(IT.art(W.ears, { full })); else if (o.ears) g.push(earrings(o.ears));
     g.push(W.eyes && IT ? IT.art(W.eyes, { full }) : glasses(o.glasses, o.glassesColor));
@@ -724,9 +841,11 @@
     return torso(kind, color);   // платья и сарафан симметричные — спина как перед
   }
   function klavaBackSVG(o) {
-    const hc = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor;
+    o = Object.assign({}, o, { hairStyle: styleOf(o.hairStyle) });
+    const hc = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor || (o.hairStyle === "serial" ? SERIAL.col : "#FF8CC4");
     const hd = shade(hc, -0.2), hl = shade(hc, 0.4);
-    const long = ["long", "waves", "hollywood"].includes(o.hairStyle);
+    // волосы из сериала со спины — прямые длинные того же цвета (спины Клавы в сериале нет)
+    const long = ["long", "waves", "serial"].includes(o.hairStyle);
     const g = [];
     if (o.aura > 0) g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
     const W = o.wear || {}, IT = window.KlavaItems, cloth = IT && (W.dress || W.top);
@@ -737,13 +856,14 @@
     const crownStrands = (y) => [[300, 262, 0], [484, 522, 0], [210, 150, 60], [574, 634, 60], [392, 392, 30]]
       .map(([qx, ex, dy]) => P(`M 392,96 Q ${qx},290 ${ex},${y - dy}`, "none", hd, 6)).join("");
     if (long) {
-      g.push(hairLongBack(hc, hd, hl, o.hairStyle !== "long"));
+      let hb = hairLongBack(hc, hd, hl, o.hairStyle === "waves");
       // со спины волосы — сплошной занавес: закрываем вырез между прядями, низ — зубчиками как у боковых
       const zz = "L 640,1110 L 604,1132 L 568,1106 L 532,1136 L 496,1106 L 460,1136 L 424,1106 L 392,1136 L 360,1106 L 324,1136 L 288,1106 L 252,1136 L 216,1106 L 180,1132 L 144,1110";
-      g.push(`<path d="M 166,760 L 618,760 ${zz} Z" fill="${hc}"/>` + P(`M 640,1110 ${zz.slice(11)}`));
-      g.push(crownStrands(1080));
-      g.push(P("M 250,150 Q 392,96 534,150", "none", hl, 16) + P("M 300,210 Q 392,180 484,210", "none", hl, 10));
-      if (o.hairStyle === "hollywood") for (const [x, y] of [[574, 250], [548, 226], [520, 206]]) g.push(C(x, y, 15, "#FFFDF7", OL, 5));
+      hb += `<path d="M 166,760 L 618,760 ${zz} Z" fill="${hc}"/>` + P(`M 640,1110 ${zz.slice(11)}`);
+      hb += crownStrands(1080);
+      hb += P("M 250,150 Q 392,96 534,150", "none", hl, 16) + P("M 300,210 Q 392,180 484,210", "none", hl, 10);
+      // волосы из сериала спереди до пояса и шире — сзади такие же: тот же занавес, только длиннее и чуть шире
+      g.push(o.hairStyle === "serial" ? `<g transform="translate(392 -14) scale(1.05 1.215) translate(-392 14)">${hb}</g>` : hb);
     } else {
       g.push(P("M 205,772 Q 160,792 110,782 Q 50,770 46,700 L 54,430 C 62,198 214,38 392,38 C 570,38 722,198 730,430 L 738,700 Q 734,770 674,782 Q 624,792 579,772 Q 392,804 205,772 Z", hc));
       g.push(crownStrands(740));
@@ -804,7 +924,31 @@
     </svg>`;
   }
 
-  window.KlavaArt = { klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker,
+  // картинки волос из сериала — сразу в память: при перерисовке Клава берёт их оттуда и не мигает без волос
+  SERIAL.pre = [SERIAL.href, SERIAL.back].map((src) => {
+    const im = new Image(); im.src = src;
+    if (im.decode) im.decode().catch(() => {});
+    return im;
+  });
+  // попала ли точка (в единицах рисунка) в волосы из сериала. Картинка ловит нажатия всем прямоугольником,
+  // даже на лице, поэтому смотрим её прозрачность в этой точке (по уменьшенной вчетверо копии). back — тёмный силуэт
+  const hitMaps = [];
+  function serialHit(x, y, back) {
+    const i = back ? 1 : 0, im = SERIAL.pre[i];
+    if (!im.complete || !im.naturalWidth) return false;
+    if (!hitMaps[i]) {
+      const w = Math.ceil(im.naturalWidth / 4), h = Math.ceil(im.naturalHeight / 4), c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.drawImage(im, 0, 0, w, h);
+      hitMaps[i] = { w, h, a: g.getImageData(0, 0, w, h).data };
+    }
+    const m = hitMaps[i], [x0, y0, x1, y1] = SERIAL.box, [fx, fy] = SERIAL.face, k = SERIAL.k;
+    const u = Math.floor((x - 392 - (x0 - fx) * k) / ((x1 - x0) * k) * m.w), v = Math.floor((y - 455 - (y0 - fy) * k) / ((y1 - y0) * k) * m.h);
+    return u >= 0 && v >= 0 && u < m.w && v < m.h && m.a[(v * m.w + u) * 4 + 3] > 100;
+  }
+
+  window.KlavaArt = { klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit,
     // для вещей из сундуков (items.js): те же кисти и мерки тела
-    h: { P, E, C, shade, sparkle, MIRROR: (x) => MIRROR(x), OL, SW, SKIN, SKIN_D, BODY, BODY_FULL, TORSO_FULL, HEM, LX, VIEW_FULL, gid: () => ++gid, armL, arms, sneakerL, heelL, LEGS } };
+    h: { P, E, C, shade, sparkle, MIRROR: (x) => MIRROR(x), OL, SW, SKIN, SKIN_D, BODY, BODY_FULL, TORSO_FULL, HEM, LX, VIEW_FULL, gid: () => ++gid, armL, arms, sneakerL, heelL, LEGS },
+    SERIAL };
 })();

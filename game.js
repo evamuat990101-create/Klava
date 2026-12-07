@@ -79,13 +79,14 @@
   ];
   const HAIR_STYLES = [
     { id: "nest", name: "Гнездо", lv: 0 }, { id: "kare", name: "Каре", lv: 1 }, { id: "long", name: "Длинные", lv: 4 },
-    { id: "waves", name: "Волны", lv: 7 }, { id: "hollywood", name: "Голливуд", lv: 10 },
+    { id: "waves", name: "Волны", lv: 7 }, { id: "serial", name: "Как в сериале", lv: 10 },
   ];
+  const SERIAL_COL = "#975460";   // ягодный цвет волос Клавы в сериале (с 14 серии)
   const HAIR_COLORS = [
     { id: "pink", name: "Розовый", c: "#FF8CC4", lv: 1 }, { id: "softpink", name: "Нежно-розовый", c: "#FFB3D4", lv: 1 },
     { id: "choco", name: "Шоколад", c: "#5A3A2E", lv: 2 }, { id: "blond", name: "Блонд", c: "#F3D27A", lv: 2 },
     { id: "ginger", name: "Рыжий", c: "#E8743B", lv: 3 }, { id: "black", name: "Чёрный", c: "#2B2230", lv: 3 },
-    { id: "blue", name: "Голубой", c: "#7CC6F2", lv: 3 },
+    { id: "blue", name: "Голубой", c: "#7CC6F2", lv: 3 }, { id: "serial", name: "Ягодный, как в сериале", c: SERIAL_COL, lv: 10 },
     { id: "berry", name: "Ягодный", c: "#B5476B", price: 30 }, { id: "straw", name: "Клубничный", c: "#FF4F79", price: 30 },
     { id: "lav", name: "Лавандовый", c: "#B79CF0", price: 30 }, { id: "mint", name: "Мятный", c: "#7FDDB9", price: 30 },
     { id: "silver", name: "Серебро", c: "#C9CED8", price: 30 },
@@ -99,6 +100,31 @@
     { id: "round", name: "Тонкие круглые", lv: 5 }, { id: "lenses", name: "Линзы", lv: 8 },
   ];
   const FRAME_COLORS = ["#D9A08B", "#E8B931", "#2B2230", "#E84F5E", "#4F8BE8", "#FF8CC4"];
+  // «Бьюти-процедуры на выбор» — за 💎, один раз и навсегда. Брови — два варианта из голосования 20 серии,
+  // ресницы «лиса-лучики» — наращивание Клавы из 20 серии
+  const EYE_COLORS = [
+    { id: "brown", name: "Свои карие", c: "#8F664F" },
+    { id: "honey", name: "Медовые", c: "#C68A2C", price: 20 }, { id: "green", name: "Зелёные", c: "#5B9A4A", price: 20 },
+    { id: "emerald", name: "Изумрудные", c: "#159A78", price: 20 }, { id: "blue", name: "Голубые", c: "#4C95DD", price: 20 },
+    { id: "grey", name: "Серые", c: "#8D98A8", price: 20 }, { id: "violet", name: "Фиалковые", c: "#8C5FD6", price: 25 },
+  ];
+  const BROWS = [
+    { id: "", name: "Свои" },
+    { id: "fluffy", name: "Пушистые", note: "Ламинирование: густые, волосок к волоску — вариант из голосования 20 серии", price: 40 },
+    { id: "fox", name: "Лисьи", note: "Тонкие, с изломом и приподнятым хвостиком — вариант из голосования 20 серии", price: 40 },
+  ];
+  const LASHES = [
+    { id: "", name: "Свои" },
+    { id: "fox", name: "Лиса-лучики, как в 20 серии", note: "Наращивание: длиннее к внешнему уголку, между ними — лучики", price: 50 },
+  ];
+  // для каждой процедуры: где в S.pick лежит выбор и что передать в рисунок
+  const BEAUTY = {
+    eyeCol: { key: "eyes", list: EYE_COLORS, opt: (x) => ({ eyeColor: x.c }), line: (x) => `Цветные линзы <b>«${x.name}»</b>` },
+    brow: { key: "brow", list: BROWS, opt: (x) => ({ browShape: x.id }), line: (x) => `Брови <b>«${x.name}»</b>` },
+    lash: { key: "lash", list: LASHES, opt: (x) => ({ lashExt: x.id }), line: (x) => `Ресницы <b>«${x.name}»</b>` },
+  };
+  const BEAUTY_N = [EYE_COLORS, BROWS, LASHES].reduce((a, l) => a + l.filter((x) => x.price).length, 0);
+  const FACE_VIEW = "128 262 528 292";   // крупный план глаз и бровей (с лучиками ресниц) — для примерки
   const OUTFITS = [
     { id: "hoodie_dirty", name: "Худи с динозавром", note: "с пятном кетчупа", wow: 0 },
     { id: "hoodie", name: "Худи, чистое", wow: 5, colors: true, def: "#B9A3E6" },
@@ -150,8 +176,9 @@
   const fresh = () => ({
     likes: 300, glitter: 0, stars: 0,
     lv: { hair: 0, skin: 0, teeth: 0, nose: 0, eyes: 0 },
-    pick: { hairStyle: "nest", hairColor: "#FF8CC4", nose: "pig", glasses: "tape", glassesColor: "#D9A08B", gap: true, outfit: "hoodie_dirty", outfitColor: {}, acc: {} },
-    ownedColors: [], ownedOutfits: [], ownedAcc: [], jobs: {}, games: {},
+    pick: { hairStyle: "nest", hairColor: "#FF8CC4", nose: "pig", glasses: "tape", glassesColor: "#D9A08B", gap: true, outfit: "hoodie_dirty", outfitColor: {}, acc: {},
+      eyes: "brown", brow: "", lash: "" },
+    ownedColors: [], ownedOutfits: [], ownedAcc: [], ownedBeauty: [], beautySeen: false, jobs: {}, games: {},
     scene: "room", ownedScenes: [], zhoraWear: "", ownedZhora: [], makeup: {}, home: null,
     login: { lastDay: null, streak: 0 }, tickets: 0, timeShift: 0,
     refCode: "", refFriends: [], refBy: null,
@@ -187,7 +214,7 @@
     const n = (a) => (Array.isArray(a) ? a.length : 0);
     const sum = (o) => (o && typeof o === "object" ? Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0) : 0);
     return [Number(st.restoreN) || 0, sum(st.lv), Number(st.stars) || 0,
-      n(st.ownedOutfits) + n(st.ownedAcc) + n(st.ownedColors) + n(st.ownedScenes) + n(st.ownedZhora) + n(st.items),
+      n(st.ownedOutfits) + n(st.ownedAcc) + n(st.ownedColors) + n(st.ownedScenes) + n(st.ownedZhora) + n(st.items) + n(st.ownedBeauty),
       n(st.pays), n(st.claimed), n(st.refFriends), sum(st.ch2 && st.ch2.lv)];
   }
   // какая копия лучше: 1 — a, -1 — b, 0 — одинаковые. Копия, которую восстановил автор (/restore), главнее всех,
@@ -241,6 +268,17 @@
     if (!st.home) { const t = Date.now(); st.home = { food: 70, foodAt: t, mood: 70, moodAt: t, photos: [], happyDay: null }; }   // дом Жоры (salon.js)
     if (st.pick.cap) st.pick.acc.head = "cap";
     delete st.pick.cap;
+    // бьюти-процедуры: покупки только добавляются; выбрано может быть только своё (или бесплатное «Свои»)
+    st.ownedBeauty = Array.isArray(st.ownedBeauty) ? [...new Set(st.ownedBeauty.filter((x) => typeof x === "string"))] : [];
+    for (const a in BEAUTY) {
+      const B = BEAUTY[a], x = B.list.find((y) => y.id === st.pick[B.key]);
+      if (!x || (x.price && !st.ownedBeauty.includes(a + ":" + x.id))) st.pick[B.key] = B.list[0].id;
+    }
+    // «Голливуд» на 10 уровне волос заменили волосами из сериала — сразу показать их в родном ягодном цвете
+    if (st.pick.hairStyle === "hollywood") {
+      st.pick.hairStyle = "serial"; st.pick.hairColor = SERIAL_COL;
+      note = "💇‍♀️ Новые волосы 10 уровня — как у Клавы в сериале! Другой цвет можно выбрать в «Волосах»";
+    }
     if (st.ownedOutfits.includes("swimsuit")) {
       st.ownedOutfits = st.ownedOutfits.filter((x) => x !== "swimsuit");
       st.glitter += 60; note = "Купальник убрали из игры — вернули 60 💎";
@@ -331,13 +369,30 @@
       outfit: st.pick.outfit, outfitColor: st.pick.outfitColor[st.pick.outfit], mood: "normal", aura: st.stars,
       head: st.pick.acc.head === "cap" && !st.course ? null : st.pick.acc.head, ears: st.pick.acc.ears, neck: st.pick.acc.neck,
       makeup: st.makeup, wear: wearOf(st.wear), stage: stageOf(wowOf(st)),
+      eyeColor: st.pick.eyes && st.pick.eyes !== "brown" ? (EYE_COLORS.find((e) => e.id === st.pick.eyes) || {}).c : undefined,
+      browShape: st.pick.brow || undefined, lashExt: st.pick.lash || undefined,
     }, extra || {});
   }
   const stageOf = (w) => w >= 80 ? 3 : w >= 40 ? 2 : w >= 10 ? 1 : 0;
   // номера надетых вещей → сами вещи для рисунка
   function wearOf(w) { const W = {}; if (KI && w) for (const k in w) { const it = KI.byId(w[k]); if (it) W[it.slot] = it; } return W; }
   function klavaOpts(extra) { return optsOf(S, Object.assign({ mood }, extra || {})); }
-  function drawKlava() { $("klava").innerHTML = A.klavaSVG(klavaOpts()); }
+  // Волосы из сериала и голливудская улыбка — картинки внутри рисунка, а новая картинка появляется не в тот же миг.
+  // Поэтому новый рисунок сначала лежит невидимым поверх старого и сменяет его, когда картинки готовы: Клава не мигает.
+  let drawN = 0;
+  function drawKlava() {
+    const box = $("klava"), html = A.klavaSVG(klavaOpts()), n = ++drawN;
+    if (!box.firstElementChild || !html.includes("<image")) { box.innerHTML = html; return; }
+    box.insertAdjacentHTML("beforeend", html);
+    const svg = box.lastElementChild;
+    svg.style.cssText = "position:absolute;top:0;left:50%;transform:translateX(-50%);opacity:0;pointer-events:none";
+    const ready = [...svg.querySelectorAll("image")].map((im) => new Promise((ok) => { im.addEventListener("load", ok); im.addEventListener("error", ok); }));
+    Promise.race([Promise.all(ready), new Promise((ok) => setTimeout(ok, 300))]).then(() => {
+      if (n !== drawN) { svg.remove(); return; }
+      svg.removeAttribute("style");
+      for (const c of [...box.children]) if (c !== svg) c.remove();
+    });
+  }
   function setMood(m, ms) { mood = m; drawKlava(); clearTimeout(moodT); moodT = setTimeout(() => { mood = "normal"; drawKlava(); }, ms); }
 
   // Жора: фраза в облачке, подпрыгивает; облачко само прячется через 5 с
@@ -564,6 +619,7 @@
       ? `<div class="card star"><div class="row"><div><b>★ Сияние ${S.stars} → ${S.stars + 1}</b><div class="sub">Потолка нет. Каждая ★ — свечение, титул и рамка в топе.</div></div>
          <button class="btn gl" data-act="star">${starCost()} 💎</button></div></div>`
       : `<div class="card star locked"><b>★ Сияние</b><div class="sub">Откроется на 100% вау. Дальше прокачка бесконечная.</div></div>`;
+    h += beautyCard();
     for (const p of PROCS) {
       const lv = S.lv[p.id], max = lv >= 10, job = S.jobs[p.id], busy = !!job, open = S.open === p.id;
       h += `<div class="card ${open ? "open" : ""}">
@@ -592,6 +648,36 @@
       h += `</div>`;
     }
     return w >= 100 ? h : h + ch2Card();
+  }
+
+  // «Бьюти-процедуры на выбор»: линзы, брови, ресницы — платишь один раз, дальше меняй бесплатно
+  function beautyCard() {
+    const open = S.open === "beauty", own = (k) => S.ownedBeauty.includes(k), got = S.ownedBeauty.length;
+    let h = `<div class="card beauty ${open ? "open" : ""}"><div class="row" data-act="open" data-v="beauty">
+      <div class="pi">👁️</div><div class="pn"><b>Бьюти-процедуры на выбор</b><div class="sub">Цветные линзы, брови и ресницы из 20 серии</div></div>
+      ${S.beautySeen ? `<div class="plv">${got ? got + "/" + BEAUTY_N : ""}</div>` : `<i class="new">НОВОЕ</i>`}</div>`;
+    if (open) {
+      h += `<div class="opts"><div class="opt-t">Цветные линзы</div><div class="sws">`;
+      for (const e of EYE_COLORS) h += swatch(e.c, S.pick.eyes === e.id, false, `data-act="eyeCol" data-v="${e.id}" title="${e.name}"`, e.price && !own("eyeCol:" + e.id) ? e.price : 0);
+      h += `</div><div class="opt-t">Брови <small>— из голосования 20 серии</small></div><div class="chips">`;
+      for (const b of BROWS) h += chip(b.name + (b.price && !own("brow:" + b.id) ? ` · ${b.price} 💎` : ""), S.pick.brow === b.id, false, `data-act="brow" data-v="${b.id}"`);
+      h += `</div><div class="opt-t">Ресницы</div><div class="chips">`;
+      for (const l of LASHES) h += chip(l.name + (l.price && !own("lash:" + l.id) ? ` · ${l.price} 💎` : ""), S.pick.lash === l.id, false, `data-act="lash" data-v="${l.id}"`);
+      h += `</div><div class="note">💎 Платишь один раз — дальше меняй и возвращай бесплатно.</div></div>`;
+    }
+    return h + `</div>`;
+  }
+  // примерка процедуры: крупно глаза и брови, до и после
+  function buyBeauty(a, x) {
+    const B = BEAUTY[a];
+    const v = { view: FACE_VIEW, glasses: "lenses" };   // без очков, чтобы глаза было видно
+    previewBuy({ title: "БЬЮТИ-ПРОЦЕДУРА", cls: "face", before: optsOf(S, v), after: optsOf(S, Object.assign({}, v, B.opt(x))),
+      cost: x.price, lines: [B.line(x), x.note, "Твоё навсегда: меняй и возвращай бесплатно"],
+      run: () => {
+        if (!spend(x.price)) return;
+        S.ownedBeauty.push(a + ":" + x.id); S.pick[B.key] = x.id;
+        toast(B.line(x).replace(/<\/?b>/g, "") + " — твои навсегда"); setMood("sparkle", 2000); redraw();
+      } });
   }
 
   const WTABS = [["clothes", "👗", "Одежда"], ["acc", "💍", "Аксессуары"], ["scenes", "🖼", "Фоны"], ["zhora", "🦜", "Жора"]];
@@ -1525,7 +1611,7 @@
     if (id === "hair") {
       const hs = HAIR_STYLES.find((x) => x.lv === lv && x.id !== "nest");
       if (lv === 1) { st.pick.hairStyle = "kare"; st.pick.hairColor = "#FF8CC4"; unlocked = "Каре и цвета"; }
-      else if (hs) { st.pick.hairStyle = hs.id; unlocked = hs.name; }
+      else if (hs) { st.pick.hairStyle = hs.id; unlocked = hs.name; if (hs.id === "serial") st.pick.hairColor = SERIAL_COL; }
       const cols = HAIR_COLORS.filter((c) => c.lv === lv && lv > 1);
       if (cols.length) unlocked = (unlocked ? unlocked + ", " : "") + "цвета: " + cols.map((c) => c.name.toLowerCase()).join(", ");
     }
@@ -1568,7 +1654,13 @@
 
   function act(a, v, el) {
     switch (a) {
-      case "open": S.open = S.open === v ? "" : v; drawPanel(); save(); break;
+      case "open": S.open = S.open === v ? "" : v; if (v === "beauty") S.beautySeen = true; drawPanel(); save(); break;
+      case "eyeCol": case "brow": case "lash": {
+        const B = BEAUTY[a], x = B.list.find((y) => y.id === v); if (!x) break;
+        if (x.price && !S.ownedBeauty.includes(a + ":" + x.id)) { buyBeauty(a, x); break; }
+        if (S.pick[B.key] === x.id) break;
+        S.pick[B.key] = x.id; setMood("sparkle", 1500); SND.sfx("pop", { vol: 0.5 }); redraw(); break;
+      }
       case "zoya": {
         if (S.jobs[v]) return toast("Зоя уже работает над этим");
         const lv = S.lv[v], p = PROCS.find((x) => x.id === v);

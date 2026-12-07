@@ -635,7 +635,7 @@
       ["diamonds", [{ c: "crystal", name: "Бриллиантовые серьги" }, "pink", "sky"]],
       ["chandelier", ["gold", "silver", "emerald/white"]],
       ["necklace", [{ c: "silver", c2: "crystal", name: "Бриллиантовое колье" }, "gold/ruby", "ruby", "sapphire"]],
-      ["pearls3", ["pearl", "rose"]],
+      ["pearls3", [{ c: "pearl", name: "Жемчужное ожерелье в три нити" }, "rose"]],
       ["heart_glasses", ["pink", "red"]],
     ],
     p: [   // готовые образы (продаются целиком за 💎, в сундуках их нет)
@@ -645,7 +645,7 @@
       ["fur_coat", ["white/sky"]], ["palazzo", ["white"]], ["pearl_band", ["pearl"]], ["chain", ["silver"]],              // p013–p016 зимняя сказка
       ["blouse_bow", ["white/pink"]], ["pencil", ["pink"]], ["pumps", ["pink"]], ["crossbody", ["pink"]],                 // p017–p020 деловая леди
       ["floral", ["turquoise/white/flowers"]], ["sandals", ["white"]], ["sunglasses", ["white"]], ["tote", ["cream"]],      // p021–p024 Мальдивы
-      ["princess", ["rose/gold"]], ["tiara", ["gold/pink"]], ["glass", ["crystal"]], ["heart_bag", ["pink"]],              // p025–p028 принцесса
+      ["princess", ["rose/gold"]], ["tiara", ["gold/pink"]], ["glass", [{ c: "crystal", name: "Хрустальные туфельки принцессы" }]], ["heart_bag", ["pink"]],              // p025–p028 принцесса
       ["ballgown", ["sapphire/silver"]], ["crown2", ["silver"]], ["necklace", ["silver/crystal"]], ["stilettos", ["silver"]], ["diamonds", ["crystal"]],   // p029–p033 королева бала
     ],
   };
