@@ -141,6 +141,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pack b { font-size: 17px; }
 .pack em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--mint); }
 .pack span { margin-left: auto; font-weight: 700; font-size: 13.5px; }
+.pack .gift { flex-basis: 100%; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--pink); margin-top: -2px; }
+.gift-note { text-align: center; font-size: 13.5px; font-weight: 800; color: var(--pink); margin: 2px 0 4px; }
+.gift-big { text-align: center; font-family: "Mont"; font-weight: 900; font-size: 30px; line-height: 1.25; color: var(--pink); margin: 4px 0 2px; }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
 .cell { aspect-ratio: 1; border: 2.5px solid var(--dark); border-radius: 16px; background: #FFF6FB; font-size: 40px; }
 

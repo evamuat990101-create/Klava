@@ -159,6 +159,11 @@
     { id: "gl100", stars: 100, gl: 100 }, { id: "gl525", stars: 500, gl: 525 },
     { id: "gl1100", stars: 1000, gl: 1100 }, { id: "gl5750", stars: 5000, gl: 5750 },
   ];
+  // Подарок к каждой покупке: +25% блёсток и по 10 ❤️ за каждую купленную 💎, но не больше 10 000 ❤️.
+  // Тот же расчёт в bot/worker.js: бот пишет игроку, сколько пришло, и кладёт подарок в кнопку «Не пришло? Забрать».
+  const BONUS = { gl: 0.25, h: 10, hMax: 10000 };
+  const bonusOf = (p) => ({ gl: Math.round(p.gl * BONUS.gl), h: Math.min(BONUS.hMax, p.gl * BONUS.h) });
+  const bonusLine = (b) => [b.gl ? `+${fmt(b.gl)} 💎` : "", b.h ? `+${fmt(b.h)} ❤️` : ""].filter(Boolean).join(" и ");
   const DEMO_TOP = [
     ["Ксюша 🌸", 100, 7], ["Лерочка", 100, 3], ["Мила_М", 96, 0], ["Настя К.", 88, 0], ["Вика 💅", 81, 0],
     ["Даша", 73, 0], ["Алина_W", 64, 0], ["Соня", 52, 0], ["Карина", 41, 0], ["Полина", 27, 0],
@@ -1136,7 +1141,8 @@
   function shop(need) {
     modal(`<div class="shop"><div class="big-t">💎 БЛЁСТКИ</div>
       ${need ? `<div class="sub">Не хватает ${need} 💎</div>` : `<div class="sub">Покупаются за звёзды Telegram</div>`}
-      ${PACKS.map((p, i) => `<button class="pack" data-act="pack" data-v="${i}"><b>${fmt(p.gl)} 💎</b>${p.gl > p.stars ? `<em>+${fmt(p.gl - p.stars)} бонус</em>` : ""}<span>${fmt(p.stars)} ⭐ · ${rub(p.stars)}</span></button>`).join("")}
+      <div class="gift-note">🎁 К каждой покупке — подарок от Клавы</div>
+      ${PACKS.map((p, i) => `<button class="pack" data-act="pack" data-v="${i}"><b>${fmt(p.gl)} 💎</b>${p.gl > p.stars ? `<em>+${fmt(p.gl - p.stars)} бонус</em>` : ""}<span>${fmt(p.stars)} ⭐ · ${rub(p.stars)}</span><i class="gift">🎁 ${bonusLine(bonusOf(p))} в подарок</i></button>`).join("")}
       <div class="fine">${LIVE ? `Оплата звёздами Telegram. Покупая, ты соглашаешься с <u data-act="terms">правилами</u>.` : "Прототип: оплата не настоящая, звёзды не списываются."}</div>
       <button class="btn link" data-act="close">Закрыть</button></div>`);
   }
@@ -1151,7 +1157,7 @@
       return;
     }
     modal(`<div class="shop"><div class="big-t">ОПЛАТА</div>
-      <div class="sub">Ты получишь <b>${fmt(p.gl)} 💎</b> сразу после оплаты.<br>Покупка окончательная.</div>
+      <div class="sub">Ты получишь <b>${fmt(p.gl)} 💎</b> сразу после оплаты<br>и подарок: <b>${bonusLine(bonusOf(p))}</b> 🎁<br>Покупка окончательная.</div>
       ${LIVE ? `<div class="fine">Нажимая «Оплатить», ты соглашаешься с <u data-act="terms">правилами игры</u>.</div>` : ""}
       <button class="btn big gl" data-act="pay" data-v="${i}">Оплатить ${fmt(p.stars)} ⭐${LIVE ? "" : " (демо)"}</button>
       <button class="btn link" data-act="close">Отмена</button></div>`);
@@ -1174,11 +1180,23 @@
       else if (status === "pending") toast("Оплата ещё идёт. Если блёстки не придут — бот пришлёт кнопку «Забрать»");
     });
   }
+  // b: 1 в записи покупки — подарок к ней уже выдан (кнопка бота «Не пришло? Забрать» его не повторит)
   function grant(p, demo) {
-    S.glitter += p.gl; S.spent.stars += p.stars;
-    if (!demo) { S.pays.push({ p: p.id, t: Date.now(), r: null }); S.pays = S.pays.slice(-100); }
+    const b = bonusOf(p);
+    S.glitter += p.gl + b.gl; S.likes += b.h; S.spent.stars += p.stars;
+    if (!demo) { S.pays.push({ p: p.id, t: Date.now(), r: null, b: 1 }); S.pays = S.pays.slice(-100); }
     save(); syncNow();
     SND.sfx("kaching"); SND.voice("k_yay", 0.35); haptic("success"); confetti(40); toast(`+${fmt(p.gl)} 💎`); redraw();
+    setTimeout(() => giftModal(b), 900);
+  }
+  function giftModal(b) {
+    SND.sfx("tada"); confetti(60);
+    modal(`<div class="shop"><div class="big-t">ПОДАРОК 🎁</div>
+      <div class="sub">Спасибо за покупку! Клава дарит тебе:</div>
+      <div class="mini-k">${A.klavaSVG(klavaOpts({ mood: "sparkle" }))}</div>
+      <div class="gift-big">${b.gl ? `+${fmt(b.gl)} 💎` : ""}${b.gl && b.h ? "<br>" : ""}${b.h ? `+${fmt(b.h)} ❤️` : ""}</div>
+      <div class="fine">Уже у тебя в игре.</div>
+      <button class="btn big" data-act="close">Ура! 💅</button></div>`);
   }
 
   // ---------------- подарки от бота (подписанная ссылка ?gift=...) ----------------
@@ -1198,23 +1216,34 @@
     if (!g) { toast("Подарок не открылся: ссылка повреждена"); return; }
     if (g.to !== myId()) { toast("Этот подарок для другого игрока"); return; }
     const id = g.k + ":" + (g.k === "r" ? g.f : g.r);
-    if (S.claimed.includes(id)) { toast(g.k === "p" ? "Эта покупка уже в игре ✅" : "Этот подарок уже забран ✅"); return; }
+    if (g.k !== "p" && S.claimed.includes(id)) { toast("Этот подарок уже забран ✅"); return; }   // покупку проверяем ниже: к ней мог не дойти подарок
     if (g.k === "r") {
       S.refFriends.push({ name: g.n, at: g.t * 1000, id: g.f }); S.likes += REF_BONUS;
       zhora("Подружка! Подружка!"); SND.sfx("coins"); confetti(30); toast(`${g.n} — по твоей ссылке: +${REF_BONUS} ❤️`);
     } else if (g.k === "p") {
-      // окно оплаты уже начислило эту покупку? Ищем такую же без номера, ближайшую по времени (±30 мин)
-      let twin = null;
-      for (const x of S.pays) if (!x.r && x.p === g.p && Math.abs(x.t - g.t * 1000) < 30 * MIN && (!twin || Math.abs(x.t - g.t * 1000) < Math.abs(twin.t - g.t * 1000))) twin = x;
-      if (twin) { twin.r = g.r; toast("Эта покупка уже в игре ✅"); }
-      else { S.glitter += g.g; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r }); SND.sfx("kaching"); confetti(40); toast(`+${fmt(g.g)} 💎`); }
+      // подарок к покупке (bg 💎, bh ❤️) есть только в ссылках бота с 08.12.2026 — к старым покупкам его не добавляем
+      const b = { gl: Math.max(0, Math.min(1e5, Math.floor(Number(g.bg) || 0))), h: Math.max(0, Math.min(1e6, Math.floor(Number(g.bh) || 0))) };
+      const hasB = b.gl + b.h > 0;
+      // эта покупка уже в игре? Сначала ищем по номеру (кнопку уже нажимали), потом — начисленную окном оплаты:
+      // такую же без номера, ближайшую по времени (±30 мин). b: 1 в записи — подарок к ней уже выдан.
+      let twin = S.pays.find((x) => x.r === g.r) || null;
+      if (!twin) for (const x of S.pays) if (!x.r && x.p === g.p && Math.abs(x.t - g.t * 1000) < 30 * MIN && (!twin || Math.abs(x.t - g.t * 1000) < Math.abs(twin.t - g.t * 1000))) twin = x;
+      if (twin && hasB && !twin.b) {   // блёстки пришли, а подарок нет (покупали или жали кнопку в старой версии игры) — отдаём подарок
+        twin.r = g.r; twin.b = 1; S.glitter += b.gl; S.likes += b.h;
+        SND.sfx("tada"); confetti(50); toast(`🎁 Подарок за покупку: ${bonusLine(b)}`);
+      } else if (twin || S.claimed.includes(id)) { if (twin) twin.r = g.r; toast("Эта покупка уже в игре ✅"); }
+      else {
+        S.glitter += g.g + b.gl; S.likes += b.h; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r, b: hasB ? 1 : 0 });
+        SND.sfx("kaching"); confetti(40); toast(`+${fmt(g.g)} 💎${hasB ? ` и 🎁 ${bonusLine(b)}` : ""}`);
+      }
     } else if (g.k === "a") {   // подарок от автора игры (/gift в боте)
       const h = Math.max(0, Math.min(1e6, Math.floor(Number(g.h) || 0))), gl = Math.max(0, Math.min(1e5, Math.floor(Number(g.g) || 0)));
       S.likes += h; S.glitter += gl;
       SND.sfx("tada"); confetti(50);
       toast(`🎁 Подарок: ${[h ? "+" + fmt(h) + " ❤️" : "", gl ? "+" + fmt(gl) + " 💎" : ""].filter(Boolean).join(" ")}`);
     } else return;
-    S.claimed.push(id); S.claimed = S.claimed.slice(-500); S.pays = S.pays.slice(-100);
+    if (!S.claimed.includes(id)) S.claimed.push(id);
+    S.claimed = S.claimed.slice(-500); S.pays = S.pays.slice(-100);
     save(); syncNow(); redraw();
   }
 
