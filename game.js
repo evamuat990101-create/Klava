@@ -9,6 +9,7 @@
   const SND = window.KlavaSound || { sfx() { }, voice() { return 0; }, pick() { }, seq() { }, loop() { }, setMuted() { }, isMuted: () => true };
   const SAL = window.KlavaSalon;
   const GAMES_V = 2;   // номер набора мини-игр: вырос — на вкладке «Игры» точка «новое»
+  const KC = window.KlavaChars;   // «Персонажи»: герои сериала, ступени «лучше / хуже» и их сундуки (chars.js)
   const WR = window.KlavaWardrobe, KI = window.KlavaItems;   // гардероб: сундуки, вещи, образы (wardrobe.js, items.js)
   // Глава 2 «Салон Клавы» (рисунок и экран — chapter2.js). Открывается на 100% вау. 6 зон по 5 уровней:
   // ремонт за ❤️ и время, бригада одна (за раз — одна зона). Салон приносит ❤️ от клиенток: 30 в час
@@ -37,6 +38,7 @@
   const SAVE = TEST ? "klava_proto_test" : "klava_proto_v1";
   const COURSE_SERIAL = "https://web.tribute.tg/s/1ddB";
   const DONATE = "https://t.me/tribute/app?startapp=dVuB";   // донат автору: в игре ничего не даёт (правило Stars)
+  const GREET = "https://t.me/multik_pozdrav_bot";   // бот видео-поздравлений от Клавы: мультик с именем и фото ребёнка
   const COURSE_GAME = "https://t.me/tribute/app?startapp=s1eWR";   // курс «Как сделать свою игру в Телеграме»
   // Ссылка на игру в Телеграме: https://t.me/<имя_бота>/play («play» — короткое имя из /newapp в BotFather)
   const BOT_APP = "https://t.me/klavaijora_bot/play";
@@ -188,6 +190,8 @@
     login: { lastDay: null, streak: 0 }, tickets: 0, timeShift: 0,
     refCode: "", refFriends: [], refBy: null,
     seen50: false, seen100: false, course: false, spent: { day: "", stars: 0 }, open: "hair",
+    // «Персонажи»: { герой: { lv — ступень от −5 до +5, n — куплено шагов и сундуков (только растёт), own — вещи, wear — что надето } }
+    chars: {}, heroSeen: false,
     items: [], wear: {}, looks: [], chestN: { s: 0, g: 0, d: 0 }, wrSeen: false, gamesSeen: 0,   // вещи из сундуков и образов, что надето
     // глава 2: уровни зон, текущий ремонт, с какого момента копятся ❤️ (0 — салон ещё не открывали), накоплено, выданные звёзды
     ch2: { lv: { walls: 0, mirror: 0, chair: 0, light: 0, sofa: 0, decor: 0 }, job: null, at: 0, bank: 0, stars: 0, seen: false },
@@ -220,7 +224,7 @@
     const sum = (o) => (o && typeof o === "object" ? Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0) : 0);
     return [Number(st.restoreN) || 0, sum(st.lv), Number(st.stars) || 0,
       n(st.ownedOutfits) + n(st.ownedAcc) + n(st.ownedColors) + n(st.ownedScenes) + n(st.ownedZhora) + n(st.items) + n(st.ownedBeauty),
-      n(st.pays), n(st.claimed), n(st.refFriends), sum(st.ch2 && st.ch2.lv)];
+      n(st.pays), n(st.claimed), n(st.refFriends), sum(st.ch2 && st.ch2.lv), KC ? KC.prog(st.chars) : 0];
   }
   // какая копия лучше: 1 — a, -1 — b, 0 — одинаковые. Копия, которую восстановил автор (/restore), главнее всех,
   // что были до восстановления. Дальше прогресс: если у одной всё не меньше и что-то больше, она и есть настоящая
@@ -1063,6 +1067,7 @@
         <button class="btn big" data-act="courseGame">🎮 Хочу свою игру</button>
         <div class="note">Курс «Игра со звёздами»: как сделать игру в Телеграме без программиста, сервера и домена — как эту.</div>
         ${LIVE ? "" : `<div class="note">За курс — кепка режиссёра, значок «Автор» и 5 000 ❤️.</div>`}</div>
+      ${greetCard()}
       ${LIVE ? "" : `<div class="card"><div class="row"><div class="pn"><b>Проверить бонус</b><div class="sub">В игре бонус придёт сам после покупки в Tribute.</div></div>
         <button class="btn mini" data-act="courseDemo" ${S.course ? "disabled" : ""}>${S.course ? "получен" : "Я купила (демо)"}</button></div></div>`}
       <div class="card"><div class="row"><div class="pn"><b>💝 Поддержать автора</b><div class="sub">Донат через Tribute. В игре ничего не даёт — просто спасибо за Клаву.</div></div>
@@ -1073,11 +1078,19 @@
         <button class="btn mini" data-act="reset">Сбросить</button></div></div>`}`;
   }
 
+  // вкладка «Герои»: герои сериала (chars.js) и видео-поздравление от Клавы
+  function panelHeroes() { return (KC ? KC.panel() : "") + greetCard(); }
+  const greetCard = () => `<div class="card greet"><div class="row"><i class="greet-i">🎅</i><div class="pn"><b>Видео-поздравление от Клавы</b>
+      <div class="sub">Мультик с именем и фото ребёнка: поздравят Клава, Дед Мороз и Снегурочка</div></div>
+      <button class="btn mini" data-act="greet">Заказать</button></div></div>`;
+  function openGreet() { SND.sfx("click", { vol: 0.35 }); if (TG) TG.openTelegramLink(GREET); else window.open(GREET, "_blank"); }
+
   function drawPanel() {
-    const f = { proc: panelProc, wardrobe: panelWardrobe, games: panelGames, earn: panelEarn, top: panelTop, about: panelAbout }[tab];
+    const f = { proc: panelProc, wardrobe: panelWardrobe, heroes: panelHeroes, games: panelGames, earn: panelEarn, top: panelTop, about: panelAbout }[tab];
     $("panel").innerHTML = f();
     if (tab === "earn") updateEarn();
     if (tab === "games" && (S.gamesSeen || 0) < GAMES_V) { S.gamesSeen = GAMES_V; save(); markWardrobe(); }
+    if (tab === "heroes" && !S.heroSeen) { S.heroSeen = true; save(); markWardrobe(); }
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   }
   // сначала сохраняем, потом рисуем: ошибка в рисовании не должна съесть награду или покупку
@@ -1085,10 +1098,11 @@
   function markWardrobe() {
     const b = document.querySelector('.tabs button[data-tab="wardrobe"]'); if (b) b.classList.toggle("dot", !S.wrSeen && !!WR);
     const g = document.querySelector('.tabs button[data-tab="games"]'); if (g) g.classList.toggle("dot", (S.gamesSeen || 0) < GAMES_V);   // новые игры
+    const h = document.querySelector('.tabs button[data-tab="heroes"]'); if (h) h.classList.toggle("dot", !S.heroSeen && !!KC);   // новая вкладка «Герои»
   }
   function redraw() {
     save();
-    for (const f of [drawKlava, drawHud, drawSalon, drawPanel, markWardrobe, () => { if (WR && WR.isOpen()) WR.refresh(); }, () => { if (C2 && C2.isOpen()) C2.refresh(); }]) { try { f(); } catch (e) { console.error(e); } }
+    for (const f of [drawKlava, drawHud, drawSalon, drawPanel, markWardrobe, () => { if (WR && WR.isOpen()) WR.refresh(); }, () => { if (C2 && C2.isOpen()) C2.refresh(); }, () => { if (KC && KC.isOpen()) KC.refresh(); }]) { try { f(); } catch (e) { console.error(e); } }
   }
 
   // ---------------- модальные окна ----------------
@@ -1800,6 +1814,8 @@
       case "course": if (TG) TG.openLink(COURSE_SERIAL); else window.open(COURSE_SERIAL, "_blank"); break;
       case "donate": if (TG) TG.openTelegramLink(DONATE); else window.open(DONATE, "_blank"); break;
       case "courseGame": if (TG) TG.openTelegramLink(COURSE_GAME); else window.open(COURSE_GAME, "_blank"); break;
+      case "greet": openGreet(); break;
+      case "hero": if (KC) KC.open(v); break;
       case "refShare": refShare(); break;
       case "refCopy": copyText(refLink()); break;
       case "refDemo": {
@@ -1866,6 +1882,10 @@
   if (WR) WR.init({
     S: () => S, toast, haptic, confetti, tg: () => TG,
     opts: (extra) => optsOf(S, extra), openChest, wear: wearItem, undress, buyLook, wearLook, lookWear,
+    onClose: () => { SND.sfx("whoosh", { vol: 0.4 }); redraw(); },
+  });
+  if (KC) KC.init({
+    S: () => S, save, saveNow: () => { save(); syncNow(); }, spendLikes, toast, haptic, confetti, tg: () => TG, greet: openGreet,
     onClose: () => { SND.sfx("whoosh", { vol: 0.4 }); redraw(); },
   });
   SAL.init({
