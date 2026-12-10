@@ -870,7 +870,7 @@ body.gs-on .scene * { animation-play-state: paused; }           /* во врем
 .bt-tabs button i { font-style: normal; }
 .bt-tabs button.on { background: var(--pink); border-color: var(--pink); color: #fff; }
 .bt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.bt-grid.g-bEyes, .bt-grid.g-bEars { grid-template-columns: repeat(2, 1fr); }
+.bt-grid.g-bEyes, .bt-grid.g-bEars, .bt-grid.g-brow, .bt-grid.g-lash { grid-template-columns: repeat(2, 1fr); }
 .bt { position: relative; border: 2px solid var(--line); background: #FFF8FB; border-radius: 14px; padding: 4px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; color: var(--dark); min-width: 0; }
 .bt.on { border-color: var(--pink); background: #FFE7F2; box-shadow: 0 0 0 2px #FFC9E2; }
 .bt.vip { border-color: #F2C14E; background: linear-gradient(160deg, #FFFBEA, #FFEAF4); }
@@ -1027,3 +1027,17 @@ body.gs-on .scene * { animation-play-state: paused; }           /* во врем
 .tabs { gap: 2px; margin-left: 6px; margin-right: 6px; }
 .tabs button { flex: 1 0 auto; padding-left: 1px; padding-right: 1px; font-size: 10px; letter-spacing: -.35px; }
 .tabs button.flowers { background: linear-gradient(#FFFFFF, #E2F7E9); }
+
+/* ---- обновление 10.12 (вечер): бьюти-разделы открываются на 10 уровне процедуры, Клава моргает ---- */
+.bt-tabs button.lk:not(.on) { color: var(--ink2); background: #FBF4F7; }
+.bt-lock { background: #FFF4D6; border: 2px dashed #F2C14E; border-radius: 14px; padding: 8px 10px; margin: 0 0 8px; font-size: 12.5px; font-weight: 700; line-height: 1.35; color: var(--dark); }
+.bt.lock { border-style: dashed; }
+.bt.lock .bt-pic { filter: saturate(.8); opacity: .86; }
+.bt-p.lk { color: var(--ink2); }
+.res .bt-open { margin: 8px auto 2px; background: #FFF4D6; border-radius: 12px; padding: 7px 10px; font-size: 13px; font-weight: 800; color: var(--dark); max-width: 300px; }
+/* моргание: закрытые глаза лежат поверх открытых (opacity 0) и на миг показываются; kl-2 — моргает дважды подряд */
+.kl-live .kl-c { animation: klBlink var(--bl, 4.6s) linear var(--bd, 0s) infinite; }
+.kl-live.kl-2 .kl-c { animation-name: klBlink2; }
+@keyframes klBlink { 0%, 95% { opacity: 0; } 95.6%, 98% { opacity: 1; } 98.6%, 100% { opacity: 0; } }
+@keyframes klBlink2 { 0%, 90% { opacity: 0; } 90.6%, 92.4% { opacity: 1; } 93%, 95% { opacity: 0; } 95.6%, 98% { opacity: 1; } 98.6%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .kl-live .kl-c { animation: none; } }

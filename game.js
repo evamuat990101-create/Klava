@@ -119,20 +119,22 @@
     { id: "emerald", name: "Изумрудные", c: "#159A78", price: 20 }, { id: "blue", name: "Голубые", c: "#4C95DD", price: 20 },
     { id: "grey", name: "Серые", c: "#8D98A8", price: 20 }, { id: "violet", name: "Фиалковые", c: "#8C5FD6", price: 25 },
   ];
-  const BROWS = [
-    { id: "", name: "Свои" },
-    { id: "fluffy", name: "Пушистые", note: "Ламинирование: густые, волосок к волоску — вариант из голосования 20 серии", price: 40 },
-    { id: "fox", name: "Лисьи", note: "Тонкие, с изломом и приподнятым хвостиком — вариант из голосования 20 серии", price: 40 },
-  ];
-  const LASHES = [
-    { id: "", name: "Свои" },
-    { id: "fox", name: "Лиса-лучики, как в 20 серии", note: "Наращивание: длиннее к внешнему уголку, между ними — лучики", price: 50 },
-  ];
   // «Внешность» (обновление 10.12): причёски, глаза, нос, контур лица, кожа и уши. В каждом разделе 10 форм:
   // 5 за 2 500 ❤️ и 5 «вау» за 50 💎. Купила один раз — дальше меняй и возвращай бесплатно. Рисунки — klava.js (бьюти-формы).
   const B_LIKES = 2500, B_GL = 50;
   const bl = (id, name, note) => ({ id, name, note, price: B_LIKES, cur: "likes" });
   const bg = (id, name, note) => ({ id, name, note, price: B_GL, vip: 1 });
+  // брови, ресницы и губы (обновление 10.12, вечер): тоже по 10 форм. Пушистые и лисьи брови, лисьи ресницы — прежние, за 💎
+  const BROWS = [{ id: "", name: "Свои" }, bl("soft", "Мягкая дуга"), bl("straight", "Прямые корейские"), bl("thin", "Тонкие ниточки"), bl("arch", "С изломом"), bl("bold", "Соболиные"),
+    { id: "fluffy", name: "Пушистые", note: "ламинирование: густые, волосок к волоску — вариант из голосования 20 серии", price: 40, vip: 1 },
+    { id: "fox", name: "Лисьи", note: "тонкие, с изломом и приподнятым хвостиком — вариант из голосования 20 серии", price: 40, vip: 1 },
+    bg("ombre", "Омбре", "от светлой головки к тёмному хвостику, с бликом"), bg("gems", "Со стразами", "кристаллы над хвостиком"), bg("stars", "Звёздная пыль", "золотые блёстки и звёздочка")];
+  const LASHES = [{ id: "", name: "Свои" }, bl("natural", "Натуральные"), bl("doll", "Кукольные"), bl("squirrel", "Беличьи"), bl("wet", "Мокрый эффект"), bl("lower", "С нижними"),
+    { id: "fox", name: "Лисьи лучики", note: "как в 20 серии: длиннее к внешнему уголку, между ними — лучики", price: 50, vip: 1 },
+    bg("anime", "Аниме", "густые пучки к внешнему уголку"), bg("color", "Цветные кончики", "розовые и сиреневые"), bg("gems", "Со стразами", "кристаллы на ресничках"), bg("stars", "Звёздочки", "золотые звёздочки на кончиках")];
+  const B_LIPS = [{ id: "", name: "Свои" }, bl("natural", "Естественные"), bl("full", "Пухлые"), bl("bow", "Бантиком"), bl("slim", "Изящные"), bl("pout", "Капризные"),
+    bg("glossy", "Кукольные с блеском", "сочный глянец"), bg("heart", "Губки-сердечко", "яркие, с сердечком"), bg("ombre", "Омбре", "яркая середина и нежные края"),
+    bg("glitter", "С блёстками", "золотые и белые искорки"), bg("pearl", "Перламутровые", "перелив и звёздочка")];
   const B_HAIR = [{ id: "", name: "Как в процедурах" }, bl("bobfringe", "Каре с чёлкой"), bl("ponytail", "Высокий хвост"), bl("bun", "Пучок"), bl("pigtails", "Два хвостика"),
     bl("braid", "Коса через плечо"), bg("glam", "Голливудская волна", "глубокий пробор, волна и блеск"), bg("crown", "Коса-корона", "с ромашками, розочками и незабудками"),
     bg("curls", "Пышные кудри", "кукольные локоны-спиральки"), bg("odango", "Пучки с лентами", "волосы из сериала, два пучка и атласные банты"), bg("wreath", "Цветочный венок", "волосы из сериала и венок, как из Клавиного цветочного")];
@@ -152,18 +154,20 @@
     bg("elfCuff", "Эльфийские с каффами", "золотые каффы и звёздочка"), bg("fairy", "Ушки феи"), bg("pearl", "Жемчужные каффы"),
     bg("crystal", "Кристальный клаймбер"), bg("fins", "Русалочьи плавники")];
   const FACE_VIEW = "128 262 528 292";   // крупный план глаз и бровей (с лучиками ресниц) — для примерки
-  // для каждой процедуры: где в S.pick лежит выбор, что передать в рисунок, как показать (view) и без очков ли (bare)
+  // для каждой процедуры: где в S.pick лежит выбор, что передать в рисунок, как показать (view), без очков ли (bare)
+  // и какая процедура открывает раздел: покупать можно, когда она дошла до 10 уровня (купленное раньше остаётся своим)
   const BEAUTY = {
-    eyeCol: { key: "eyes", list: EYE_COLORS, opt: (x) => ({ eyeColor: x.c }), line: (x) => `Цветные линзы <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face" },
-    brow: { key: "brow", list: BROWS, opt: (x) => ({ browShape: x.id }), line: (x) => `Брови <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face" },
-    lash: { key: "lash", list: LASHES, opt: (x) => ({ lashExt: x.id }), line: (x) => `Ресницы <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face" },
-    bHair: { key: "bHair", list: B_HAIR, opt: (x) => ({ hairStyle: x.id || S.pick.hairStyle }), line: (x) => `Причёска <b>«${x.name}»</b>`, view: "-140 -200 1064 1110" },
-    bEyes: { key: "bEyes", list: B_EYES, opt: (x) => ({ eyeShape: x.id || undefined }), line: (x) => `Глаза <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face" },
-    bNose: { key: "bNose", list: B_NOSE, opt: (x) => ({ noseShape: x.id || undefined }), line: (x) => `Нос <b>«${x.name}»</b>`, view: "232 412 320 224" },
-    bFace: { key: "bFace", list: B_FACE, opt: (x) => ({ faceShape: x.id || undefined }), line: (x) => `Лицо <b>«${x.name}»</b>`, view: "40 130 704 680", look: { hairStyle: "bun" } },
-    bTone: { key: "bTone", list: B_TONE, opt: (x) => ({ skinTone: x.id || undefined }), line: (x) => `Тон кожи <b>«${x.name}»</b>`, view: "90 250 604 520", bare: 1 },
-    bSkin: { key: "bSkin", list: B_SKIN, opt: (x) => ({ skinFx: x.id || undefined }), line: (x) => `Кожа <b>«${x.name}»</b>`, view: "90 250 604 520", bare: 1 },
-    bEars: { key: "bEars", list: B_EARS, opt: (x) => ({ earShape: x.id || undefined }), line: (x) => `Уши <b>«${x.name}»</b>`, view: "-40 250 864 380", cls: "face", look: { hairStyle: "bun" } },
+    eyeCol: { key: "eyes", list: EYE_COLORS, opt: (x) => ({ eyeColor: x.c }), line: (x) => `Цветные линзы <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face", proc: "eyes" },
+    brow: { key: "brow", list: BROWS, opt: (x) => ({ browShape: x.id }), line: (x) => `Брови <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face", proc: "skin" },
+    lash: { key: "lash", list: LASHES, opt: (x) => ({ lashExt: x.id }), line: (x) => `Ресницы <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face", proc: "eyes" },
+    bHair: { key: "bHair", list: B_HAIR, opt: (x) => ({ hairStyle: x.id || S.pick.hairStyle }), line: (x) => `Причёска <b>«${x.name}»</b>`, view: "-140 -200 1064 1110", proc: "hair" },
+    bEyes: { key: "bEyes", list: B_EYES, opt: (x) => ({ eyeShape: x.id || undefined }), line: (x) => `Глаза <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face", proc: "eyes" },
+    bNose: { key: "bNose", list: B_NOSE, opt: (x) => ({ noseShape: x.id || undefined }), line: (x) => `Нос <b>«${x.name}»</b>`, view: "232 412 320 224", proc: "nose" },
+    bFace: { key: "bFace", list: B_FACE, opt: (x) => ({ faceShape: x.id || undefined }), line: (x) => `Лицо <b>«${x.name}»</b>`, view: "40 130 704 680", look: { hairStyle: "bun" }, proc: "skin" },
+    bTone: { key: "bTone", list: B_TONE, opt: (x) => ({ skinTone: x.id || undefined }), line: (x) => `Тон кожи <b>«${x.name}»</b>`, view: "90 250 604 520", bare: 1, proc: "skin" },
+    bSkin: { key: "bSkin", list: B_SKIN, opt: (x) => ({ skinFx: x.id || undefined }), line: (x) => `Кожа <b>«${x.name}»</b>`, view: "90 250 604 520", bare: 1, proc: "skin" },
+    bEars: { key: "bEars", list: B_EARS, opt: (x) => ({ earShape: x.id || undefined }), line: (x) => `Уши <b>«${x.name}»</b>`, view: "-40 250 864 380", cls: "face", look: { hairStyle: "bun" }, proc: "skin" },
+    bLips: { key: "bLips", list: B_LIPS, opt: (x) => ({ lipShape: x.id || undefined }), line: (x) => `Губы <b>«${x.name}»</b>`, view: "262 548 260 172", look: { teethLv: 10, gap: false }, proc: "teeth" },
   };
   const BEAUTY_N = Object.values(BEAUTY).reduce((a, B) => a + B.list.filter((x) => x.price).length, 0);
   const OUTFITS = [
@@ -223,8 +227,8 @@
     likes: 300, glitter: 0, stars: 0,
     lv: { hair: 0, skin: 0, teeth: 0, nose: 0, eyes: 0 },
     pick: { hairStyle: "nest", hairColor: "#FF8CC4", nose: "pig", glasses: "tape", glassesColor: "#D9A08B", gap: true, outfit: "hoodie_dirty", outfitColor: {}, acc: {},
-      eyes: "brown", brow: "", lash: "", bHair: "", bEyes: "", bNose: "", bFace: "", bTone: "", bSkin: "", bEars: "" },
-    ownedColors: [], ownedOutfits: [], ownedAcc: [], ownedBeauty: [], beautySeen: false, beauty2Seen: false, jobs: {}, games: {},
+      eyes: "brown", brow: "", lash: "", bHair: "", bEyes: "", bNose: "", bFace: "", bTone: "", bSkin: "", bEars: "", bLips: "" },
+    ownedColors: [], ownedOutfits: [], ownedAcc: [], ownedBeauty: [], beautySeen: false, beauty2Seen: false, beauty3Seen: false, jobs: {}, games: {},
     scene: "room", ownedScenes: [], zhoraWear: "", ownedZhora: [], makeup: {}, home: null,
     login: { lastDay: null, streak: 0 }, tickets: 0, timeShift: 0,
     refCode: "", refFriends: [], refBy: null,
@@ -368,6 +372,7 @@
   lastJson = body();   // поправки старого сохранения — не новый прогресс: номер и время сохранения не трогаем
   writeLocal();
   let mood = "normal", moodT = 0, tab = "proc", wtab = "clothes";
+  let expr = "", exprT = 0, exprLast = "";   // мимика главной Клавы (faceTick)
 
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => n.toLocaleString("ru-RU");
@@ -427,6 +432,7 @@
       // «Внешность» из бьюти-процедур
       eyeShape: st.pick.bEyes || undefined, noseShape: st.pick.bNose || undefined, faceShape: st.pick.bFace || undefined,
       skinTone: st.pick.bTone || undefined, skinFx: st.pick.bSkin || undefined, earShape: st.pick.bEars || undefined,
+      lipShape: st.pick.bLips || undefined,
     }, extra || {});
   }
   const stageOf = (w) => w >= 80 ? 3 : w >= 40 ? 2 : w >= 10 ? 1 : 0;
@@ -436,20 +442,37 @@
   // Волосы из сериала и голливудская улыбка — картинки внутри рисунка, а новая картинка появляется не в тот же миг.
   // Поэтому новый рисунок сначала лежит невидимым поверх старого и сменяет его, когда картинки готовы: Клава не мигает.
   let drawN = 0;
+  const HIDE = { position: "absolute", top: "0", left: "50%", transform: "translateX(-50%)", opacity: "0", "pointer-events": "none" };
   function drawKlava() {
-    const box = $("klava"), html = A.klavaSVG(klavaOpts()), n = ++drawN;
+    const box = $("klava"), html = A.klavaSVG(klavaOpts({ expr, live: true })), n = ++drawN;
     if (!box.firstElementChild || !html.includes("<image")) { box.innerHTML = html; return; }
     box.insertAdjacentHTML("beforeend", html);
     const svg = box.lastElementChild;
-    svg.style.cssText = "position:absolute;top:0;left:50%;transform:translateX(-50%);opacity:0;pointer-events:none";
+    for (const k in HIDE) svg.style.setProperty(k, HIDE[k]);
     const ready = [...svg.querySelectorAll("image")].map((im) => new Promise((ok) => { im.addEventListener("load", ok); im.addEventListener("error", ok); }));
     Promise.race([Promise.all(ready), new Promise((ok) => setTimeout(ok, 300))]).then(() => {
       if (n !== drawN) { svg.remove(); return; }
-      svg.removeAttribute("style");
+      for (const k in HIDE) svg.style.removeProperty(k);
       for (const c of [...box.children]) if (c !== svg) c.remove();
     });
   }
-  function setMood(m, ms) { mood = m; drawKlava(); clearTimeout(moodT); moodT = setTimeout(() => { mood = "normal"; drawKlava(); }, ms); }
+  function setMood(m, ms) { mood = m; expr = ""; drawKlava(); clearTimeout(moodT); moodT = setTimeout(() => { mood = "normal"; drawKlava(); }, ms); }
+  // Мимика: пока Клава ничего не делает, она то улыбается, то косится, то подмигивает, то задумывается.
+  // Выражение держится 1,6–3 с, между ними 3,5–7,5 с обычное лицо. Вкладка скрыта, открыта игра на весь экран или Клавы не видно — пауза.
+  // Моргает Клава сама (CSS, без перерисовки)
+  const IDLE = [["smile", 6], ["lookL", 3], ["lookR", 3], ["lookUp", 2], ["wink", 2], ["laugh", 2], ["think", 2], ["shy", 2], ["dreamy", 2], ["sly", 1], ["wow", 1], ["kiss", 1]];
+  const IDLE_W = IDLE.reduce((a, x) => a + x[1], 0);
+  function faceTick() {
+    clearTimeout(exprT);
+    if (expr) { expr = ""; if (mood === "normal") drawKlava(); exprT = setTimeout(faceTick, 3500 + Math.random() * 4000); return; }
+    const box = $("klava");
+    if (document.hidden || inGame() || !box || !box.getClientRects().length || mood !== "normal") { exprT = setTimeout(faceTick, 2000); return; }
+    let e = exprLast;
+    while (e === exprLast) { let r = Math.random() * IDLE_W; e = IDLE.find((x) => (r -= x[1]) < 0)[0]; }
+    expr = exprLast = e; drawKlava();
+    exprT = setTimeout(faceTick, 1600 + Math.random() * 1400);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearTimeout(exprT); exprT = setTimeout(faceTick, 1500); } });
 
   // Жора: фраза в облачке, подпрыгивает; облачко само прячется через 5 с
   const ZH_SCENE = { room: "Дом! Дом!", salon: "Зоя! Зоя!", kiosk: "Цветочки! Цветочки!", park: "Гулять! Гулять!",
@@ -710,38 +733,53 @@
     return w >= 100 ? h : h + ch2Card();
   }
 
-  // «Бьюти-процедуры на выбор»: внешность (причёски, глаза, нос, лицо, кожа, уши) и линзы, брови, ресницы —
+  // «Бьюти-процедуры на выбор»: причёски, глаза и линзы, ресницы, брови, губы, нос, лицо, кожа, уши —
   // платишь один раз, дальше меняй бесплатно. Каждая форма — плитка с примеркой на Клаве.
-  const BTABS = [["bHair", "💇‍♀️", "Причёски"], ["bEyes", "👁️", "Глаза"], ["bNose", "👃", "Нос"], ["bFace", "🙂", "Лицо"], ["skin", "✨", "Кожа"], ["bEars", "🧝‍♀️", "Уши"], ["old", "💄", "Линзы, брови"]];
+  // Раздел открывается, когда его процедура дошла до 10 уровня; купленное раньше остаётся своим и выбирается всегда.
+  const BTABS = [["bHair", "💇‍♀️", "Причёски", ["bHair"]], ["bEyes", "👁️", "Глаза", ["bEyes", "eyeCol"]], ["lash", "💫", "Ресницы", ["lash"]], ["brow", "🤨", "Брови", ["brow"]],
+    ["bLips", "💋", "Губы", ["bLips"]], ["bNose", "👃", "Нос", ["bNose"]], ["bFace", "🙂", "Лицо", ["bFace"]], ["skin", "✨", "Кожа", ["bTone", "bSkin"]], ["bEars", "🧝‍♀️", "Уши", ["bEars"]]];
   let btab = "bHair";
+  const bProc = (a) => PROCS.find((p) => p.id === BEAUTY[a].proc);
+  const bOpen = (a) => S.lv[BEAUTY[a].proc] >= 10;
+  const bOwn = (a, x) => !x.price || S.ownedBeauty.includes(a + ":" + x.id);
+  function bLockToast(a) { const p = bProc(a); toast(`🔒 Сначала прокачай «${p.name}» до 10 уровня — сейчас ур. ${S.lv[p.id]}`); haptic("error"); }
+  // что откроется в бьюти-процедурах, когда процедура id дойдёт до 10 уровня: «причёски» / «глаза, ресницы» …
+  const bUnlocks = (id) => BTABS.filter((t) => BEAUTY[t[3][0]].proc === id).map((t) => t[2].toLowerCase()).join(", ");
   function beautyTile(a, x) {
-    const B = BEAUTY[a], own = !x.price || S.ownedBeauty.includes(a + ":" + x.id), on = S.pick[B.key] === x.id;
+    const B = BEAUTY[a], own = bOwn(a, x), on = S.pick[B.key] === x.id, lock = !own && !bOpen(a);
     const pic = A.klavaSVG(optsOf(S, Object.assign({ view: B.view, mood: "normal" }, B.bare ? { glasses: "lenses" } : {}, B.look, B.opt(x))));
     const tag = on ? `<i class="bt-p on">✓ выбрано</i>` : own ? `<i class="bt-p">${x.price ? "твоё" : "бесплатно"}</i>`
+      : lock ? `<i class="bt-p lk">🔒 ур. 10</i>`
       : `<i class="bt-p ${x.cur === "likes" ? "" : "gl"}">${fmt(x.price)} ${x.cur === "likes" ? "❤️" : "💎"}</i>`;
-    return `<button class="bt ${on ? "on" : ""} ${x.vip ? "vip" : ""} v-${a}" data-act="bty" data-v="${a}:${x.id}">${x.vip ? `<em>ВАУ</em>` : ""}<div class="bt-pic">${pic}</div><b>${x.name}</b>${tag}</button>`;
+    return `<button class="bt ${on ? "on" : ""} ${x.vip ? "vip" : ""} ${lock ? "lock" : ""} v-${a}" data-act="bty" data-v="${a}:${x.id}">${x.vip ? `<em>ВАУ</em>` : ""}<div class="bt-pic">${pic}</div><b>${x.name}</b>${tag}</button>`;
   }
   const beautyGrid = (a) => `<div class="bt-grid g-${a}">${BEAUTY[a].list.map((x) => beautyTile(a, x)).join("")}</div>`;
   function beautyCard() {
     const open = S.open === "beauty", own = (k) => S.ownedBeauty.includes(k), got = S.ownedBeauty.length;
     let h = `<div class="card beauty ${open ? "open" : ""}"><div class="row" data-act="open" data-v="beauty">
-      <div class="pi">👁️</div><div class="pn"><b>Бьюти-процедуры на выбор</b><div class="sub">Причёски, глаза, нос, лицо, кожа, уши, линзы, брови и ресницы</div></div>
-      ${S.beauty2Seen ? `<div class="plv">${got ? got + "/" + BEAUTY_N : ""}</div>` : `<i class="new">НОВОЕ</i>`}</div>`;
+      <div class="pi">👁️</div><div class="pn"><b>Бьюти-процедуры на выбор</b><div class="sub">Причёски, глаза, ресницы, брови, губы, нос, лицо, кожа, уши. Открываются на 10 уровне процедур</div></div>
+      ${S.beauty3Seen ? `<div class="plv">${got ? got + "/" + BEAUTY_N : ""}</div>` : `<i class="new">НОВОЕ</i>`}</div>`;
     if (open) {
-      h += `<div class="opts"><div class="bt-tabs">${BTABS.map(([k, i, n]) => `<button class="${btab === k ? "on" : ""}" data-act="btab" data-v="${k}"><i>${i}</i>${n}</button>`).join("")}</div>`;
-      if (btab === "old") {
-        h += `<div class="opt-t">Цветные линзы</div><div class="sws">`;
-        for (const e of EYE_COLORS) h += swatch(e.c, S.pick.eyes === e.id, false, `data-act="eyeCol" data-v="${e.id}" title="${e.name}"`, e.price && !own("eyeCol:" + e.id) ? e.price : 0);
-        h += `</div><div class="opt-t">Брови <small>— из голосования 20 серии</small></div><div class="chips">`;
-        for (const b of BROWS) h += chip(b.name + (b.price && !own("brow:" + b.id) ? ` · ${b.price} 💎` : ""), S.pick.brow === b.id, false, `data-act="brow" data-v="${b.id}"`);
-        h += `</div><div class="opt-t">Ресницы</div><div class="chips">`;
-        for (const l of LASHES) h += chip(l.name + (l.price && !own("lash:" + l.id) ? ` · ${l.price} 💎` : ""), S.pick.lash === l.id, false, `data-act="lash" data-v="${l.id}"`);
-        h += `</div>`;
-      } else if (btab === "skin") {
+      h += `<div class="opts"><div class="bt-tabs">${BTABS.map(([k, i, n, sec]) => `<button class="${btab === k ? "on" : ""} ${bOpen(sec[0]) ? "" : "lk"}" data-act="btab" data-v="${k}"><i>${i}</i>${n}${bOpen(sec[0]) ? "" : " 🔒"}</button>`).join("")}</div>`;
+      const T = BTABS.find((t) => t[0] === btab) || BTABS[0], a0 = T[3][0];
+      if (!bOpen(a0)) {
+        const p = bProc(a0), had = T[3].some((a) => S.ownedBeauty.some((k) => k.startsWith(a + ":")));
+        h += `<div class="bt-lock">🔒 Откроется, когда процедура «${p.name}» дойдёт до 10 уровня — сейчас ур. ${S.lv[p.id]}.
+          ${had ? "Купленное остаётся твоим — меняй бесплатно." : "А пока посмотри, какой станет Клава."}</div>`;
+      }
+      if (T[0] === "skin") {
         h += `<div class="opt-t">Тон кожи <small>— за ❤️</small></div>${beautyGrid("bTone")}<div class="opt-t">Сияние кожи <small>— «вау» за 💎, ложится на любой тон</small></div>${beautyGrid("bSkin")}`;
       } else {
-        h += beautyGrid(btab);
-        if (btab === "bHair") h += `<div class="note">Цвет волос — в процедуре «Волосы» ниже, он подходит ко всем причёскам.</div>`;
+        h += beautyGrid(T[0]);
+        if (T[0] === "bHair") h += `<div class="note">Цвет волос — в процедуре «Волосы» ниже, он подходит ко всем причёскам.</div>`;
+        if (T[0] === "bEyes") {
+          const lk = !bOpen("eyeCol");
+          h += `<div class="opt-t">Цветные линзы <small>— за 💎, к любой форме глаз</small></div><div class="sws">`;
+          for (const e of EYE_COLORS) { const mine = !e.price || own("eyeCol:" + e.id);
+            h += swatch(e.c, S.pick.eyes === e.id, lk && !mine, `data-act="eyeCol" data-v="${e.id}" title="${e.name}"`, mine || lk ? 0 : e.price); }
+          h += `</div>`;
+        }
+        if (T[0] === "brow") h += `<div class="note">Пушистые и лисьи — варианты из голосования 20 серии.</div>`;
       }
       h += `<div class="note">Платишь один раз — дальше меняй и возвращай бесплатно. ❤️ — обычные формы, 💎 — «вау» с блеском и сиянием.</div></div>`;
     }
@@ -753,8 +791,9 @@
     const v = Object.assign({ view: B.view, mood: "normal" }, B.bare ? { glasses: "lenses" } : {}, B.look);
     previewBuy({ title: x.vip ? "БЬЮТИ-ПРОЦЕДУРА «ВАУ»" : "БЬЮТИ-ПРОЦЕДУРА", cls: B.cls || "", cur: L ? "likes" : undefined,
       before: optsOf(S, v), after: optsOf(S, Object.assign({}, v, B.opt(x))),
-      cost: x.price, lines: [B.line(x), x.note, B.look && "На примерке волосы собраны, чтобы было видно форму", "Твоё навсегда: меняй и возвращай бесплатно"],
+      cost: x.price, lines: [B.line(x), x.note, B.look && B.look.hairStyle && "На примерке волосы собраны, чтобы было видно форму", "Твоё навсегда: меняй и возвращай бесплатно"],
       run: () => {
+        if (!bOpen(a)) return bLockToast(a);
         if (L ? !spendLikes(x.price) : !spend(x.price)) return;
         S.ownedBeauty.push(a + ":" + x.id); S.pick[B.key] = x.id;
         toast(B.line(x).replace(/<\/?b>/g, "") + " — твоё навсегда"); setMood("sparkle", 2000); redraw();
@@ -1197,6 +1236,7 @@
       <div class="big-t">${ok ? "ГОТОВО!" : "ПРОВАЛ!"}</div>
       <div class="mini-k">${pic}</div>
       <div class="sub">${ok ? `${p.name} — уровень ${to}` : `${p.name}: лайки сгорели, уровень остался`}</div>
+      ${ok && to === 10 && bUnlocks(p.id) ? `<div class="bt-open">✨ Открылось в «Бьюти-процедурах на выбор»: ${bUnlocks(p.id)}</div>` : ""}
       <div class="say"><b>${where === "zoya" ? "ЗОЯ" : "САЛОН НА МАЛЬДИВАХ"}:</b> ${where === "ticket" ? "Билет принят! Без очереди и без провалов ✨" : where === "maldives" ? "Без очереди и без провалов ✨" : ok ? ZOYA_OK[Math.floor(Math.random() * ZOYA_OK.length)] : ZOYA_FAIL[p.id]}</div>
       <button class="btn big" data-act="close">${ok ? "Красота!" : "Ну Зоя…"}</button></div>`);
   }
@@ -1623,6 +1663,7 @@
       title: kind === "rush" ? "УСКОРИТЬ ЗОЮ" : "САЛОН НА МАЛЬДИВАХ",
       before: optsOf(S), after: optsOf(T, { mood: "sparkle" }), cost, yay: false,
       lines: [`${p.icon} <b>${p.name}: ур. ${from} → ${from + 1}</b>`, unl && "Откроется: " + unl, levelNote(id, from + 1),
+        from + 1 === 10 && bUnlocks(id) && "✨ В бьюти-процедурах откроются: " + bUnlocks(id),
         `Вау: ${wowOf(S)}% → <b>${wowOf(T)}%</b>`,
         kind === "rush" && FAIL[from] ? `⚠️ Это ускорение работы Зои — провал всё равно возможен (${FAIL[from] * 100}%). Без провала — только Мальдивы.`
           : kind === "rush" ? "Готово сразу, провала на этом уровне нет ✨" : "Готово сразу и без провала ✨"],
@@ -1805,18 +1846,18 @@
 
   function act(a, v, el) {
     switch (a) {
-      case "open": S.open = S.open === v ? "" : v; if (v === "beauty") { S.beautySeen = true; S.beauty2Seen = true; } drawPanel(); save(); break;
+      case "open": S.open = S.open === v ? "" : v; if (v === "beauty") { S.beautySeen = true; S.beauty2Seen = true; S.beauty3Seen = true; } drawPanel(); save(); break;
       case "btab": btab = v; SND.sfx("click", { vol: 0.3 }); drawPanel(); break;
       case "bty": {   // плитка «Внешности»: своё — надеть, чужое — примерить и купить
         const i = v.indexOf(":"), a2 = v.slice(0, i), id = v.slice(i + 1), B = BEAUTY[a2];
         const x = B && B.list.find((y) => y.id === id); if (!x) break;
-        if (x.price && !S.ownedBeauty.includes(a2 + ":" + x.id)) { buyBeauty(a2, x); break; }
+        if (!bOwn(a2, x)) { if (bOpen(a2)) buyBeauty(a2, x); else bLockToast(a2); break; }
         if (S.pick[B.key] === x.id) break;
         S.pick[B.key] = x.id; setMood("sparkle", 1500); SND.sfx("pop", { vol: 0.5 }); redraw(); break;
       }
       case "eyeCol": case "brow": case "lash": {
         const B = BEAUTY[a], x = B.list.find((y) => y.id === v); if (!x) break;
-        if (x.price && !S.ownedBeauty.includes(a + ":" + x.id)) { buyBeauty(a, x); break; }
+        if (!bOwn(a, x)) { if (bOpen(a)) buyBeauty(a, x); else bLockToast(a); break; }
         if (S.pick[B.key] === x.id) break;
         S.pick[B.key] = x.id; setMood("sparkle", 1500); SND.sfx("pop", { vol: 0.5 }); redraw(); break;
       }
@@ -1964,7 +2005,12 @@
   $("glitterBtn").addEventListener("click", () => shop(0));
   // голодный Жора по нажатию зовёт домой — покормить
   $("zhora").addEventListener("click", () => { if (hungry()) { zhora("Есть хочу! Есть хочу!"); SND.sfx("squawk"); SAL.open("home"); return; } zhoraTalk(); haptic("light"); });
-  $("klava").addEventListener("click", (e) => { setMood("happy", 1200); hearts(e.clientX, e.clientY); haptic("light"); SND.sfx("smooch", { vol: 0.4, rate: 0.95 + Math.random() * 0.2 }); });
+  const TAP_FACES = ["laugh", "kiss", "wink", "shy", "happy", "wow"];   // нажали на Клаву — каждый раз своя реакция
+  let tapFace = "";
+  $("klava").addEventListener("click", (e) => {
+    const pool = TAP_FACES.filter((f) => f !== tapFace); tapFace = pool[Math.floor(Math.random() * pool.length)];
+    setMood(tapFace, 1500); hearts(e.clientX, e.clientY); haptic("light"); SND.sfx("smooch", { vol: 0.4, rate: 0.95 + Math.random() * 0.2 });
+  });
   const drawSound = () => { $("soundBtn").textContent = SND.isMuted() ? "🔇" : "🔊"; };
   $("soundBtn").addEventListener("click", () => { SND.setMuted(!SND.isMuted()); drawSound(); if (!SND.isMuted()) SND.sfx("pop"); toast(SND.isMuted() ? "Звук выключен" : "Звук включён"); });
   $("sceneBtn").addEventListener("click", () => { tab = "wardrobe"; wtab = "scenes"; drawPanel(); });
@@ -2025,6 +2071,7 @@
   drawScene(false);
   jobIds().filter((id) => !jobLeft(id)).forEach((id) => announced.add(id));   // готовое за время отсутствия — без всплывашки
   redraw();
+  exprT = setTimeout(faceTick, 4000);   // мимика: первое выражение через несколько секунд
   updateJobs();
   markDaily();
   markWardrobe();

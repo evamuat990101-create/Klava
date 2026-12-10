@@ -25,12 +25,13 @@
 
   // ---------------- глаза (без век) ----------------
   // iris — цвет глаз (цветные линзы из «Бьюти-процедур»), по умолчанию свои карие
-  function eye(cx, cy, kind, iris, style) {
+  // gz — куда смотрит (мимика): радужка сдвигается и краем прячется под обводку глаза
+  function eye(cx, cy, kind, iris, style, gz) {
     if (kind === "happy") return P(`M ${cx - 46},${cy + 14} Q ${cx},${cy - 42} ${cx + 46},${cy + 14}`, "none", OL, 13);
     let r = 66, ir = 47, pr = 21, hl = 13;
     if (kind === "wide") { r = 74; ir = 27; pr = 12; hl = 7; }
     if (kind === "sparkle") { r = 70; ir = 52; pr = 22; hl = 17; }
-    let g = C(cx, cy, r, "#FFFFFF", RING, 11);
+    let g = "";
     const ist = style && IRIS_ST[style];   // радужка «вау» из бьюти-процедур
     if (ist) g += ist(cx, cy, r, ir, pr, hl, iris || IRIS);
     else {
@@ -46,13 +47,19 @@
         g += `<path d="M ${x},${y - s} Q ${x + s * .18},${y - s * .18} ${x + s},${y} Q ${x + s * .18},${y + s * .18} ${x},${y + s} Q ${x - s * .18},${y + s * .18} ${x - s},${y} Q ${x - s * .18},${y - s * .18} ${x},${y - s} Z" fill="#FFFFFF"/>`;
       }
     }
-    return g;
+    const white = C(cx, cy, r, "#FFFFFF", "none", 0), ring = C(cx, cy, r, "none", RING, 11);
+    if (gz && (gz[0] || gz[1])) {
+      const id = "ey" + (++gid);
+      return white + `<clipPath id="${id}"><circle cx="${cx}" cy="${cy}" r="${r - 1}"/></clipPath><g clip-path="url(#${id})"><g transform="translate(${gz[0]} ${gz[1]})">${g}</g></g>` + ring;
+    }
+    return white + g + ring;
   }
 
   // ресницы: natural — 3 штуки (как в сериале), long — 5 подлиннее, doll — 7 длинных + нижние.
   // Каждая ресничка сужается к кончику — так тушь выглядит аккуратно, а не «палками»
   const LASH = { natural: [[128, 150, 170], 32, 10], long: [[114, 130, 146, 162, 178], 46, 9], doll: [[102, 116, 130, 144, 158, 172, 186], 54, 8.5] };
-  function lashes(cx, cy, side, style, col, r) {
+  // part: "top" — только верхние (едут вместе с веком, когда Клава щурится), "low" — только нижние
+  function lashes(cx, cy, side, style, col, r, part) {
     const [angs, L, w] = LASH[style] || LASH.natural;
     const r0 = (r || 66) + 3, c = col || "#1E1418";
     let g = "";
@@ -64,8 +71,8 @@
       const f = (n) => n.toFixed(1);
       return `<path d="M ${f(x1 + px)},${f(y1 + py)} Q ${f(mx)},${f(my)} ${f(x2)},${f(y2)} Q ${f(mx)},${f(my)} ${f(x1 - px)},${f(y1 - py)} Z" fill="${c}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
     };
-    for (const a of angs) g += one(a, L, w);
-    if (style === "doll") for (const a of [210, 226, 242]) g += one(a, 20, 6, true);
+    if (part !== "low") for (const a of angs) g += one(a, L, w);
+    if (style === "doll" && part !== "top") for (const a of [210, 226, 242]) g += one(a, 20, 6, true);
     return g;
   }
 
@@ -114,7 +121,7 @@
   // ---------------- брови ----------------
   // shape — форма из «Бьюти-процедур» (как в голосовании 20 серии): fluffy — пушистые, ламинирование;
   // fox — тонкие с лисьим изломом. Рисуем левую (на картинке) бровь, правую — зеркально.
-  function browsShaped(shape, col) {
+  function browsShaped(shape, col, mir) {
     const c = col || "#5C3B2A";
     const one = (mir) => {
       const X = (x) => mir ? 784 - x : x;
@@ -137,7 +144,7 @@
       }
       return g;
     };
-    return one(false) + one(true);
+    return mir === undefined ? one(false) + one(true) : one(mir);   // mir: false — левая на картинке, true — правая
   }
   function brows(neat, col, shape) {
     if (shape === "fluffy" || shape === "fox") return browsShaped(shape, col);
@@ -1000,6 +1007,307 @@
     return "";
   }
 
+  // ======================= мимика, губы, брови и ресницы (обновление 10.12, губы и мимика) =======================
+  // ---------- мимика ----------
+  // Выражение лица. e — глаза [левый, правый на картинке]: open | wide | sparkle | happy (смеётся, «^») | shut (закрыты, «‿»);
+  // lid — верхнее веко опущено (доля глаза), low — щёчки приподняли нижнее веко (улыбка глазами), gaze — куда смотрит (px);
+  // br — брови [сдвиг по высоте, наклон: + «домиком»]; m — рот (POSE ниже, rest — как на уровне зубов); blush — румянец; fx — сердечко, искорка
+  const EXPR = {
+    smile: { low: [0.22, 0.22], br: [[-5, 2], [-5, 2]], blush: 0.25 },
+    laugh: { e: ["happy", "happy"], br: [[-12, 3], [-12, 3]], m: "laugh", blush: 0.45 },
+    wink: { e: ["open", "happy"], low: [0.16, 0], br: [[-10, 0], [2, -3]], m: "smirk", fx: "wink", blush: 0.2 },
+    wow: { e: ["wide", "wide"], br: [[-20, 2], [-20, 2]], m: "o" },
+    kiss: { e: ["shut", "shut"], br: [[-6, 4], [-6, 4]], m: "kiss", fx: "kiss", blush: 0.5 },
+    think: { gaze: [11, -12], lid: [0.1, 0.1], br: [[2, -3], [-13, 0]], m: "hmm" },
+    shy: { gaze: [-7, 10], lid: [0.2, 0.2], low: [0.12, 0.12], br: [[-3, 7], [-3, 7]], m: "shy", blush: 0.7, fx: "shy" },
+    sly: { gaze: [12, 2], lid: [0.36, 0.36], br: [[3, -4], [-9, 0]], m: "smirk" },
+    sad: { gaze: [0, 9], lid: [0.16, 0.16], br: [[0, 10], [0, 10]], m: "sad" },
+    dreamy: { e: ["sparkle", "sparkle"], low: [0.18, 0.18], gaze: [0, -6], br: [[-8, 3], [-8, 3]], blush: 0.4 },
+    lookL: { gaze: [-12, 1] }, lookR: { gaze: [12, 1] }, lookUp: { gaze: [3, -12], br: [[-5, 0], [-5, 0]] },
+  };
+  // старые «настроения» из игры: happy — глаза-дуги, wide — испуг и удивление, sparkle — сияющие глаза
+  const MOOD_X = {
+    happy: { e: ["happy", "happy"], br: [[-9, 3], [-9, 3]], blush: 0.3 },
+    wide: { e: ["wide", "wide"], br: [[-16, 2], [-16, 2]], m: "o" },
+    sparkle: { e: ["sparkle", "sparkle"], low: [0.12, 0.12], br: [[-6, 2], [-6, 2]], blush: 0.2 },
+  };
+  function exprOf(o) {
+    const x = (o.mood && o.mood !== "normal" && (MOOD_X[o.mood] || EXPR[o.mood])) || EXPR[o.expr] || {};
+    return { e: x.e || ["open", "open"], lid: x.lid || [0, 0], low: x.low || [0, 0], gaze: x.gaze || [0, 0],
+      br: x.br || [[0, 0], [0, 0]], m: x.m || "rest", blush: x.blush || 0, fx: x.fx || "" };
+  }
+  // Веки обрезают глаз (а не закрашивают кожей): под веком видна кожа и тени, хвостиков обводки не остаётся.
+  // Возвращают [clipPath, его id, линия века]. Верхнее веко опущено на d: глаз виден под дугой того же радиуса, сдвинутой вниз
+  // (ресницы и подводка едут вместе с краем века)
+  function lidTop(cx, cy, r, d) {
+    const id = "lt" + (++gid), R = r + 7, yi = cy + d / 2, xi = Math.sqrt(Math.max(0, r * r - d * d / 4));
+    return [`<clipPath id="${id}"><circle cx="${cx}" cy="${f1(cy + d)}" r="${r}"/><rect x="${cx - R - 4}" y="${f1(yi)}" width="${2 * R + 8}" height="${R + 20}"/></clipPath>`, id,
+      P(`M ${f1(cx - xi)},${f1(yi)} A ${r} ${r} 0 0 1 ${f1(cx + xi)},${f1(yi)}`, "none", RING, 11)];
+  }
+  // улыбка глазами: щёчки приподнимают нижнее веко — глаз виден над пологой дугой (h — доля глаза)
+  function lidLow(cx, cy, r, h) {
+    const id = "lw" + (++gid), R = r + 7, rho = r * 1.75, cc = cy + r - h * 2 * r + rho;
+    const y = (cy + cc) / 2 + (r * r - rho * rho) / (2 * (cc - cy)), x = Math.sqrt(Math.max(0, r * r - (y - cy) * (y - cy)));
+    return [`<clipPath id="${id}"><path clip-rule="evenodd" d="M ${cx - R - 4},${cy - R - 40} H ${cx + R + 4} V ${cy + R + 4} H ${cx - R - 4} Z M ${f1(cx - rho)},${f1(cc)} A ${f1(rho)} ${f1(rho)} 0 1 0 ${f1(cx + rho)},${f1(cc)} A ${f1(rho)} ${f1(rho)} 0 1 0 ${f1(cx - rho)},${f1(cc)} Z"/></clipPath>`, id,
+      x > 4 ? P(`M ${f1(cx - x)},${f1(y)} A ${f1(rho)} ${f1(rho)} 0 0 1 ${f1(cx + x)},${f1(y)}`, "none", RING, 8) : ""];
+  }
+  // закрытый глаз: «^» — смеётся, «‿» — спокойно закрыт (моргает, целует); sp — реснички у наружного уголка [сколько, длина, толщина]
+  const SHUT_M = { natural: [3, 16, 4.6], long: [4, 22, 5], doll: [5, 26, 5.2] };   // тушь из «Макияжа»
+  function arcEye(cx, cy, side, kind, sp, col, ln) {
+    const hp = kind === "happy";
+    const p0 = hp ? [cx - 46, cy + 14] : [cx - 50, cy + 2], p1 = hp ? [cx, cy - 42] : [cx, cy + 40], p2 = hp ? [cx + 46, cy + 14] : [cx + 50, cy + 2];
+    const lc = ln ? ln.c : OL, lw = ln ? (ln.s === "bold" ? 17 : 14) : hp ? 13 : 11, ox = side > 0 ? -1 : 1;
+    let g = P(`M ${p0[0]},${p0[1]} Q ${p1[0]},${p1[1]} ${p2[0]},${p2[1]}`, "none", lc, lw);
+    if (ln && ln.s === "cat") {   // стрелка у наружного уголка
+      const [x0, y0] = side > 0 ? p0 : p2;
+      g += `<path d="M ${x0},${y0 - 7} Q ${x0 + ox * 24},${y0 - 14} ${x0 + ox * 42},${y0 - 30} Q ${x0 + ox * 20},${y0 - 2} ${x0},${y0 + 6} Z" fill="${lc}"/>`;
+    }
+    if (sp && sp[0]) {
+      const c = col || "#1E1418", [n, L, w] = sp;
+      for (let k = 0; k < Math.min(n, hp ? 3 : n); k++) {
+        const s0 = 0.03 + k * (hp ? 0.1 : 0.12), s = side > 0 ? s0 : 1 - s0, v = 1 - s;
+        const pt = [v * v * p0[0] + 2 * v * s * p1[0] + s * s * p2[0], v * v * p0[1] + 2 * v * s * p1[1] + s * s * p2[1]];
+        const tx = 2 * v * (p1[0] - p0[0]) + 2 * s * (p2[0] - p1[0]), ty = 2 * v * (p1[1] - p0[1]) + 2 * s * (p2[1] - p1[1]), tl = Math.hypot(tx, ty) || 1;
+        let nx = -ty / tl, ny = tx / tl;
+        if ((hp && ny > 0) || (!hp && ny < 0)) { nx = -nx; ny = -ny; }   // у «^» реснички вверх, у «‿» — вниз
+        const len = L * (hp ? 0.7 : 1) * (1 - 0.1 * k), b = 0.45;
+        let dx = nx * (1 - b) + ox * b, dy = ny * (1 - b) + (hp ? -0.2 : 0.25) * b; const l = Math.hypot(dx, dy); dx /= l; dy /= l;
+        g += taper(bez(pt, [pt[0] + nx * len * 0.55, pt[1] + ny * len * 0.55], [pt[0] + dx * len, pt[1] + dy * len], 8), w, 0.8, c);
+      }
+    }
+    return g;
+  }
+
+  // ---------- ресницы из бьюти-процедур (наращивание) ----------
+  // top — реснички [u: 0 — у переносицы, 1 — наружный уголок; длина; толщина у корня]; low — нижние; line — линия ресниц по веку
+  // [у переносицы, у уголка]; shut — реснички закрытого глаза [сколько, длина, толщина]; tips, gems, stars — «вау»-украшения
+  const lashRow = (n, len, w) => Array.from({ length: n }, (_, i) => { const u = n > 1 ? i / (n - 1) : 1; return [0.05 + 0.95 * u, len(u), w]; });
+  const LASH_X = {
+    natural: { top: lashRow(9, (u) => 15 + 22 * Math.pow(u, 1.3), 4.8), line: [2.5, 5], shut: [3, 16, 4.6] },
+    doll: { top: lashRow(10, (u) => 34 + 8 * Math.sin(Math.PI * u), 5.6), low: [[0.55, 15, 3.8], [0.72, 18, 4], [0.9, 17, 3.8]], line: [3, 7], shut: [5, 23, 5.2] },
+    squirrel: { top: lashRow(10, (u) => 15 + 36 * Math.exp(-Math.pow((u - 0.72) / 0.3, 2)), 5.4), line: [3, 6.5], shut: [4, 24, 5.2] },
+    wet: { top: [[0.08, 20, 7.5], [0.26, 30, 8.5], [0.43, 24, 8], [0.6, 38, 9], [0.77, 31, 8.5], [0.94, 46, 9.5]], line: [3, 7], spiky: 1, shut: [4, 24, 7] },
+    lower: { top: lashRow(7, (u) => 16 + 20 * u, 5), low: [[0.48, 16, 4], [0.63, 19, 4.2], [0.78, 20, 4.2], [0.93, 18, 4]], line: [2.5, 5.5], shut: [3, 18, 5] },
+    anime: { top: lashRow(5, (u) => 14 + 14 * u, 5.2).concat([[0.8, 44, 11.5], [0.92, 56, 12.5], [1.03, 48, 11]]), low: [[0.8, 20, 6], [0.93, 24, 6.5]], line: [5, 12], shut: [3, 32, 9] },
+    color: { top: lashRow(10, (u) => 20 + 24 * Math.pow(u, 1.2), 5.4), tips: ["#FF5FAA", "#A77BFF"], line: [3, 6.5], shut: [4, 24, 5.2] },
+    gems: { top: lashRow(10, (u) => 22 + 20 * Math.pow(u, 1.1), 5.2), gems: [0.42, 0.6, 0.78, 0.95], line: [3, 7], shut: [4, 23, 5.2] },
+    stars: { top: lashRow(10, (u) => 21 + 24 * Math.pow(u, 1.2), 5.2), stars: [6, 8, 9], line: [3, 6.5], shut: [4, 24, 5.2] },
+  };
+  // side 1 — левый на картинке глаз (наружный уголок слева); возвращает [верхние, нижние]
+  function lashSet(cx, cy, side, r, X, col) {
+    const c = col || "#1E1418", sd = side > 0 ? 1 : -1;
+    const aIn = (sd > 0 ? 322 : 218) * Math.PI / 180, aOut = (sd > 0 ? 186 : 354) * Math.PI / 180, at = (u) => aIn + (aOut - aIn) * u;
+    let top = "", low = "";
+    if (X.line) {   // линия ресниц: к наружному уголку толще
+      const a = [], b = [];
+      for (let k = 0; k <= 30; k++) {
+        const u = k / 30, t = at(u), th = X.line[0] + (X.line[1] - X.line[0]) * Math.pow(u, 1.3);
+        a.push([cx + (r - 7) * Math.cos(t), cy + (r - 7) * Math.sin(t)]); b.push([cx + (r + th) * Math.cos(t), cy + (r + th) * Math.sin(t)]);
+      }
+      top += `<path d="M ${a.concat(b.reverse()).map((p) => f1(p[0]) + "," + f1(p[1])).join(" L ")} Z" fill="${c}"/>`;
+    }
+    const ox = -sd * 0.93, oy = -0.36;
+    X.top.forEach(([u, L, w], i) => {
+      const t = at(u), rx = Math.cos(t), ry = Math.sin(t), root = [cx + (r - 2) * rx, cy + (r - 2) * ry], b = 0.12 + 0.43 * Math.min(u, 1);
+      let dx = rx * (1 - b) + ox * b, dy = ry * (1 - b) + oy * b; const l = Math.hypot(dx, dy); dx /= l; dy /= l;
+      const pts = bez(root, [root[0] + rx * L * 0.5, root[1] + ry * L * 0.5], [root[0] + dx * L, root[1] + dy * L - L * 0.1], 10);
+      top += taper(pts, w, X.spiky ? 0.3 : 0.8, c);
+      if (X.tips) top += taper(pts.slice(5), w * 0.6, 0.8, X.tips[i % X.tips.length]);   // цветной кончик
+      if (X.stars && X.stars.includes(i)) { const e = pts[pts.length - 1]; top += star4(e[0], e[1] - 2, 10, "#FFE9A8", `stroke="${OL}" stroke-width="2.2"`); }
+    });
+    if (X.gems) {   // стразы по линии ресниц
+      for (const u of X.gems) {
+        const t = at(u), x = cx + (r + 3) * Math.cos(t), y = cy + (r + 3) * Math.sin(t);
+        top += `<g transform="translate(${f1(x)} ${f1(y)}) scale(0.42)">${P("M 0,-16 L 14,-4 L 0,16 L -14,-4 Z", "#E6F8FF", OL, 4.5)}${P("M -14,-4 L 14,-4 M -6,-4 L 0,16 L 6,-4", "none", "#8FD3F0", 3)}</g>`;
+      }
+      const t = at(1);
+      top += star4(cx + (r + 26) * Math.cos(t), cy + (r + 26) * Math.sin(t) - 14, 8, "#FFFFFF", `stroke="${OL}" stroke-width="2.2"`);
+    }
+    if (X.low) for (const [u, L, w] of X.low) {   // нижние: вниз и чуть наружу
+      const t = (sd > 0 ? 90 + 85 * u : 90 - 85 * u) * Math.PI / 180, rx = Math.cos(t), ry = Math.sin(t), root = [cx + (r + 1) * rx, cy + (r + 1) * ry];
+      low += taper(bez(root, [root[0] + rx * L * 0.5, root[1] + ry * L * 0.5], [root[0] + (rx * 0.8 - sd * 0.25) * L, root[1] + ry * 0.85 * L], 8), w, 0.7, c);
+    }
+    return [top, low];
+  }
+
+  // ---------- брови из бьюти-процедур ----------
+  // c — ось от головки (у переносицы) через изгиб к хвостику, w — толщина [у головки, в середине, у хвостика];
+  // head — головка прозрачнее (мягкий переход), kink — излом вместо дуги. Рисуем левую на картинке, правую — зеркально
+  const BROW_X = {
+    soft: { c: [[350, 347], [292, 303], [226, 338]], w: [15, 14, 4.5] },
+    straight: { c: [[352, 345], [290, 325], [228, 337]], w: [17, 16, 8] },
+    thin: { c: [[350, 341], [294, 293], [232, 331]], w: [7.5, 6.5, 2.6] },
+    arch: { c: [[352, 349], [270, 300], [228, 326]], w: [16, 12.5, 4], kink: 1 },
+    bold: { c: [[353, 351], [290, 306], [222, 341]], w: [25, 21, 8], head: 0.75 },
+    ombre: { c: [[352, 348], [290, 305], [224, 339]], w: [20, 18, 6], ombre: 1, shine: 1 },
+    gems: { c: [[350, 347], [292, 303], [226, 338]], w: [15, 14, 4.5], gems: 1 },
+    stars: { c: [[350, 347], [292, 303], [226, 338]], w: [16, 15, 5], stars: 1 },
+  };
+  function browX(B, c, mir) {
+    const X = (x) => mir ? 784 - x : x, [h, m, t] = B.c;
+    const pts = B.kink ? bez(h, [(h[0] + m[0]) / 2 + 6, (h[1] + m[1]) / 2 + 4], m, 12).concat(bez(m, [m[0] - 22, m[1] + 4], t, 7).slice(1)) : bez(h, m, t, 22);
+    const n = pts.length, [w0, w1, w2] = B.w;
+    const hw = (i) => { const u = i / (n - 1); return (u < 0.5 ? w0 + (w1 - w0) * u * 2 : w1 + (w2 - w1) * (u - 0.5) * 2) / 2; };
+    const A = [], Bq = [], N = [];
+    for (let i = 0; i < n; i++) {
+      const [xa, ya] = pts[Math.max(i - 1, 0)], [xb, yb] = pts[Math.min(i + 1, n - 1)], l = Math.hypot(xb - xa, yb - ya) || 1;
+      const nx = -(yb - ya) / l, ny = (xb - xa) / l, r = hw(i);
+      N.push([nx, ny, (xb - xa) / l, (yb - ya) / l]);
+      A.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); Bq.push([pts[i][0] - nx * r, pts[i][1] - ny * r]);   // A — верхний край
+    }
+    const [nx, ny, tx, ty] = N[0], cap = [];   // круглая головка
+    for (let k = 1; k < 8; k++) { const a = Math.PI * k / 8; cap.push([pts[0][0] - nx * Math.cos(a) * w0 / 2 - tx * Math.sin(a) * w0 / 2, pts[0][1] - ny * Math.cos(a) * w0 / 2 - ty * Math.sin(a) * w0 / 2]); }
+    const d = "M " + A.concat(Bq.slice().reverse(), cap).map(([x, y]) => f1(X(x)) + "," + f1(y)).join(" L ") + " Z";
+    let fill = c, g = "";
+    if (B.head || B.ombre) {   // головка светлее, к хвостику — насыщенный цвет; омбре — от светлой головки к тёмному хвостику
+      const id = "bw" + (++gid), lt = (k) => mix(c, "#EBC3A8", k);
+      g += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${X(h[0])}" y1="0" x2="${X(t[0])}" y2="0">`
+        + (B.ombre ? `<stop offset="0" stop-color="${lt(0.68)}"/><stop offset="0.45" stop-color="${lt(0.3)}"/><stop offset="1" stop-color="${shade(c, -0.15)}"/>`
+          : `<stop offset="0" stop-color="${c}" stop-opacity="${B.head}"/><stop offset="0.6" stop-color="${c}"/><stop offset="1" stop-color="${c}"/>`) + `</linearGradient>`;
+      fill = `url(#${id})`;
+    }
+    g += `<path d="${d}" fill="${fill}" stroke="${fill}" stroke-width="1.2" stroke-linejoin="round"/>`;
+    const on = (i, off) => [X(A[i][0] + N[i][0] * off), A[i][1] + N[i][1] * off];   // точка над верхним краем
+    if (B.shine) g += `<path d="M ${A.slice(5, 17).map(([x, y]) => f1(X(x)) + "," + f1(y + 2.5)).join(" L ")}" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" opacity="0.45"/>`;
+    if (B.gems) {   // стразы над хвостиком
+      for (const [i, s] of [[Math.round(n * 0.58), 0.36], [Math.round(n * 0.74), 0.42], [Math.round(n * 0.88), 0.34]]) {
+        const [x, y] = on(i, 11);
+        g += `<g transform="translate(${f1(x)} ${f1(y)}) scale(${s})">${P("M 0,-16 L 14,-4 L 0,16 L -14,-4 Z", "#E6F8FF", OL, 5)}${P("M -14,-4 L 14,-4 M -6,-4 L 0,16 L 6,-4", "none", "#8FD3F0", 3.5)}</g>`;
+      }
+      const [x, y] = on(n - 1, 18); g += star4(x, y, 8, "#FFFFFF", `stroke="${OL}" stroke-width="2.2"`);
+    }
+    if (B.stars) {   // золотая пыльца по брови и звёздочка на хвостике
+      let s = 5;
+      const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      for (let k = 0; k < 16; k++) {
+        const i = Math.floor(rnd() * (n - 2)) + 1, v = (rnd() - 0.5) * hw(i) * 1.3;
+        g += C(f1(X(pts[i][0] + N[i][0] * v)), f1(pts[i][1] + N[i][1] * v), f1(1.3 + rnd() * 1.6), rnd() < 0.5 ? "#FFD56B" : "#FFFFFF", "none", 0);
+      }
+      const [x, y] = on(n - 1, 6); g += star4(x + (mir ? 8 : -8), y, 10, "#FFE9A8", `stroke="${OL}" stroke-width="2.6"`);
+    }
+    return g;
+  }
+  // одна бровь: из бьюти-процедур, «пушистые» и «лисьи» из голосования 20 серии или своя (у «чучела» — густая, неровная)
+  function browOne(shape, col, neat, mir) {
+    if (shape === "fluffy" || shape === "fox") return browsShaped(shape, col, mir);
+    if (BROW_X[shape]) return browX(BROW_X[shape], col || "#5C3B2A", mir);
+    if (!neat) {
+      const c = col || "#4A2E22";
+      return mir ? P("M 432,342 Q 499,312 562,352", "none", c, 25) + P("M 548,334 L 560,318", "none", c, 7)
+        : P("M 222,352 Q 285,312 352,342", "none", c, 30) + P("M 236,338 L 228,322", "none", c, 7) + P("M 300,322 L 296,306", "none", c, 6);
+    }
+    return P(mir ? "M 434,338 Q 499,318 558,350" : "M 226,350 Q 285,318 350,338", "none", col || "#5C3B2A", 17);
+  }
+
+  // ---------- рот и губы ----------
+  // Позы рта для мимики: середина y, уголки ±w, lift — насколько уголки выше середины (улыбка; минус — грусть),
+  // skew — перекос (ухмылка), oU и oD — раскрытие вверх и вниз, p — форма (0.5 — круглое «о»), k — губы толще или тоньше
+  const POSE = {
+    smile: { w: 92, y: 628, lift: 18, oU: 3, oD: 21, p: 0.9 },
+    laugh: { w: 98, y: 630, lift: 24, oU: 4, oD: 58, p: 0.72 },
+    o: { w: 32, y: 646, oU: 24, oD: 22, p: 0.5, k: 0.75, ring: 1 },
+    kiss: { w: 22, y: 642, oU: 4, oD: 3, p: 0.5, k: 1.3, ring: 1 },
+    smirk: { w: 80, y: 630, lift: 8, skew: 12 },
+    hmm: { w: 42, y: 640, lift: -1, skew: 4, dx: 18, k: 0.8 },
+    sad: { w: 60, y: 648, lift: -15, k: 0.9 },
+    shy: { w: 50, y: 636, lift: 9, k: 0.85 },
+  };
+  // формы губ: up — верхняя губа у «лука Купидона», pk — высота его пиков, tp — где пики, low — нижняя губа (lowP — круглее),
+  // wk — шире или уже, col — свой цвет (помада из «Макияжа» перекрашивает любую форму), fx — «вау»-эффект
+  const LIP_X = {
+    paint: { up: 11, pk: 6, low: 17, col: "#FF9EBB" },   // помада без формы губ
+    natural: { up: 10, pk: 6, low: 15, col: "#EE95A6" },
+    full: { up: 15, pk: 7, low: 23, col: "#EA8299" },
+    bow: { wk: 0.8, up: 13, pk: 10, tp: 0.26, low: 18, col: "#F2879F" },
+    slim: { wk: 1.06, up: 7, pk: 4, low: 11, col: "#E48C99" },
+    pout: { up: 10, pk: 6, low: 25, lowP: 0.5, col: "#EC889B" },
+    glossy: { up: 14, pk: 7, low: 21, col: "#FF7FA8", fx: "glossy" },
+    heart: { wk: 0.9, up: 15, pk: 12, tp: 0.3, low: 20, lowP: 0.42, col: "#FF5C8D", fx: "heart" },
+    ombre: { up: 13, pk: 6, low: 20, col: "#FF4F7E", fx: "ombre" },
+    glitter: { up: 13, pk: 7, low: 20, col: "#E5507B", fx: "glitter" },
+    pearl: { up: 13, pk: 7, low: 20, col: "#F7A8C8", fx: "pearl" },
+  };
+  // L — форма губ (null — рот линией, как раньше), col — помада, ink — контур тёмный, как у всего лица
+  function mouthPose(pose, lv, gap, L, col, gloss, ink) {
+    const Q = POSE[pose] || POSE.smile, N = 24, k = Q.k || 1;
+    const w = Q.w * (L && L.wk ? 1 + (L.wk - 1) * (Q.ring ? 0.3 : 1) : 1), X0 = 392 + (Q.dx || 0);
+    const lift = Q.lift || 0, skew = Q.skew || 0, oU = Q.oU || 0, oD = Q.oD || 0, pp = Q.p || 0.9, open = oU + oD > 2;
+    const T = Array.from({ length: N + 1 }, (_, i) => -1 + 2 * i / N);
+    const S = (t) => Q.y - lift * t * t - skew * t, bl = (t) => Math.pow(Math.max(0, 1 - t * t), pp);
+    const U = T.map((t) => [X0 + w * t, S(t) - oU * bl(t)]), D = T.map((t) => [X0 + w * t, S(t) + oD * bl(t)]);
+    const rev = (a) => a.slice().reverse(), join = (a, b) => smoothOpen(a) + " " + smoothOpen(b).replace(/^M/, "L") + " Z";
+    const mouthD = open ? join(U, rev(D)) : "", lineD = smoothOpen(T.map((t) => [X0 + w * t, S(t)]));
+    let g = "", upLip = "", fill = "", line = "", lw = 0, base = "", thU = () => 0, thD = () => 0, UO = U, DO = D;
+    if (L) {
+      const up = L.up * k, pk = (L.pk || 0) * k, tp = L.tp || 0.3, low = L.low * k, lowP = L.lowP || 0.6;
+      const e = Q.ring ? Math.min(up, low) * 0.75 : 0;   // круглый рот губы обнимают и по бокам
+      thU = (t) => (up + pk * Math.exp(-Math.pow((Math.abs(t) - tp) / 0.2, 2)) * (Q.ring ? 0.5 : 1))
+        * (Q.ring ? Math.pow(Math.max(0, 1 - t * t), 0.35) : Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), 2.2)), 0.75));
+      thD = (t) => low * Math.pow(Math.max(0, 1 - t * t), Q.ring ? 0.35 : lowP);
+      UO = T.map((t, i) => [X0 + (w + e) * t, U[i][1] - thU(t)]); DO = T.map((t, i) => [X0 + (w + e) * t, D[i][1] + thD(t)]);
+      base = col || L.col; line = ink ? OL : shade(base, -0.38); lw = ink ? 6 : 4.5;
+      const id = "lp" + (++gid), y0 = Math.min(...UO.map((p) => p[1])), y1 = Math.max(...DO.map((p) => p[1])), cy0 = S(0);
+      if (L.fx === "ombre") g += `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${X0}" cy="${f1(cy0)}" r="${f1(w + 10)}" gradientTransform="translate(0 ${f1(cy0 * 0.58)}) scale(1 0.42)"><stop offset="0" stop-color="${shade(base, -0.12)}"/><stop offset="0.42" stop-color="${base}"/><stop offset="1" stop-color="${mix(base, "#FFE3EA", 0.72)}"/></radialGradient>`;
+      else if (L.fx === "pearl" && !col) g += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f1(X0 - w)}" y1="${f1(y0)}" x2="${f1(X0 + w)}" y2="${f1(y1)}"><stop offset="0" stop-color="#FFB0CF"/><stop offset="0.36" stop-color="#E4C6FF"/><stop offset="0.66" stop-color="#C6EFE4"/><stop offset="1" stop-color="#FFB6D5"/></linearGradient>`;
+      else g += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${f1(y0)}" x2="0" y2="${f1(y1)}"><stop offset="0" stop-color="${shade(base, -0.12)}"/><stop offset="0.5" stop-color="${base}"/><stop offset="1" stop-color="${shade(base, -0.16)}"/></linearGradient>`;
+      fill = `url(#${id})`;
+      upLip = join(UO, rev(U));
+      g += `<path d="${join(D, rev(DO))}" fill="${fill}" stroke="${line}" stroke-width="${lw}" stroke-linejoin="round"/>`;   // нижняя губа
+    }
+    // зубы: до 5 уровня — два передних «лопатками», дальше — ровный ряд (на 10 уровне — белоснежный)
+    const bucks = lv <= 5, tw = gap ? 39 : 43, th0 = lv <= 2 ? 56 : 46, tc = lv <= 2 ? TEETH_Y : TEETH_W;
+    const bucksAt = (y, h, sc) => {   // в маленьком рту зубы меньше
+      const r = `<rect x="${f1(X0 - 43)}" y="${f1(y)}" width="${tw}" height="${f1(h)}" rx="10" fill="${tc}" stroke="${OL}" stroke-width="6"/>`
+        + `<rect x="${f1(X0 + (gap ? 4 : 0))}" y="${f1(y)}" width="${tw}" height="${f1(h)}" rx="10" fill="${tc}" stroke="${OL}" stroke-width="6"/>`;
+      return sc < 0.99 ? `<g transform="translate(${f1(X0)} ${f1(y)}) scale(${sc.toFixed(2)}) translate(${f1(-X0)} ${f1(-y)})">${r}</g>` : r;
+    }, bsc = Math.min(1, (w + 14) / 86);
+    if (open) {
+      const id = "mo" + (++gid), H = oU + oD, yT = Math.min(...U.map((p) => p[1]));
+      let s = `<rect x="${f1(X0 - w - 8)}" y="${f1(yT - 8)}" width="${f1(2 * w + 16)}" height="${f1(H + 70)}" fill="${MOUTH}"/>`
+        + E(X0, f1(S(0) + oD * 0.86), f1(w * 0.52), f1(H * 0.34), TONGUE, "none", 0);
+      if (!bucks) {
+        const h = Math.min(16, H * (pose === "laugh" ? 0.3 : pose === "o" ? 0.2 : 0.62)), TB = U.map(([x, y]) => [x, y + h]);
+        s += `<path d="${join(U, rev(TB))}" fill="#FFFFFF"/>`;
+        for (const t of [-0.62, -0.4, -0.18, 0.18, 0.4, 0.62]) { const x = X0 + w * t, y = S(t) - oU * bl(t); s += P(`M ${f1(x)},${f1(y - 2)} L ${f1(x)},${f1(y + h)}`, "none", lv >= 10 ? "#E5DAE2" : OL, lv >= 10 ? 2.2 : 3.5); }
+        if (pose === "laugh") s += `<path d="${join(D.map(([x, y]) => [x, y - 9]), rev(D))}" fill="#FFFFFF"/>`;   // нижние зубы
+        if (gap) s += `<rect x="${X0 - 4}" y="${f1(S(0) - oU - 4)}" width="8" height="${f1(h + 4)}" fill="${MOUTH}"/>`;
+      } else s += bucksAt(S(0) - oU * bl(0) - 8, th0 * Math.min(1, 0.4 + H / 80), pose === "o" ? 0.6 : bsc);
+      g += `<clipPath id="${id}"><path d="${mouthD}"/></clipPath><g clip-path="url(#${id})">${s}</g>`;
+    } else if (bucks) g += bucksAt(S(0) - 8, th0, bsc);
+    if (L) g += `<path d="${upLip}" fill="${fill}" stroke="${line}" stroke-width="${lw}" stroke-linejoin="round"/>`;   // верхняя губа
+    if (open) g += `<path d="${mouthD}" fill="none" stroke="${L && !ink ? shade(base, -0.55) : OL}" stroke-width="${L ? (ink ? 6 : 4) : 9}" stroke-linejoin="round"/>`;
+    else g += P(lineD, "none", L && !ink ? shade(base, -0.5) : OL, L ? (ink ? 6 : 4.5) : 10);
+    if (L) {   // блеск и «вау»-эффекты
+      const tL = 0.22, xL = X0 + w * tL, yL = S(tL) + oD * bl(tL) + thD(tL) * 0.42, tU = -0.3, xU = X0 + w * tU, yU = S(tU) - oU * bl(tU) - thU(tU) * 0.5;
+      const big = L.fx === "glossy" || L.fx === "pearl";
+      if (gloss || big || L.fx === "heart") {
+        g += E(f1(xL), f1(yL), f1(Math.max(5, w * (big ? 0.2 : 0.15))), f1(Math.max(2.4, thD(tL) * (big ? 0.24 : 0.17))), "#FFFFFF", "none", 0, `opacity="0.8" transform="rotate(-6 ${f1(xL)} ${f1(yL)})"`)
+          + E(f1(xU), f1(yU), f1(Math.max(3, w * 0.07)), 2.2, "#FFFFFF", "none", 0, 'opacity="0.75"');
+        if (big) g += E(f1(X0 - w * 0.36), f1(S(-0.36) + oD * bl(-0.36) + thD(-0.36) * 0.5), f1(Math.max(3, w * 0.06)), 2, "#FFFFFF", "none", 0, 'opacity="0.7"');
+      }
+      if (gloss || L.fx === "glossy") g += sparkle(+f1(xL + w * 0.2 + 10), +f1(yL - 10), 8);
+      if (L.fx === "glitter") {   // блёстки на губах
+        const id = "lg" + (++gid);
+        let s = 9, dots = "";
+        const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+        for (let i = 0; i < 46; i++) dots += C(f1(X0 - w + rnd() * 2 * w), f1(Math.min(...UO.map((p) => p[1])) + rnd() * (Math.max(...DO.map((p) => p[1])) - Math.min(...UO.map((p) => p[1])))), f1(1.3 + rnd() * 1.9), rnd() < 0.55 ? "#FFD56B" : "#FFFFFF", "none", 0);
+        g += `<clipPath id="${id}"><path d="${upLip}"/><path d="${join(D, rev(DO))}"/></clipPath><g clip-path="url(#${id})">${dots}</g>`;
+      }
+      if (L.fx === "pearl") g += C(f1(xL - 6), f1(yL - 1), 3, "#FFFFFF", "none", 0) + star4(X0 + w + 14, S(1) - 12, 8, "#FFFFFF", `stroke="${OL}" stroke-width="2.2"`);
+      if (L.fx === "heart") g += `<path d="${heartD(X0 + w + 16, S(1) - 10, 8)}" fill="#FF5C93" stroke="${OL}" stroke-width="2.6"/>`;
+    }
+    if (lv >= 10 && pose === "smile") g += sparkle(+f1(X0 + w + 20), +f1(S(1) - 6), 18);   // фирменная искорка голливудской улыбки
+    return g;
+  }
+  // рот по выражению лица: спокойный — как раньше (по уровню зубов, помада поверх), остальные — позы с губами
+  function mouthArt(o, m, pose) {
+    const L = LIP_X[o.lipShape] && o.lipShape !== "paint" ? LIP_X[o.lipShape] : null, lv = o.teethLv || 0;
+    if (pose === "rest" && !L) return mouth(lv, o.gap, null) + (m.lips || m.gloss ? lips(lv, m.lips, m.gloss) : "");
+    const Lp = L || (m.lips ? LIP_X.paint : m.gloss || pose === "kiss" ? LIP_X.natural : null);
+    const ink = !L && !m.lips && !m.gloss;   // без формы губ и помады — контур тёмный, как у всего лица
+    return mouthPose(pose === "rest" ? "smile" : pose, lv, o.gap, Lp, m.lips || (ink && pose === "kiss" ? "#F49AAE" : null), m.gloss, ink);
+  }
+
   // ---------- причёски из бьюти-процедур ----------
   // back — за головой и телом; over — поверх плеч (после одежды, до шеи, как длинные волосы); front — поверх лица;
   // long — волосы ниже плеч (шея с открытыми плечами тянется до них); view — со спины (поворот на 360° и 3D-игра)
@@ -1281,7 +1589,7 @@
 
   // ---------------- сборка ----------------
   // o: {hairStyle, hairColor, skinLv, teethLv, gap, nose, glasses, glassesColor, outfit, outfitColor, mood, aura, head, ears, neck,
-  //     eyeColor, browShape, lashExt}
+  //     eyeColor, browShape, lashExt, lipShape, expr — выражение лица (мимика), live — главная Клава: моргает}
   // «Голливуд» на 10 уровне волос заменён волосами из сериала: старые снимки в альбоме тоже рисуем по-новому
   const styleOf = (s) => s === "hollywood" ? "serial" : s;
   function klavaSVG(o) {
@@ -1349,11 +1657,12 @@
     const fd = faceD(o.faceShape), fcid = "fc" + (++gid);
     g.push(fd ? P(fd, SKIN) : E(392, 455, 262, 270, SKIN));
     g.push(`<clipPath id="${fcid}">${fd ? `<path d="${fd}"/>` : `<ellipse cx="392" cy="455" rx="262" ry="270"/>`}</clipPath><g clip-path="url(#${fcid})">`);
-    const m = o.makeup || {}, heartFreckles = o.skinFx === "hearts";
+    const m = o.makeup || {}, heartFreckles = o.skinFx === "hearts", X = exprOf(o);
     for (const cx of [232, 552]) {
       // румяна ложатся поверх своего румянца, веснушки всегда остаются сверху — это фирменное
       g.push(E(cx, 590, 58, 30, CHEEK, "none", 0, `opacity="${m.blush ? 0.45 : 0.9}"`));
       if (m.blush) g.push(blushSpot(cx, m.blush));
+      if (X.blush) g.push(E(cx, 588, 66, 36, "#FF8FA8", "none", 0, `opacity="${(X.blush * 0.5).toFixed(2)}"`));   // смеётся или смущается — щёчки розовее
       if (!heartFreckles && !o.noFreckles) for (const [dx, dy] of [[-24, -6], [-6, 8], [12, -8], [26, 6]]) g.push(C(cx + dx, 590 + dy, 4.5, FRECK, "none", 0));
     }
     if (m.glow) g.push(highlight(m.glow));
@@ -1361,31 +1670,44 @@
     if (o.faceShape) g.push(faceFx(o.faceShape));
     if (o.skinFx) g.push(skinFx(o.skinFx));
     g.push(skinLayer(o.skinLv));
+    if (X.fx === "shy") for (const cx of [232, 552]) for (const dx of [-24, -2, 20]) g.push(P(`M ${cx + dx - 7},601 L ${cx + dx + 7},579`, "none", "#EC6A8E", 4.5, 'opacity="0.75"'));
     g.push(paint(m.paint, true));
     g.push("</g>");
     if (fd) g.push(P(fd, "none"));   // контур поверх румянца — ровной толщины
-    const mood = o.mood || "normal", er = eyeR(mood);
-    const smoke = m.liner && m.liner.s === "bold" && mood !== "happy";
-    // наращенные «лиса-лучики» — свои ресницы: тушь «Свои» красит их, «Длинные» и «Кукольные» рисуются вместо них
-    const foxL = mood !== "happy" && o.lashExt === "fox" && (!m.lashes || m.lashes.s === "natural");
-    for (const [cx, side] of [[285, 1], [499, -1]]) {   // каждый глаз — с тенями, подводкой и ресницами; форма глаз поворачивает и тянет всё вместе
-      let s = "";
-      if (m.shadow) s += eyeShadow(cx, 458, m.shadow, side, er);
-      if (smoke) s += linerSmoke(cx, 458, side, er, m.liner.c);
-      s += eye(cx, 458, mood, o.eyeColor, o.eyeShape);
-      if (m.liner) s += liner(cx, 458, side, er, mood, m.liner.s, m.liner.c);
-      if (mood !== "happy") {
-        if (foxL) s += foxLashes(cx, 458, -side, m.lashes && m.lashes.c, er + 5.5);
-        else if (m.lashes) s += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er);
-        else if (o.skinLv >= 6) s += lashes(cx, 458, side);
+    // глаза: мимика (взгляд, прищур, улыбка глазами, закрытые), тени, подводка и ресницы; форма глаз поворачивает и тянет всё вместе
+    const smoke = m.liner && m.liner.s === "bold";
+    // наращивание из бьюти-процедур — свои ресницы: тушь «Свои» красит их, «Длинные» и «Кукольные» рисуются вместо них
+    const ext = o.lashExt && (!m.lashes || m.lashes.s === "natural") ? o.lashExt : null, lc = m.lashes && m.lashes.c;
+    const shutSp = ext ? (ext === "fox" ? [4, 26, 6] : (LASH_X[ext] || {}).shut) : m.lashes ? SHUT_M[m.lashes.s] : o.skinLv >= 6 ? [3, 14, 4.4] : null;
+    for (const [cx, side, i] of [[285, 1, 0], [499, -1, 1]]) {
+      const kind = X.e[i], er = eyeR(kind);
+      let s = m.shadow ? eyeShadow(cx, 458, m.shadow, side, er) : "";
+      if (kind === "happy" || kind === "shut") s += arcEye(cx, 458, side, kind, shutSp, lc, m.liner);
+      else {
+        if (smoke) s += linerSmoke(cx, 458, side, er, m.liner.c);
+        let open = eye(cx, 458, kind, o.eyeColor, o.eyeShape, X.gaze), top = "", low = "", lid = "";
+        if (m.liner) top += liner(cx, 458, side, er, kind, m.liner.s, m.liner.c);
+        if (ext === "fox") top += foxLashes(cx, 458, -side, lc, er + 5.5);
+        else if (ext && LASH_X[ext]) { const [a, b] = lashSet(cx, 458, side, er, LASH_X[ext], lc); top += a; low += b; }
+        else if (m.lashes) { top += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er, "top"); low += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er, "low"); }
+        else if (o.skinLv >= 6) top += lashes(cx, 458, side);
+        const d = X.lid[i] * er;
+        if (X.low[i]) { const [cp, id, ln] = lidLow(cx, 458, er, X.low[i]); open = `${cp}<g clip-path="url(#${id})">${open}</g>`; lid += ln; }
+        if (d > 0.5) { const [cp, id, ln] = lidTop(cx, 458, er, d); open = `${cp}<g clip-path="url(#${id})">${open}</g>`; lid += ln; top = `<g transform="translate(0 ${f1(d)})">${top}</g>`; }
+        open += lid + low + top;
+        // живая Клава моргает: открытый глаз на миг сменяется закрытым (анимация в style.css)
+        s += o.live ? `<g class="kl-o">${open}</g><g class="kl-c" opacity="0">${C(cx, 458, er + 7, SKIN, "none", 0)}${m.shadow ? eyeShadow(cx, 458, m.shadow, side, er) : ""}${arcEye(cx, 458, side, "shut", shutSp, lc, m.liner)}</g>` : open;
       }
       const t = eyeT(o.eyeShape, cx, side);
       g.push(t ? `<g transform="${t}">${s}</g>` : s);
     }
-    g.push(brows(o.skinLv >= 2, m.brows, o.browShape));
+    for (let i = 0; i < 2; i++) {   // брови: у каждой свой сдвиг и наклон — так и получается мимика
+      const art = browOne(o.browShape, m.brows, o.skinLv >= 2, i === 1), [dy, tl] = X.br[i], [px, py] = i ? [496, 334] : [288, 334];
+      g.push(dy || tl ? `<g transform="translate(0 ${dy}) rotate(${i ? tl : -tl} ${px} ${py})">${art}</g>` : art);
+    }
     g.push(noseShaped(o.noseShape) || nose(o.nose));
-    g.push(mouth(o.teethLv, o.gap, null));
-    if (m.lips || m.gloss) g.push(lips(o.teethLv, m.lips, m.gloss));
+    g.push(mouthArt(o, m, X.m));
+    if (X.fx === "kiss") g.push(`<path d="${heartD(452, 614, 13)}" fill="#FF5C93" stroke="${OL}" stroke-width="3.5"/><path d="${heartD(480, 584, 8)}" fill="#FF8FB3" stroke="${OL}" stroke-width="3"/>`);
     const hides = W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat";   // кепка и шляпа закрывают гнездо
     if (HX) g.push(HX.front(hc, hd, hl));
     else if (o.hairStyle === "nest") { g.push(hairShortFront(hc, hd, hl, true)); if (!hides) g.push(nest(hc, hd)); }
@@ -1396,6 +1718,7 @@
       const oc = "oc" + (++gid);
       g.push(`<clipPath id="${oc}"><path clip-rule="evenodd" d="M -400,-400 L 1200,-400 L 1200,1500 L -400,1500 Z ${fd || "M 130,455 A 262 270 0 1 0 654,455 A 262 270 0 1 0 130,455 Z"}"/></clipPath><g clip-path="url(#${oc})">${earArt}${MIRROR(earArt)}</g>`);
     }
+    if (X.fx === "wink") g.push(star4(606, 402, 19, "#FFFFFF", `stroke="${OL}" stroke-width="3.5"`) + star4(636, 446, 8, "#FFE9A8", `stroke="${OL}" stroke-width="2.6"`));   // подмигнула — искорка
     if (W.ears && IT) g.push(IT.art(W.ears, { full })); else if (o.ears) g.push(earrings(o.ears));
     g.push(W.eyes && IT ? IT.art(W.eyes, { full }) : glasses(o.glasses, o.glassesColor));
     g.push(glow(o.skinLv));
@@ -1403,7 +1726,9 @@
     if (W.head && IT) g.push(IT.art(W.head, { full, nest: o.hairStyle === "nest", long }));
     else if (o.head === "cap") g.push(directorCap());
     else if (o.head) g.push(headwear(o.head, o.hairStyle === "nest"));
-    return retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg">${AURA_DEFS}${g.join("")}</svg>`, o.skinTone);
+    // live — главная Клава на экране: моргает сама, каждый раз в своём ритме (иногда дважды подряд)
+    const live = o.live ? ` class="kl-live${Math.random() < 0.3 ? " kl-2" : ""}" style="--bl:${(3.6 + Math.random() * 2.4).toFixed(2)}s;--bd:-${(Math.random() * 3).toFixed(2)}s"` : "";
+    return retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone);
   }
   const VIEW = "-110 -170 1004 1490";
   const AURA_DEFS = `<defs><radialGradient id="aura"><stop offset="0" stop-color="#FFE9A8" stop-opacity="0.95"/><stop offset="0.6" stop-color="#FFD1EA" stop-opacity="0.5"/><stop offset="1" stop-color="#FFD1EA" stop-opacity="0"/></radialGradient></defs>`;
