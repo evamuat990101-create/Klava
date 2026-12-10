@@ -1072,60 +1072,104 @@
         if ((hp && ny > 0) || (!hp && ny < 0)) { nx = -nx; ny = -ny; }   // у «^» реснички вверх, у «‿» — вниз
         const len = L * (hp ? 0.7 : 1) * (1 - 0.1 * k), b = 0.45;
         let dx = nx * (1 - b) + ox * b, dy = ny * (1 - b) + (hp ? -0.2 : 0.25) * b; const l = Math.hypot(dx, dy); dx /= l; dy /= l;
-        g += taper(bez(pt, [pt[0] + nx * len * 0.55, pt[1] + ny * len * 0.55], [pt[0] + dx * len, pt[1] + dy * len], 8), w, 0.8, c);
+        g += taper(bez(pt, [pt[0] + nx * len * 0.55, pt[1] + ny * len * 0.55], [pt[0] + dx * len, pt[1] + dy * len], 8), w, 0.8, sp[3] ? sp[3][k % sp[3].length] : c);
       }
     }
     return g;
   }
 
   // ---------- ресницы из бьюти-процедур (наращивание) ----------
-  // top — реснички [u: 0 — у переносицы, 1 — наружный уголок; длина; толщина у корня]; low — нижние; line — линия ресниц по веку
-  // [у переносицы, у уголка]; shut — реснички закрытого глаза [сколько, длина, толщина]; tips, gems, stars — «вау»-украшения
-  const lashRow = (n, len, w) => Array.from({ length: n }, (_, i) => { const u = n > 1 ? i / (n - 1) : 1; return [0.05 + 0.95 * u, len(u), w]; });
+  // Каждый вид узнаётся даже на маленькой плитке: у него своя форма «бахромы», а не только длина ресничек.
+  // top — верхние [u, длина, толщина у корня]: u — место на веке (0 — у переносицы, 1 — наружный уголок, больше 1 — на «хвостике»);
+  // sw — увод к виску [у переносицы, у уголка] (0 — лучами от глаза, 1 — к виску); cu — подъём кончика (доля длины);
+  // tw — толщина кончика; ray — каждая ray-я ресничка — длинный «лучик»; line — линия ресниц [у переносицы, у уголка];
+  // wing — «хвостик» линии за наружный уголок; low — нижние [u, длина, толщина] (u: 0 — середина низа, 1 — уголок);
+  // cols — цвета ресничек переливом; gloss — блик на «мокрых» пучках; gems, stars — украшения;
+  // shut — реснички закрытого глаза [сколько, длина, толщина, цвета]
+  const lrow = (n, u0, u1, len, w) => Array.from({ length: n }, (_, i) => { const u = n > 1 ? u0 + (u1 - u0) * i / (n - 1) : u1; return [u, len(u), w]; });
+  const RAINBOW = ["#FF4FA3", "#C45BFF", "#4FA3FF"];
   const LASH_X = {
-    natural: { top: lashRow(9, (u) => 15 + 22 * Math.pow(u, 1.3), 4.8), line: [2.5, 5], shut: [3, 16, 4.6] },
-    doll: { top: lashRow(10, (u) => 34 + 8 * Math.sin(Math.PI * u), 5.6), low: [[0.55, 15, 3.8], [0.72, 18, 4], [0.9, 17, 3.8]], line: [3, 7], shut: [5, 23, 5.2] },
-    squirrel: { top: lashRow(10, (u) => 15 + 36 * Math.exp(-Math.pow((u - 0.72) / 0.3, 2)), 5.4), line: [3, 6.5], shut: [4, 24, 5.2] },
-    wet: { top: [[0.08, 20, 7.5], [0.26, 30, 8.5], [0.43, 24, 8], [0.6, 38, 9], [0.77, 31, 8.5], [0.94, 46, 9.5]], line: [3, 7], spiky: 1, shut: [4, 24, 7] },
-    lower: { top: lashRow(7, (u) => 16 + 20 * u, 5), low: [[0.48, 16, 4], [0.63, 19, 4.2], [0.78, 20, 4.2], [0.93, 18, 4]], line: [2.5, 5.5], shut: [3, 18, 5] },
-    anime: { top: lashRow(5, (u) => 14 + 14 * u, 5.2).concat([[0.8, 44, 11.5], [0.92, 56, 12.5], [1.03, 48, 11]]), low: [[0.8, 20, 6], [0.93, 24, 6.5]], line: [5, 12], shut: [3, 32, 9] },
-    color: { top: lashRow(10, (u) => 20 + 24 * Math.pow(u, 1.2), 5.4), tips: ["#FF5FAA", "#A77BFF"], line: [3, 6.5], shut: [4, 24, 5.2] },
-    gems: { top: lashRow(10, (u) => 22 + 20 * Math.pow(u, 1.1), 5.2), gems: [0.42, 0.6, 0.78, 0.95], line: [3, 7], shut: [4, 23, 5.2] },
-    stars: { top: lashRow(10, (u) => 21 + 24 * Math.pow(u, 1.2), 5.2), stars: [6, 8, 9], line: [3, 6.5], shut: [4, 24, 5.2] },
+    // короткие, частые и ровные — «как свои, только гуще»
+    natural: { top: lrow(12, 0.03, 1, (u) => 12 + 9 * u, 3.8), sw: [0.08, 0.35], cu: 0.05, line: [1.5, 3.5], shut: [4, 13, 3.8] },
+    // длинные, все почти одной длины, веером вокруг глаза + три нарисованные нижние, как у куклы
+    doll: { top: lrow(13, -0.02, 1.02, (u) => 42 + 6 * Math.sin(Math.PI * u), 5.4), sw: [0.04, 0.3], cu: 0.3, line: [3, 6],
+      low: [[0.3, 20, 5.2], [0.6, 23, 5.4], [0.9, 21, 5.2]], shut: [6, 25, 5] },
+    // у переносицы почти нет, к наружному уголку — длинная «кисточка», как ушко у белки
+    squirrel: { top: lrow(5, 0.02, 0.4, () => 9, 3.4).concat(lrow(9, 0.5, 1, (u) => 18 + 46 * Math.sin(Math.PI * (u - 0.5) / 0.56) ** 2, 6.2)),
+      sw: [0.05, 0.4], cu: 0.32, line: [2.5, 7], shut: [4, 30, 6.5] },
+    // реснички склеены в острые блестящие пучки
+    wet: { top: [[0.05, 24, 13], [0.24, 38, 14], [0.43, 28, 13.5], [0.62, 46, 15], [0.81, 34, 14], [1, 56, 15.5]], sw: [0.08, 0.5], cu: 0.03, tw: 0.3, gloss: 1, line: [4, 8], shut: [4, 25, 9] },
+    // сверху скромные, снизу — густой ряд
+    lower: { top: lrow(9, 0.04, 1, (u) => 16 + 12 * u, 4.4), sw: [0.1, 0.45], cu: 0.08, line: [2.5, 5], low: lrow(9, 0.02, 1, (u) => 13 + 16 * u, 4.4), shut: [3, 17, 5] },
+    // лиса (как в 20 серии): уголок вытянут «хвостиком» к виску, реснички к нему всё длиннее и ложатся вбок, каждая четвёртая — лучик
+    fox: { top: lrow(16, 0.02, 1.14, (u) => 12 + 34 * Math.pow(Math.min(u, 1), 1.5), 5), ray: 4, sw: [0.15, 1], cu: -0.02, line: [3, 9], wing: 34, shut: [5, 30, 6.5] },
+    // аниме: толстая чёрная линия-«веко» и три больших пёрышка в уголке, внизу — ещё два
+    anime: { top: [[0.3, 18, 6], [0.5, 20, 6.5], [0.68, 24, 7], [0.84, 40, 14], [0.98, 54, 15.5], [1.12, 44, 13]], sw: [0.3, 0.75], cu: 0.12, line: [8, 17], wing: 26,
+      low: [[0.8, 22, 9], [0.96, 27, 10]], shut: [3, 34, 10] },
+    // цветные: переливаются от розового к сиреневому и голубому
+    color: { top: lrow(11, 0.03, 1, (u) => 22 + 22 * u, 6.2), sw: [0.1, 0.5], cu: 0.12, line: [3, 6], cols: RAINBOW, shut: [5, 24, 6, RAINBOW] },
+    // крупные стразы в ряд по линии ресниц
+    gems: { top: lrow(10, 0.04, 1, (u) => 20 + 16 * u, 5), sw: [0.1, 0.5], cu: 0.1, line: [3, 6.5], gems: [0.1, 0.28, 0.46, 0.64, 0.82, 1], shut: [4, 22, 5.5] },
+    // золотые звёздочки на кончиках
+    stars: { top: lrow(9, 0.04, 1, (u) => 24 + 22 * u, 5.2), sw: [0.1, 0.5], cu: 0.12, line: [3, 6.5], stars: [1, 3, 5, 7, 8], shut: [4, 24, 5.5] },
   };
-  // side 1 — левый на картинке глаз (наружный уголок слева); возвращает [верхние, нижние]
-  function lashSet(cx, cy, side, r, X, col) {
-    const c = col || "#1E1418", sd = side > 0 ? 1 : -1;
-    const aIn = (sd > 0 ? 322 : 218) * Math.PI / 180, aOut = (sd > 0 ? 186 : 354) * Math.PI / 180, at = (u) => aIn + (aOut - aIn) * u;
+  const colAt = (cols, u) => { const p = Math.min(Math.max(u, 0), 1) * (cols.length - 1), i = Math.min(cols.length - 2, Math.floor(p)); return mix(cols[i], cols[i + 1], p - i); };
+  const GEMS = [["#FFD6EC", "#FF6FB5"], ["#DDF6FF", "#3FB8EA"], ["#FFFFFF", "#9AA9FF"]];
+  // side 1 — левый на картинке глаз (наружный уголок слева); lowH — насколько поднято нижнее веко (улыбка глазами):
+  // нижние реснички садятся на его край. Возвращает [верхние, нижние]
+  function lashSet(cx, cy, side, r, X, col, lowH) {
+    const c = col || "#1E1418", sd = side > 0 ? 1 : -1, cl = (u) => Math.min(Math.max(u, 0), 1);
+    const aIn = (sd > 0 ? 322 : 218) * Math.PI / 180, aOut = (sd > 0 ? 186 : 354) * Math.PI / 180, at = (u) => aIn + (aOut - aIn) * Math.min(u, 1);
+    const ox = -sd * 0.93, oy = -0.36, th = (u) => X.line ? X.line[0] + (X.line[1] - X.line[0]) * Math.pow(cl(u), 1.3) : 0;
+    const corner = [cx + (r - 2) * Math.cos(aOut), cy + (r - 2) * Math.sin(aOut)], wl = Math.hypot(1, 0.42), wx = -sd / wl, wy = -0.42 / wl;
+    const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+    const rootAt = (u) => {   // корень реснички и куда она растёт без увода; за уголком — по «хвостику»
+      if (u <= 1 || !X.wing) { const t = at(u); return [[cx + (r - 2) * Math.cos(t), cy + (r - 2) * Math.sin(t)], [Math.cos(t), Math.sin(t)]]; }
+      const k = Math.min(1, (u - 1) / 0.14);
+      return [[corner[0] + wx * X.wing * k, corner[1] + wy * X.wing * k + 2], unit(Math.cos(aOut) + wx, Math.sin(aOut) + wy - 1)];
+    };
     let top = "", low = "";
     if (X.line) {   // линия ресниц: к наружному уголку толще
       const a = [], b = [];
       for (let k = 0; k <= 30; k++) {
-        const u = k / 30, t = at(u), th = X.line[0] + (X.line[1] - X.line[0]) * Math.pow(u, 1.3);
-        a.push([cx + (r - 7) * Math.cos(t), cy + (r - 7) * Math.sin(t)]); b.push([cx + (r + th) * Math.cos(t), cy + (r + th) * Math.sin(t)]);
+        const u = k / 30, t = at(u), w = th(u);
+        a.push([cx + (r - 7) * Math.cos(t), cy + (r - 7) * Math.sin(t)]); b.push([cx + (r + w) * Math.cos(t), cy + (r + w) * Math.sin(t)]);
       }
       top += `<path d="M ${a.concat(b.reverse()).map((p) => f1(p[0]) + "," + f1(p[1])).join(" L ")} Z" fill="${c}"/>`;
-    }
-    const ox = -sd * 0.93, oy = -0.36;
-    X.top.forEach(([u, L, w], i) => {
-      const t = at(u), rx = Math.cos(t), ry = Math.sin(t), root = [cx + (r - 2) * rx, cy + (r - 2) * ry], b = 0.12 + 0.43 * Math.min(u, 1);
-      let dx = rx * (1 - b) + ox * b, dy = ry * (1 - b) + oy * b; const l = Math.hypot(dx, dy); dx /= l; dy /= l;
-      const pts = bez(root, [root[0] + rx * L * 0.5, root[1] + ry * L * 0.5], [root[0] + dx * L, root[1] + dy * L - L * 0.1], 10);
-      top += taper(pts, w, X.spiky ? 0.3 : 0.8, c);
-      if (X.tips) top += taper(pts.slice(5), w * 0.6, 0.8, X.tips[i % X.tips.length]);   // цветной кончик
-      if (X.stars && X.stars.includes(i)) { const e = pts[pts.length - 1]; top += star4(e[0], e[1] - 2, 10, "#FFE9A8", `stroke="${OL}" stroke-width="2.2"`); }
-    });
-    if (X.gems) {   // стразы по линии ресниц
-      for (const u of X.gems) {
-        const t = at(u), x = cx + (r + 3) * Math.cos(t), y = cy + (r + 3) * Math.sin(t);
-        top += `<g transform="translate(${f1(x)} ${f1(y)}) scale(0.42)">${P("M 0,-16 L 14,-4 L 0,16 L -14,-4 Z", "#E6F8FF", OL, 4.5)}${P("M -14,-4 L 14,-4 M -6,-4 L 0,16 L 6,-4", "none", "#8FD3F0", 3)}</g>`;
+      if (X.wing) {   // «хвостик» кисточкой: от линии через уголок к виску
+        const t0 = at(0.78), r0 = r + th(0.78) / 2 - 3, rc = r + th(1) / 2 - 3;
+        const s0 = [cx + r0 * Math.cos(t0), cy + r0 * Math.sin(t0)], cc = [cx + rc * Math.cos(aOut), cy + rc * Math.sin(aOut)];
+        top += taper(bez(s0, cc, [corner[0] + wx * X.wing * 1.2, corner[1] + wy * X.wing * 1.2], 14), th(0.78) + 7, 1.2, c);
       }
-      const t = at(1);
-      top += star4(cx + (r + 26) * Math.cos(t), cy + (r + 26) * Math.sin(t) - 14, 8, "#FFFFFF", `stroke="${OL}" stroke-width="2.2"`);
     }
-    if (X.low) for (const [u, L, w] of X.low) {   // нижние: вниз и чуть наружу
-      const t = (sd > 0 ? 90 + 85 * u : 90 - 85 * u) * Math.PI / 180, rx = Math.cos(t), ry = Math.sin(t), root = [cx + (r + 1) * rx, cy + (r + 1) * ry];
-      low += taper(bez(root, [root[0] + rx * L * 0.5, root[1] + ry * L * 0.5], [root[0] + (rx * 0.8 - sd * 0.25) * L, root[1] + ry * 0.85 * L], 8), w, 0.7, c);
+    X.top.forEach(([u, L0, w0], i) => {
+      const ray = X.ray && i % X.ray === X.ray - 1, L = ray ? L0 * 1.5 : L0, w = ray ? w0 * 1.45 : w0;
+      const [root, [nx, ny]] = rootAt(u), b = X.sw[0] + (X.sw[1] - X.sw[0]) * cl(u);
+      const [dx, dy] = unit(nx * (1 - b) + ox * b, ny * (1 - b) + oy * b);
+      const pts = bez(root, [root[0] + nx * L * 0.5, root[1] + ny * L * 0.5], [root[0] + dx * L, root[1] + dy * L - L * (X.cu == null ? 0.1 : X.cu)], 10);
+      top += taper(pts, w, X.tw == null ? 0.8 : X.tw, X.cols ? colAt(X.cols, u) : c);
+      if (X.gloss) top += `<g opacity="0.6">${taper(pts.slice(2, 8), w * 0.22, 0.5, "#FFFFFF")}</g>`;   // блик на мокром пучке
+      if (X.stars && X.stars.includes(i)) {   // золотая звёздочка на кончике
+        const e = pts[pts.length - 1], R = 9 + 5 * cl(u);
+        top += `<path d="${star5D(e[0], e[1] - 2, R, R * 0.46)}" fill="#FFD34D" stroke="${OL}" stroke-width="2.4" stroke-linejoin="round"/>`;
+      }
+    });
+    if (X.gems) {   // стразы по линии ресниц: розовый, голубой, белый
+      X.gems.forEach((u, k) => {
+        const t = at(u), x = cx + (r + 2) * Math.cos(t), y = cy + (r + 2) * Math.sin(t), [f, e] = GEMS[k % 3], sc = 0.6 + 0.16 * u;
+        top += `<g transform="translate(${f1(x)} ${f1(y)}) scale(${sc.toFixed(2)})">${P("M 0,-16 L 14,-4 L 0,16 L -14,-4 Z", f, OL, 4)}${P("M -14,-4 L 14,-4 M -6,-4 L 0,16 L 6,-4", "none", e, 3)}</g>`;
+      });
+      const t = at(1);
+      top += star4(cx + (r + 30) * Math.cos(t), cy + (r + 30) * Math.sin(t) - 18, 10, "#FFFFFF", `stroke="${OL}" stroke-width="2.2"`);
+    }
+    if (X.low) {   // нижние: вниз и чуть наружу; если Клава улыбается глазами — от края поднятого нижнего века
+      const rho = r * 1.75, cc = cy + r - 2 * (lowH || 0) * r + rho;
+      for (const [u, L, w] of X.low) {
+        const t = (sd > 0 ? 90 + 85 * u : 90 - 85 * u) * Math.PI / 180, rx = Math.cos(t), ry = Math.sin(t);
+        let root = [cx + (r + 1) * rx, cy + (r + 1) * ry];
+        if (lowH) { const yl = cc - Math.sqrt(Math.max(0, rho * rho - (root[0] - cx) ** 2)) + 3; if (yl < root[1]) root = [root[0], yl]; }
+        low += taper(bez(root, [root[0] + rx * L * 0.5, root[1] + ry * L * 0.5], [root[0] + (rx * 0.8 - sd * 0.25) * L, root[1] + ry * 0.85 * L], 8), w, 0.7, X.cols ? colAt(X.cols, 1) : c);
+      }
     }
     return [top, low];
   }
@@ -1678,7 +1722,7 @@
     const smoke = m.liner && m.liner.s === "bold";
     // наращивание из бьюти-процедур — свои ресницы: тушь «Свои» красит их, «Длинные» и «Кукольные» рисуются вместо них
     const ext = o.lashExt && (!m.lashes || m.lashes.s === "natural") ? o.lashExt : null, lc = m.lashes && m.lashes.c;
-    const shutSp = ext ? (ext === "fox" ? [4, 26, 6] : (LASH_X[ext] || {}).shut) : m.lashes ? SHUT_M[m.lashes.s] : o.skinLv >= 6 ? [3, 14, 4.4] : null;
+    const shutSp = ext ? (LASH_X[ext] || {}).shut : m.lashes ? SHUT_M[m.lashes.s] : o.skinLv >= 6 ? [3, 14, 4.4] : null;
     for (const [cx, side, i] of [[285, 1, 0], [499, -1, 1]]) {
       const kind = X.e[i], er = eyeR(kind);
       let s = m.shadow ? eyeShadow(cx, 458, m.shadow, side, er) : "";
@@ -1687,8 +1731,7 @@
         if (smoke) s += linerSmoke(cx, 458, side, er, m.liner.c);
         let open = eye(cx, 458, kind, o.eyeColor, o.eyeShape, X.gaze), top = "", low = "", lid = "";
         if (m.liner) top += liner(cx, 458, side, er, kind, m.liner.s, m.liner.c);
-        if (ext === "fox") top += foxLashes(cx, 458, -side, lc, er + 5.5);
-        else if (ext && LASH_X[ext]) { const [a, b] = lashSet(cx, 458, side, er, LASH_X[ext], lc); top += a; low += b; }
+        if (ext && LASH_X[ext]) { const [a, b] = lashSet(cx, 458, side, er, LASH_X[ext], lc, X.low[i]); top += a; low += b; }
         else if (m.lashes) { top += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er, "top"); low += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er, "low"); }
         else if (o.skinLv >= 6) top += lashes(cx, 458, side);
         const d = X.lid[i] * er;
