@@ -1104,14 +1104,16 @@
   // ---------------- настоящий топ ----------------
   // Игра отправляет боту свой «вау» и ★ (с подписью Телеграма) и получает топ-50. Последний топ хранится
   // на телефоне, чтобы вкладка открывалась сразу; обновляем не чаще раза в 30 с.
-  const TOP_KEY = "klava_top_v1";
+  const TOP_KEY = "klava_top_v1", LIKES_SEEN = "klava_likes_seen";
   let topData = null;
   try { topData = JSON.parse(localStorage.getItem(TOP_KEY) || "null"); } catch (e) { }
   let topAt = 0, topBusy = false, topErr = false;
   const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const scoreText = (stars, w) => stars ? "★" + stars : w + "%";
+  let topHidePend = null;   // нажали «Скрыть меня» / «Показать меня», пока топ ещё грузился — отправим сразу следом
   function loadTop(force, hide) {
-    if (!LIVE || !TG || !TG.initData || topBusy) return;
+    if (!LIVE || !TG || !TG.initData) return;
+    if (topBusy) { if (hide === 0 || hide === 1) topHidePend = hide; return; }
     if (!force && Date.now() - topAt < 30000) return;
     topBusy = true; topErr = false;
     const ctl = window.AbortController ? new AbortController() : null;
@@ -1125,9 +1127,18 @@
         try { localStorage.setItem(TOP_KEY, JSON.stringify(topData)); } catch (e) { }
         if (hide === 1) toast("Тебя больше не видно в топе 🙈");
         if (hide === 0) toast("Ты снова в топе 👀");
+        // новые лайки твоей Клаве с прошлого раза
+        const got = (j.me && +j.me.l) || 0;
+        let seen = 0; try { seen = +localStorage.getItem(LIKES_SEEN) || 0; } catch (e) { }
+        if (got > seen) toast(`💖 Твою Клаву лайкнули: +${fmt(got - seen)}`);
+        try { localStorage.setItem(LIKES_SEEN, String(got)); } catch (e) { }
       })
       .catch(() => { topErr = true; topAt = Date.now() - 20000; })   // без связи: следующая попытка не раньше чем через 10 с
-      .finally(() => { clearTimeout(tm); topBusy = false; if (tab === "top") drawPanel(); });
+      .finally(() => {
+        clearTimeout(tm); topBusy = false;
+        if (topHidePend !== null) { const h = topHidePend; topHidePend = null; loadTop(true, h); }
+        if (tab === "top") drawPanel();
+      });
   }
   const BATTLE_CARD = `<div class="card locked"><b>⚔️ Битва образов</b><div class="sub">Скоро: две Клавы, голосуешь А или Б — как в сериале.</div></div>`;
   function panelTopLive() {
@@ -1142,23 +1153,173 @@
     const state = topBusy ? "Обновляю…" : topErr ? "Не обновился — нет связи." : mins >= 1 ? `Обновлён ${mins} мин назад.` : "Только что обновлён.";
     let h = `<div class="card"><div class="row"><div class="pn"><b>🏆 Топ игроков</b><div class="sub">Всего в рейтинге: ${d.total}. ${state}</div></div>${retry}</div></div><div class="card">`;
     if (!d.top.length) h += `<div class="sub">Пока здесь никого.</div>`;
+    else if (d.top.some((r) => r.k)) h += `<div class="top-tip">Нажми на игрока — увидишь его Клаву 👀</div>`;
     d.top.forEach((r, i) => {
-      h += `<div class="top ${r.me ? "me" : ""}"><span class="n">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span><span class="who">${esc(r.n)}${r.me ? " · ты" : ""}</span><span class="w">${scoreText(r.s, r.w)}</span></div>`;
+      const tag = r.k ? "button" : "div";   // старый ответ бота без ключей — просто строка
+      h += `<${tag} class="top ${r.me ? "me" : ""}"${r.k ? ` data-act="topLook" data-v="${esc(r.k)}"` : ""}><span class="n">${topPlace(i)}</span><span class="who">${esc(r.n)}${r.me ? " · ты" : ""}</span>${+r.l ? `<span class="lk">💖${fmt(+r.l)}</span>` : ""}<span class="w">${scoreText(r.s, r.w)}</span>${r.k ? `<span class="go">›</span>` : ""}</${tag}>`;
     });
     h += `</div>`;
     const me = d.me || {};
     if (me.hidden === 2) {
       h += `<div class="card"><div class="sub">Тебя убрали из топа. Если это ошибка — напиши боту /paysupport.</div></div>`;
     } else if (me.hidden === 1) {
-      h += `<div class="card"><div class="row"><div class="pn"><b>Тебя не видно в топе</b><div class="sub">Другие игроки не видят твоё имя и счёт.</div></div><button class="btn mini" data-act="topHide" data-v="0">Показать меня</button></div></div>`;
+      h += `<div class="card"><div class="row"><div class="pn"><b>Тебя не видно в топе</b><div class="sub">Другие игроки не видят твоё имя, счёт и Клаву.</div></div><button class="btn mini" data-act="topHide" data-v="0">Показать меня</button></div></div>`;
     } else {
       if (!d.top.some((r) => r.me)) {
         const last = d.top[d.top.length - 1];
         h += `<div class="card"><div class="sub">Ты пока не в топ-${d.top.length}: у тебя ${scoreText(S.stars, wow())}${last ? `, а у ${d.top.length}-го места — ${scoreText(last.s, last.w)}` : ""}. Улучшай Клаву у бабы Зои!</div></div>`;
       }
-      h += `<div class="card"><div class="row"><div class="pn"><b>В топе видно твоё имя из Телеграма</b><div class="sub">Имя и первую букву фамилии.</div></div><button class="btn mini" data-act="topHide" data-v="1">Скрыть меня</button></div></div>`;
+      if (+me.l) h += `<div class="card"><b>💖 Твою Клаву лайкнули: ${fmt(+me.l)}</b><div class="sub">Лайки ставят игроки, которые смотрят топ.</div></div>`;
+      h += `<div class="card"><div class="row"><div class="pn"><b>В топе видно твоё имя и твою Клаву</b><div class="sub">Имя и первую букву фамилии из Телеграма. Клаву — картинкой, как аватарку.</div></div><button class="btn mini" data-act="topHide" data-v="1">Скрыть меня</button></div></div>`;
     }
     return h + BATTLE_CARD;
+  }
+  const topPlace = (i) => (i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1);
+
+  // ---------------- Клава игрока из топа ----------------
+  // Нажали на игрока в топе — его Клава открывается картинкой, как аватарка: какая она сейчас, с одеждой, макияжем,
+  // всеми процедурами и фоном. Посмотреть и лайкнуть можно, а забрать или примерить чужой образ — нет.
+  // Бот присылает только то, из чего рисуется картинка, а игра ещё раз проверяет каждую строку: в рисунок (SVG)
+  // попадают только буквы, цифры и # , . - _ пробел — подделанное сохранение не превратится в код на телефоне.
+  const LOOK_STR = /^(?:[A-Za-z0-9#][A-Za-z0-9 #,.\-_]*)?$/;
+  // служебные имена JavaScript («constructor», «toString»…) — тоже нет: по ним рисунок нашёл бы не вещь, а внутренности языка
+  const lookStr = (v, max) => (typeof v === "string" && v.length <= (max || 40) && LOOK_STR.test(v) && !(v in Object.prototype) && !(v in Function.prototype) ? v : undefined);
+  function lookDeep(v, depth) {
+    if (typeof v === "string") return lookStr(v, 8000);   // длинные — только линии кисти (M 1,2 L 3,4 …)
+    if (typeof v === "number") return isFinite(v) ? Math.max(-1e5, Math.min(1e5, v)) : undefined;
+    if (typeof v === "boolean") return v;
+    if (!v || typeof v !== "object" || depth > 3) return undefined;
+    if (Array.isArray(v)) return v.slice(-60).map((x) => lookDeep(x, depth + 1)).filter((x) => x !== undefined);
+    const o = {};
+    for (const k of Object.keys(v).slice(0, 24)) {
+      if (!/^[A-Za-z][A-Za-z0-9_]{0,15}$/.test(k)) continue;
+      const x = lookDeep(v[k], depth + 1);
+      if (x !== undefined) o[k] = x;
+    }
+    return o;
+  }
+  // присланное ботом → состояние, по которому рисуется Клава (как своя из S); чего нет или не прошло проверку — как у новой
+  function lookState(L) {
+    const st = fresh();
+    if (!L || typeof L !== "object") return st;
+    const p = L.pick && typeof L.pick === "object" ? L.pick : {};
+    for (const k of Object.keys(st.pick)) if (typeof st.pick[k] === "string") { const v = lookStr(p[k]); if (v !== undefined) st.pick[k] = v; }
+    st.pick.gap = !!p.gap;
+    const oc = p.outfitColor && typeof p.outfitColor === "object" ? lookStr(p.outfitColor[st.pick.outfit]) : undefined;
+    if (oc) st.pick.outfitColor[st.pick.outfit] = oc;
+    const a = p.acc && typeof p.acc === "object" ? p.acc : {};
+    for (const k of ["head", "ears", "neck"]) { const v = lookStr(a[k]); if (v) st.pick.acc[k] = v; }
+    const lv = L.lv && typeof L.lv === "object" ? L.lv : {};
+    for (const k in st.lv) st.lv[k] = Math.max(0, Math.min(100, Math.floor(Number(lv[k]) || 0)));
+    if (L.wear && typeof L.wear === "object") {
+      for (const k of Object.keys(L.wear).slice(0, 16)) { const v = lookStr(L.wear[k], 16); if (v && /^[a-z]{1,12}$/.test(k)) st.wear[k] = v; }
+    }
+    const mk = lookDeep(L.makeup, 0);
+    if (mk && !Array.isArray(mk)) {
+      if (Array.isArray(mk.paint)) mk.paint = mk.paint.filter((x) => x && typeof x.d === "string" && x.d && typeof x.c === "string");
+      if (Array.isArray(mk.stickers)) mk.stickers = mk.stickers.filter((x) => x && typeof x.k === "string" && x.k);
+      st.makeup = mk;
+    }
+    st.stars = Math.max(0, Math.min(9999, Math.floor(Number(L.stars) || 0)));
+    st.course = true;   // кепку режиссёра бот уже убрал, если курса у игрока нет
+    st.scene = KS.LIST.some((x) => x.id === L.scene) ? L.scene : "room";
+    return st;
+  }
+  const lookNote = (t, btn) => `<div class="tl-stage tl-empty"><div class="sub">${t}</div>${btn || ""}</div>`;
+  function lookPic(st) {
+    try { return `<div class="tl-stage">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { expr: "smile", live: true }))}</div></div>`; }
+    catch (e) { console.warn("look", e); return lookNote("Не получилось нарисовать эту Клаву 🙈"); }
+  }
+  // ключ → { look, l, liked, gone, err, at }: пока игра открыта, ту же Клаву минуту не перезагружаем
+  const lookCache = new Map();
+  let lookK = "", lookBusy = "", lookSig = "";   // lookSig — чья Клава и в каком виде сейчас в окне (лайк не перерисовывает картинку)
+  let lookList = [];   // топ, каким он был на экране, когда открыли Клаву: стрелки листают его, даже если топ тем временем обновился
+  const lookOn = () => !$("modal").hidden && $("modal").classList.contains("look");
+  function openLook(k, fromList) {
+    if (fromList || !lookList.length) lookList = topData && topData.top ? topData.top.slice() : [];
+    const r = lookList.find((x) => x.k === k);
+    if (!r) return;
+    lookK = k;
+    const c = lookCache.get(k);
+    if (r.me) syncSoon(true);   // свою — отправить боту поскорее, чтобы другие увидели её такой же
+    else if (!c || c.err || Date.now() - c.at > 60000) fetchLook(k);
+    drawLook();
+  }
+  function fetchLook(k) {
+    if (!k || lookBusy === k || !TG || !TG.initData) return;
+    lookBusy = k;
+    const c0 = lookCache.get(k);
+    if (c0) c0.err = 0;
+    srvCall("/look", { k })
+      .then((x) => {
+        // лайк, который игра уже поставила (ещё летит или бот подтвердил), не пропадает из-за ответа, посчитанного до него:
+        // убрать лайк нельзя, а если лайк не дошёл — сердечко уже снято. Тогда счёт и сердечко берём свои
+        const c = lookCache.get(k), pend = !!(c && c.pend), keep = pend || !!(c && c.liked && !x.liked);
+        lookCache.set(k, { look: x.look || null, gone: !!x.gone, l: keep ? c.l : +x.l || 0, liked: keep || !!x.liked, pend, at: Date.now() });
+        if (!x.gone && !keep) syncLikes(k, +x.l || 0);
+      })
+      .catch(() => { const c = lookCache.get(k); if (c) c.err = 1; else lookCache.set(k, { err: 1, at: 0 }); })
+      .finally(() => { if (lookBusy === k) lookBusy = ""; if (lookK === k && lookOn()) drawLook(); });
+  }
+  // тот же счёт лайков — и в списке топа
+  function syncLikes(k, l) {
+    const r = topData && topData.top && topData.top.find((x) => x.k === k);
+    for (const x of lookList) if (x.k === k && x !== r) x.l = l;   // строка в списке для стрелок, если топ уже обновился
+    if (!r || r.l === l) return;
+    r.l = l;
+    try { localStorage.setItem(TOP_KEY, JSON.stringify(topData)); } catch (e) { }
+    if (tab === "top") drawPanel();
+  }
+  function drawLook() {
+    const list = lookList, i = list.findIndex((x) => x.k === lookK);
+    if (i < 0) { closeModal(); return; }
+    const r = list[i], c = lookCache.get(r.k) || {}, n = list.length;
+    const likes = r.me ? Math.max(+((topData.me || {}).l) || 0, +r.l || 0) : c.at ? c.l : +r.l || 0;
+    let pic, foot, sig;
+    if (r.me) {
+      sig = "me"; pic = lookPic(S);   // свою рисуем прямо из игры — она всегда самая свежая
+      foot = `<div class="tl-likes">💖 ${fmt(likes)} — столько лайков у твоей Клавы</div><div class="sub">Это твоя Клава — такой её видят другие игроки 💅 Обновки доходят до них за пару минут.</div>`;
+    } else {
+      if (c.look) { sig = "look" + c.at; pic = lookPic(lookState(c.look)); }
+      else if (c.gone) { sig = "gone"; pic = lookNote("Этого игрока уже нет в топе — обнови топ."); }
+      else if (c.at) { sig = "none"; pic = lookNote("Игрок давно не заходил в игру — его Клава появится здесь, когда он её откроет."); }
+      else if (c.err) { sig = "err"; pic = lookNote("Не получилось загрузить. Проверь интернет.", `<button class="btn mini" data-act="lookRetry">Ещё раз</button>`); }
+      else { sig = "load"; pic = lookNote("Загружаю Клаву…"); }
+      foot = c.gone ? "" : c.liked
+        ? `<div class="tl-like on">💖 Тебе нравится · ${fmt(likes)}</div>`
+        : `<button class="btn big tl-like" data-act="lookLike" ${c.look ? "" : "disabled"}>💖 Нравится · ${fmt(likes)}</button>`;
+    }
+    const arr = n > 1 && list[(i + n - 1) % n].k && list[(i + 1) % n].k
+      ? `<button class="tl-arr l" data-act="lookGo" data-v="${esc(list[(i + n - 1) % n].k)}" aria-label="Предыдущий игрок">‹</button>`
+        + `<button class="tl-arr r" data-act="lookGo" data-v="${esc(list[(i + 1) % n].k)}" aria-label="Следующий игрок">›</button>` : "";
+    const sc = +r.s || 0, sheet = lookOn() && $("modal").firstElementChild;
+    sig = r.k + "|" + sig;
+    if (sheet && sig === lookSig && sheet.querySelector(".tl-foot")) { sheet.querySelector(".tl-foot").innerHTML = foot; return; }   // та же Клава — только кнопка
+    lookSig = sig;
+    const html = `<div class="tl">
+      <div class="tl-h"><span class="tl-n">${topPlace(i)}</span><b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>
+      <div class="tl-sub">${sc ? `★${sc} · ${starTitle(sc)}` : `вау ${+r.w || 0}%`}</div>
+      <div class="tl-wrap">${pic}${arr}</div>
+      <div class="tl-foot">${foot}</div>
+      <button class="btn link" data-act="close">Закрыть</button></div>`;
+    if (sheet) sheet.innerHTML = html; else modal(html, "look");   // окно уже открыто — меняем содержимое, без повторного «выезда»
+  }
+  function likeLook() {
+    const k = lookK, c = lookCache.get(k);
+    if (!c || !c.look || c.liked || c.pend) return;
+    c.liked = true; c.pend = 1; c.l = (c.l || 0) + 1;   // сразу видно, бот подтвердит
+    syncLikes(k, c.l); drawLook(); haptic("success"); SND.sfx("smooch", { vol: 0.6 });
+    const cur = () => lookCache.get(k) || c;   // пока лайк летел, Клава могла перезагрузиться — правим то, что сейчас в окне
+    srvCall("/like", { k })
+      .then((x) => {
+        const e = cur();
+        if (x && x.ok) { e.liked = true; if (typeof x.l === "number") e.l = x.l; }
+        else if (x && x.gone) { e.gone = true; e.look = null; e.liked = false; e.l = Math.max(0, (e.l || 0) - 1); }   // уже не в топе — лайк не засчитан
+        else { e.liked = false; e.l = typeof (x && x.l) === "number" ? x.l : Math.max(0, (e.l || 0) - 1); }
+        syncLikes(k, e.l);
+      })
+      .catch(() => { const e = cur(); e.liked = false; e.l = Math.max(0, (e.l || 0) - 1); syncLikes(k, e.l); toast("Лайк не дошёл — проверь интернет"); })
+      .finally(() => { cur().pend = 0; if (lookK === k && lookOn()) drawLook(); });
   }
 
   function panelTop() {
@@ -1940,6 +2101,10 @@
       case "goGames": closeModal(); tab = "games"; drawPanel(); break;
       case "wtab": wtab = v; drawPanel(); break;
       case "topReload": loadTop(true); drawPanel(); break;
+      case "topLook": SND.sfx("whoosh", { vol: 0.35 }); openLook(v, true); break;
+      case "lookGo": SND.sfx("flip", { vol: 0.4 }); openLook(v); break;
+      case "lookLike": likeLook(); break;
+      case "lookRetry": fetchLook(lookK); drawLook(); break;
       case "topHide": loadTop(true, +v); drawPanel(); break;
       case "scene": S.scene = v; drawScene(true); setMood("happy", 1200); zhora(); SND.sfx("magic", { vol: 0.5 }); redraw(); break;
       case "buyScene": {

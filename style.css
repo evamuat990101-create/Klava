@@ -107,9 +107,38 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-bottom: 1px solid #F6E6EE; font-size: 14px; }
 .top:last-child { border-bottom: 0; }
 .top .n { width: 22px; font-family: "Mont"; font-weight: 900; color: var(--ink2); }
-.top .who { flex: 1; font-weight: 600; }
+.top .who { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .top .w { font-weight: 700; color: var(--pink); }
 .top.me { background: #FFE7F2; border-radius: 10px; }
+/* топ: на игрока можно нажать — откроется его Клава */
+button.top { width: 100%; background: none; border: 0; border-bottom: 1px solid #F6E6EE; color: inherit; text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.top:last-child { border-bottom: 0; }
+button.top:active { background: #FFF2F8; border-radius: 10px; }
+.top .lk { font-size: 12px; font-weight: 700; color: #E0408A; white-space: nowrap; }
+.top .go { color: #D7B2C4; font-weight: 900; font-size: 20px; line-height: 1; margin-left: -4px; }
+.top-tip { font-size: 13px; color: var(--ink2); padding: 0 4px 6px; border-bottom: 1px solid #F6E6EE; }
+/* Клава игрока из топа — картинкой, как аватарка */
+.tl { text-align: center; }
+.tl-h { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 19px; padding: 0 20px; }
+.tl-h .tl-n { font-family: "Mont"; font-weight: 900; color: var(--ink2); }
+.tl-h b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-sub { color: var(--pink); font-weight: 700; font-size: 14px; margin-top: 2px; }
+.tl-wrap { position: relative; margin: 10px 0 4px; }
+.tl-stage { position: relative; height: min(50dvh, 400px); min-height: 280px; border-radius: 22px; overflow: hidden; border: 3px solid var(--dark);
+  background: radial-gradient(circle at 50% 40%, #FFFFFF 0, #FFE3F0 55%, #FFD3E8 100%); }
+.tl-stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tl-kl { position: absolute; inset: 30px 0 0 0; display: flex; justify-content: center; pointer-events: none; }
+.tl-kl svg { height: 100%; width: auto; max-width: none; }
+.tl-empty { display: grid; place-items: center; align-content: center; gap: 12px; padding: 24px 40px; }
+.tl-empty .sub { font-size: 14px; }
+.tl-arr { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 2.5px solid var(--dark);
+  background: rgba(255, 255, 255, .92); font-size: 24px; font-weight: 900; line-height: 1; padding: 0 0 3px; color: var(--dark); }
+.tl-arr.l { left: 8px; } .tl-arr.r { right: 8px; }
+.tl-arr:active { transform: translateY(-50%) scale(.92); }
+.tl-like { margin-top: 10px; }
+.tl-like.on { display: block; padding: 12px; border: 2px solid var(--pink); border-radius: 12px; background: #FFE7F2; color: #E0408A; font-weight: 700; font-size: 15px; }
+.tl-likes { margin-top: 10px; font-weight: 700; font-size: 15px; color: #E0408A; }
 .about b { font-size: 16px; }
 
 /* модалки */
