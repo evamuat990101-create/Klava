@@ -364,6 +364,13 @@
       at: Math.max(0, Number(c2.at) || 0), bank: Math.max(0, Number(c2.bank) || 0),
       stars: Math.max(0, Math.min(5, Math.floor(Number(c2.stars) || 0))), seen: !!c2.seen,
     };
+    // 11.12: тушь «Длинные» и «Кукольные» больше не прячет наращивание (и на примерке все плитки «Ресниц» были одинаковые) —
+    // один раз сказать тем, у кого наращивание куплено или раздел «Ресницы» уже открыт. Если уже есть другая заметка — в следующий запуск
+    if (!st.lashFix && !note) {
+      st.lashFix = 1;
+      if (st.ownedBeauty.some((k) => k.startsWith("lash:"))) note = "💫 Починили ресницы: купленное наращивание теперь видно всегда, тушь его только красит";
+      else if (st.lv && st.lv[BEAUTY.lash.proc] >= 10) note = "💫 Починили ресницы: на примерке теперь видно все 10 видов наращивания — «Бьюти-процедуры» → «Ресницы»";
+    }
     return note;
   }
   // копия из облака или от бота → полноценное состояние игры (те же поправки, что и у своего сохранения)
@@ -742,12 +749,14 @@
   const bProc = (a) => PROCS.find((p) => p.id === BEAUTY[a].proc);
   const bOpen = (a) => S.lv[BEAUTY[a].proc] >= 10;
   const bOwn = (a, x) => !x.price || S.ownedBeauty.includes(a + ":" + x.id);
+  // примерка «без очков»: снять и свои очки, и очки из сундука — иначе оправа закрывает ресницы, глаза и брови
+  const bareOpts = () => { const w = wearOf(S.wear); delete w.eyes; return { glasses: "lenses", wear: w }; };
   function bLockToast(a) { const p = bProc(a); toast(`🔒 Сначала прокачай «${p.name}» до 10 уровня — сейчас ур. ${S.lv[p.id]}`); haptic("error"); }
   // что откроется в бьюти-процедурах, когда процедура id дойдёт до 10 уровня: «причёски» / «глаза, ресницы» …
   const bUnlocks = (id) => BTABS.filter((t) => BEAUTY[t[3][0]].proc === id).map((t) => t[2].toLowerCase()).join(", ");
   function beautyTile(a, x) {
     const B = BEAUTY[a], own = bOwn(a, x), on = S.pick[B.key] === x.id, lock = !own && !bOpen(a);
-    const pic = A.klavaSVG(optsOf(S, Object.assign({ view: B.view, mood: "normal" }, B.bare ? { glasses: "lenses" } : {}, B.look, B.opt(x))));
+    const pic = A.klavaSVG(optsOf(S, Object.assign({ view: B.view, mood: "normal" }, B.bare ? bareOpts() : {}, B.look, B.opt(x))));
     const tag = on ? `<i class="bt-p on">✓ выбрано</i>` : own ? `<i class="bt-p">${x.price ? "твоё" : "бесплатно"}</i>`
       : lock ? `<i class="bt-p lk">🔒 ур. 10</i>`
       : `<i class="bt-p ${x.cur === "likes" ? "" : "gl"}">${fmt(x.price)} ${x.cur === "likes" ? "❤️" : "💎"}</i>`;
@@ -788,7 +797,7 @@
   // примерка процедуры: до и после, крупно то, что меняется
   function buyBeauty(a, x) {
     const B = BEAUTY[a], L = x.cur === "likes";
-    const v = Object.assign({ view: B.view, mood: "normal" }, B.bare ? { glasses: "lenses" } : {}, B.look);
+    const v = Object.assign({ view: B.view, mood: "normal" }, B.bare ? bareOpts() : {}, B.look);
     previewBuy({ title: x.vip ? "БЬЮТИ-ПРОЦЕДУРА «ВАУ»" : "БЬЮТИ-ПРОЦЕДУРА", cls: B.cls || "", cur: L ? "likes" : undefined,
       before: optsOf(S, v), after: optsOf(S, Object.assign({}, v, B.opt(x))),
       cost: x.price, lines: [B.line(x), x.note, B.look && B.look.hairStyle && "На примерке волосы собраны, чтобы было видно форму", "Твоё навсегда: меняй и возвращай бесплатно"],
@@ -1226,8 +1235,10 @@
     return st;
   }
   const lookNote = (t, btn) => `<div class="tl-stage tl-empty"><div class="sub">${t}</div>${btn || ""}</div>`;
+  // Клава в топе — без мимики: спокойное лицо, как на главном экране между выражениями (только моргает).
+  // С улыбкой глазами (expr «smile») щёчки поднимали нижние веки — глаза щурились, а лицо казалось опухшим
   function lookPic(st) {
-    try { return `<div class="tl-stage">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { expr: "smile", live: true }))}</div></div>`; }
+    try { return `<div class="tl-stage">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { mood: "normal", live: true }))}</div></div>`; }
     catch (e) { console.warn("look", e); return lookNote("Не получилось нарисовать эту Клаву 🙈"); }
   }
   // ключ → { look, l, liked, gone, err, at }: пока игра открыта, ту же Клаву минуту не перезагружаем
@@ -2243,6 +2254,7 @@
   zhora(hungry() ? "Есть хочу! Есть хочу!" : wow() >= 50 ? undefined : "Клава — чучело!");
   // в Телеграме награду за вход покажем после сверки сохранений (initTG), иначе — сразу
   setTimeout(() => { if (!TG) dailyIfNeeded(); }, 1500);
-  if (migrateNote) setTimeout(() => toast(migrateNote), 900);
+  // заметку после обновления — когда тост свободен: у тоста одно место, иначе она перебьёт «💈 Салон получил ★…» главы 2 или «Прогресс загружен ☁️»
+  if (migrateNote) setTimeout(function showNote() { if (!$("toast").hidden) return setTimeout(showNote, 700); toast(migrateNote); }, 900);
   try { sessionStorage.removeItem("klava_retry"); } catch (e) { }   // загрузились целиком
 })();

@@ -205,8 +205,13 @@
     f.addEventListener("pointerup", faceUp);
     f.addEventListener("pointercancel", faceUp);
   }
-  // очки снимаем, пока красимся (иначе толстая оправа закрывает глаза)
-  function drawFace(m) { const f = $("slFace"); if (f) f.innerHTML = A.klavaSVG(api.opts({ mood: m || "normal", view: FACE_VIEW, glasses: "lenses" })); }
+  // очки снимаем, пока красимся (иначе толстая оправа закрывает глаза) — и свои, и очки из сундука
+  function drawFace(m) {
+    const f = $("slFace"); if (!f) return;
+    const o = api.opts({ mood: m || "normal", view: FACE_VIEW, glasses: "lenses" });
+    if (o.wear) delete o.wear.eyes;
+    f.innerHTML = A.klavaSVG(o);
+  }
   function drawBag() {
     scr.querySelectorAll('[data-sl="tool"]').forEach((b) => {
       b.classList.toggle("on", b.dataset.v === tool);
@@ -221,8 +226,9 @@
   }
   function drawOpts() {
     const t = TOOLS.find((x) => x.id === tool), m = mk(), c = cur(tool);
+    const ext = tool === "lashes" && S().pick.lash;   // наращённые ресницы из бьюти-процедур: тушь их только красит, форму не меняет
     let h = "";
-    if (t.st) h += `<div class="sl-st">${t.st.map(([k, n]) => `<button data-sl="style" data-v="${k}" class="${(m[tool] ? m[tool].s : sel[tool]) === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
+    if (t.st && !ext) h += `<div class="sl-st">${t.st.map(([k, n]) => `<button data-sl="style" data-v="${k}" class="${(m[tool] ? m[tool].s : sel[tool]) === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
     if (tool === "paint") h += `<div class="sl-st">${SIZES.map(([w, n]) => `<button data-sl="size" data-v="${w}" class="${sel.paintW === w ? "on" : ""}"><span class="sz" style="width:${w / 2 + 4}px;height:${w / 2 + 4}px;background:${sel.paintC}"></span>${n}</button>`).join("")}</div>`;
     if (PAL[tool]) h += `<div class="sl-pal">${PAL[tool].map((x) => `<button data-sl="color" data-v="${x}" class="${c === x ? "on" : ""}" style="background:${x}"></button>`).join("")}</div>`;
     if (tool === "gloss") h += `<div class="sl-st"><button data-sl="gloss" data-v="1" class="${m.gloss ? "on" : ""}">✨ С блеском</button><button data-sl="gloss" data-v="0" class="${!m.gloss ? "on" : ""}">Без блеска</button></div>`;
@@ -231,7 +237,8 @@
       const list = WIPE.filter((w) => w[2](m));
       h += list.length ? `<div class="sl-st wrap">${list.map((w) => `<button data-sl="wipe" data-v="${w[0]}">${w[1]}</button>`).join("")}</div>` : "";
     }
-    const tip = tool === "wipe" && !Object.keys(m).length ? "Лицо и так чистое ✨" : t.tip;
+    const tip = tool === "wipe" && !Object.keys(m).length ? "Лицо и так чистое ✨"
+      : ext ? "💫 Ресницы наращены — тушь их только красит. Другой вид — в «Бьюти-процедурах» → «Ресницы»" : t.tip;
     h += `<div class="sl-tip">${tip}</div>`;
     $("slOpts").innerHTML = h;
   }
@@ -239,7 +246,9 @@
   function apply(t, c) {
     const m = mk();
     snap();
-    if (t === "liner" || t === "lashes") m[t] = { s: sel[t], c: c || (m[t] && m[t].c) || PAL[t][0] };
+    // с наращиванием вид туши скрыт: только красим, а вид не трогаем (если туши не было — «Свои»), чтобы без наращивания всё было как было
+    const ext = t === "lashes" && S().pick.lash;
+    if (t === "liner" || t === "lashes") m[t] = { s: ext ? (m[t] && m[t].s) || "natural" : sel[t], c: c || (m[t] && m[t].c) || PAL[t][0] };
     else if (t === "gloss") m.gloss = !!c;
     else m[t] = c;
     if (t === "gloss" && !c) delete m.gloss;
@@ -261,7 +270,7 @@
     if (Math.random() < 0.6) m.glow = rnd(PAL.glow); else delete m.glow;
     if (Math.random() < 0.5) m.gloss = true; else delete m.gloss;
     m.liner = { s: rnd(["thin", "cat", "cat", "bold"]), c: rnd(PAL.liner.slice(0, 4)) };
-    m.lashes = { s: rnd(["natural", "long", "doll"]), c: rnd(PAL.lashes) };
+    m.lashes = { s: S().pick.lash ? (m.lashes && m.lashes.s) || "natural" : rnd(["natural", "long", "doll"]), c: rnd(PAL.lashes) };   // с наращиванием — только цвет
     api.save(); drawFace("sparkle"); drawOpts(); later(700, () => drawFace());
     SND.sfx("magic"); sparkles($("slFace"), 8); api.haptic("light");
   }
