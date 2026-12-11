@@ -28,7 +28,7 @@
     TG = w; TG.ready(); TG.expand();
     try { TG.setHeaderColor("#FFF0F6"); TG.setBackgroundColor("#FFF0F6"); } catch (e) { }
     // сначала сверяем копии сохранения (телефон, облако, бот), потом подарки и награда за вход — уже на верном прогрессе
-    syncStart().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); dailyIfNeeded(); });
+    syncStart().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); dailyIfNeeded(); rafStart(); });
     try { TG.onEvent("deactivated", flushAll); } catch (e) { }   // игру свернули в Телеграме — отправить сохранение
     if (adOn()) { drawPanel(); setTimeout(() => adLoad().catch(() => { }), 3000); }   // скрипт рекламы — заранее, чтобы ролик открывался быстрее
   }
@@ -49,6 +49,27 @@
       about: "Курс «Игра со звёздами»: как сделать игру в Телеграме без программиста, сервера и домена — как эту." },
   };
   const courseUrl = (c) => "https://t.me/+" + atob(c.k).split("").reverse().join("");
+  // Розыгрыш 💎 и ❤️ среди новых покупателей курсов (12–15.12.2026). Сроки и призы — как RAFFLE в bot/worker.js.
+  // Участвует первая покупка курса с start до end; места выбирает число drand раунда round (выйдет в draw); до show видны итоги.
+  const RAFFLE = {
+    start: Date.UTC(2026, 11, 11, 21, 0), end: Date.UTC(2026, 11, 15, 15, 0), draw: Date.UTC(2026, 11, 15, 17, 0), show: Date.UTC(2026, 11, 22, 21, 0),
+    round: 34850212, chain: "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+    prizes: { serial: [[15000, 1000], [10000, 750], [7500, 500]], game: [[25000, 5000], [17500, 3000], [15000, 2000]] },   // ❤️ и 💎 за 1, 2 и 3–5 место
+  };
+  // состояние розыгрыша (ответ бота /raffle) и помощники — здесь, выше всех мест, где их зовут
+  let raf = null, rafAt = 0, rafBusy = false, rafSkew = 0, rafWinShown = false, rafPh = "";
+  const rafNow = () => Date.now() + rafSkew;
+  const rafKey = (x) => (x ? JSON.stringify(Object.assign({}, x, { now: 0 })) : "");
+  // поверх игры ничего не открыто — можно показать окно «ТЫ ВЫИГРАЛА!»
+  const rafQuiet = () => $("modal").hidden && !inGame() && ![SAL, WR, C2, KC, KF].some((x) => x && x.isOpen && x.isOpen());
+  const rafPrizeLeft = () => ((raf && raf.prize) || []).filter((p) => !S.claimed.includes("a:" + p.r));
+  // сроки — от бота (он главный), без связи — свои
+  const rafT = () => (raf && raf.end ? { start: raf.start * 1000, end: raf.end * 1000, draw: raf.draw * 1000, show: raf.show * 1000 } : RAFFLE);
+  const rafPhase = () => { const T = rafT(), t = rafNow(); return t < T.start ? "" : t < T.end ? "open" : t < T.draw ? "closed" : t < T.show ? "done" : ""; };
+  const rafPrize = (p) => `${fmt(p[0])} ❤️ + ${fmt(p[1])} 💎`;
+  const RAF_PLACE = ["🥇", "🥈", "🥉", "4.", "5."];
+  const rafMine = () => Object.keys(COURSES).some((id) => S.courses[id] >= rafT().start && S.courses[id] < rafT().end);
+  const rafLs = (k, v) => { try { if (v === undefined) return localStorage.getItem("klava_raf_" + k); localStorage.setItem("klava_raf_" + k, String(v)); } catch (e) { } return null; };
   // Ссылка на игру в Телеграме: https://t.me/<имя_бота>/play («play» — короткое имя из /newapp в BotFather)
   const BOT_APP = "https://t.me/klavaijora_bot/play";
   const BOT_CHAT = "https://t.me/klavaijora_bot";   // приглашения идут через чат с ботом: так бот узнаёт, кто кого позвал
@@ -1350,7 +1371,7 @@
     return `<button class="btn big ${cls || ""} ${own ? "own" : ""}" data-act="course" data-v="${id}">${c.icon} ${c.name}${own ? ` <small>· открыть канал</small>` : ` <small>· ${fmt(c.gl)} 💎</small>`}</button>`;
   };
   function panelAbout() {
-    return `<div class="card about"><b>Клаву нарисовала нейросеть</b><div class="sub">И сериал, и эту игру. Хочешь так же?</div>
+    return `${raffleCard()}<div class="card about"><b>Клаву нарисовала нейросеть</b><div class="sub">И сериал, и эту игру. Хочешь так же?</div>
         ${courseBtn("serial")}
         ${courseBtn("game")}
         <div class="note">${COURSES.game.about}</div>
@@ -1378,6 +1399,7 @@
     if (tab === "earn") updateEarn();
     if (tab === "games" && (S.gamesSeen || 0) < GAMES_V) { S.gamesSeen = GAMES_V; save(); markWardrobe(); }
     if (tab === "heroes" && !S.heroSeen) { S.heroSeen = true; save(); markWardrobe(); }
+    if (tab === "about" && rafPhase() && !rafLs("seen")) { rafLs("seen", 1); markWardrobe(); }
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   }
   // сначала сохраняем, потом рисуем: ошибка в рисовании не должна съесть награду или покупку
@@ -1386,7 +1408,8 @@
     const b = document.querySelector('.tabs button[data-tab="wardrobe"]'); if (b) b.classList.toggle("dot", !S.wrSeen && !!WR);
     const g = document.querySelector('.tabs button[data-tab="games"]'); if (g) g.classList.toggle("dot", (S.gamesSeen || 0) < GAMES_V);   // новые игры
     const h = document.querySelector('.tabs button[data-tab="heroes"]'); if (h) h.classList.toggle("dot", !S.heroSeen && !!KC);   // новая вкладка «Герои»
-    const fb = document.querySelector('.tabs button[data-tab="flowers"]'); if (fb) fb.classList.toggle("dot", !S.fl && !!KF);   // «Цветочный» — пока не заходила
+    const fb = document.querySelector('.tabs button[data-tab="flowers"]'); if (fb) fb.classList.toggle("dot", !S.fl && !!KF);
+    const ab = document.querySelector('.tabs button[data-tab="about"]'); if (ab) ab.classList.toggle("dot", (rafPhase() === "open" && !rafLs("seen")) || rafPrizeLeft().length > 0);   // розыгрыш   // «Цветочный» — пока не заходила
   }
   function redraw() {
     save();
@@ -1428,6 +1451,7 @@
         ${courseBtn("serial", "dark")}
         ${courseBtn("game", "dark")}
         <div class="fine">Курс — за 💎 прямо в игре, а в подарок кепка режиссёра и 5 000 ❤️</div>
+        ${rafPhase() === "open" ? `<div class="fine rf-fine">🎁 До 15 декабря, 18:00 МСК — розыгрыш 💎 и ❤️ среди новых покупателей курсов</div>` : ""}
         <button class="btn link" data-act="close">Потом, я пока крашусь 💅</button>`;
     modal(`<div class="ms">
       <div class="cap2"><span class="w">${isHalf ? "ПОЛОВИНА" : "КЛАВА"}</span><span class="p">${isHalf ? "ПУТИ" : "НА СТО"}</span></div>
@@ -1512,10 +1536,13 @@
       return ok ? JSON.parse(new TextDecoder().decode(b64d(d))) : null;
     } catch (e) { return null; }
   }
-  async function applyGift() {
-    if (!GIFT) return;
-    try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { }   // чтобы не открывать подарок при перезагрузке
-    const g = await readGift(GIFT);
+  async function applyGift(tok) {
+    if (!tok) {
+      if (!GIFT) return;
+      tok = GIFT;
+      try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { }   // чтобы не открывать подарок при перезагрузке
+    }
+    const g = await readGift(tok);
     if (!g) { toast("Подарок не открылся: ссылка повреждена"); return; }
     if (g.to !== myId()) { toast("Этот подарок для другого игрока"); return; }
     const id = g.k + ":" + (g.k === "r" ? g.f : g.r);
@@ -1807,7 +1834,9 @@
     const after = optsOf(S, first ? { mood: "sparkle", head: "cap" } : { mood: "sparkle" });
     previewBuy({ title: `${c.icon} КУРС`, before: optsOf(S), after, cost: c.gl,
       lines: [`<b>«${c.name}»</b> — ${c.about}`, "Сразу после покупки кнопка курса откроет закрытый канал, а бот пришлёт ссылку в личку",
-        first && "В подарок: кепка режиссёра, значок «Автор» и <b>5 000 ❤️</b>"],
+        first && "В подарок: кепка режиссёра, значок «Автор» и <b>5 000 ❤️</b>",
+        rafPhase() === "open" && `🎁 <b>Розыгрыш среди новых покупателей курса до 15 декабря, 18:00 МСК:</b>
+          <span class="rf-nw">🥇 ${rafPrize(RAFFLE.prizes[id][0])}</span> · <span class="rf-nw">🥈 ${rafPrize(RAFFLE.prizes[id][1])}</span> · <span class="rf-nw">3–5 места: ${rafPrize(RAFFLE.prizes[id][2])}</span>`],
       run: () => {
         if (S.courses[id]) return openCourse(id);
         if (!spend(c.gl)) return;
@@ -1817,15 +1846,146 @@
         courseToBot(id);
         modal(`<div class="ms"><div class="cap2"><span class="w">КУРС</span><span class="p">ТВОЙ!</span></div>
           <div class="mini-k">${A.klavaSVG(klavaOpts({ mood: "sparkle" }))}</div>
+          ${rafPhase() === "open" && LIVE && TG && TG.initData ? `<div class="rf-got">🎁 Розыгрыш: сейчас бот пришлёт номер участника. Итоги — 15 декабря в 20:00 МСК</div>` : ""}
           <div class="say"><b>КЛАВА:</b> Ура, ты теперь автор! Жми — откроется закрытый канал курса «${c.name}». Кнопка во вкладке «Курсы» теперь всегда ведёт туда.</div>
           <button class="btn big" data-act="courseGo" data-v="${id}">${c.icon} Открыть канал курса</button>
           <button class="btn link" data-act="close">Потом</button></div>`, "stripes");
       } });
   }
-  // бот запишет покупку и пришлёт ссылку в личку (не дошло — не страшно: ссылка есть в игре)
+  // бот запишет покупку и пришлёт ссылку в личку (не дошло — не страшно: ссылка есть в игре).
+  // В ответе rn — номер участника розыгрыша (0 — покупка в розыгрыш не попала)
   function courseToBot(id) {
     if (!LIVE || !TG || !TG.initData) return;
-    try { fetch(BOT_API + "/course", { method: "POST", body: JSON.stringify({ d: TG.initData, c: id }), keepalive: true }).catch(() => { }); } catch (e) { }
+    const open = rafPhase() === "open";
+    // ответ бота — во всплывашку и в строку про розыгрыш в окне «КУРС ТВОЙ!», если оно ещё открыто
+    const say = (t) => { toast(t); const el = document.querySelector("#modal .rf-got"); if (el) el.textContent = t; };
+    try {
+      fetch(BOT_API + "/course", { method: "POST", body: JSON.stringify({ d: TG.initData, c: id }), keepalive: true })
+        .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then((j) => {
+          if (j && j.rn) {
+            if (raf && !raf.me[id]) { raf.me[id] = j.rn; raf.n[id] = (raf.n[id] || 0) + 1; }
+            if (rafPhase() === "open" || rafPhase() === "closed") say(`🎁 Ты в розыгрыше! Номер участника — №${j.rn}. Итоги — 15 декабря в 20:00 МСК`);
+            if (tab === "about") drawPanel();
+          } else if (open) say("Эта покупка не в розыгрыше: он только для тех, кто покупает этот курс впервые");
+        }).catch(() => { if (open) say("Нет связи с ботом — открой игру ещё раз до 18:00 МСК 15 декабря, чтобы попасть в розыгрыш"); });
+    } catch (e) { }
+  }
+
+  // ---------------- розыгрыш среди новых покупателей курсов ----------------
+  // Бот (/raffle) отдаёт: сколько участников, мой номер, после закрытия — список, после итогов — места и мой приз.
+  // Время берём у бота (rafSkew), чтобы неверные часы телефона не путали этапы.
+  function rafLeft() {
+    const s = Math.max(0, Math.floor((rafT().end - rafNow()) / 1000)), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+    return (d ? d + " д " : "") + h + " ч " + String(m).padStart(2, "0") + " мин";
+  }
+  // при запуске — у тех, кто купил курс в сроки розыгрыша: узнать номер (и дослать покупку) или забрать приз
+  function rafStart() { if (rafMine()) loadRaffle(true); }
+  function loadRaffle(force) {
+    if (!LIVE || !TG || !TG.initData || rafBusy || !rafPhase()) return;
+    if (!force && Date.now() - rafAt < 60000) return;
+    rafBusy = true; rafAt = Date.now();
+    const was = rafKey(raf), knew = (raf && raf.me) || {};
+    srvCall("/raffle", {}).then((j) => {
+      if (!j || !j.now) return;
+      rafSkew = j.now * 1000 - Date.now(); raf = j; raf.n = raf.n || {}; raf.me = Object.assign({}, knew, raf.me || {});
+      // курс куплен в сроки, а бот о покупке не знает (не было связи) — отправить отметку ещё раз (не больше двух раз).
+      // Только что купленный не трогаем: его отметка, может быть, ещё в пути
+      for (const id in COURSES) {
+        const at = S.courses[id];
+        if (!(at >= rafT().start && at < rafT().end) || raf.me[id] || rafNow() >= rafT().end || Date.now() - at < 120000) continue;
+        const tries = Number(rafLs("re_" + id)) || 0;
+        if (tries < 2) { rafLs("re_" + id, tries + 1); courseToBot(id); }
+      }
+      markWardrobe();
+    }).catch(() => { rafAt = Date.now() - 45000; })   // без связи: следующая попытка через 15 с
+      .finally(() => { rafBusy = false; if (tab === "about" && rafKey(raf) !== was) drawPanel(); });   // перерисовать, только если что-то изменилось
+  }
+  const rafCol = (id) => { const P = RAFFLE.prizes[id], c = COURSES[id];
+    return `<div class="rf-p"><b>${c.icon} «${c.name}»</b><span>🥇 ${rafPrize(P[0])}</span><span>🥈 ${rafPrize(P[1])}</span><span>3–5 места: ${rafPrize(P[2])}</span></div>`; };
+  function raffleCard() {
+    const ph = rafPhase();
+    if (!ph) return "";
+    loadRaffle(false);
+    const d = raf, n = (id) => (d && d.n[id]) || 0;
+    const mine = d ? Object.keys(COURSES).filter((id) => d.me[id]).map((id) => `${COURSES[id].icon} №${d.me[id]}`).join(" · ") : "";
+    const cnt = d ? `участников: 🎬 ${n("serial")} · 🎮 ${n("game")}` : "";
+    let h = `<div class="card raffle"><b>🎁 Розыгрыш 💎 и ❤️</b>`;
+    if (ph === "open") {
+      h += `<div class="sub">Купи курс до <b>15 декабря, 18:00 МСК</b> — и ты в розыгрыше. Только для новых покупателей курса. Итоги — 15 декабря в 20:00 МСК.</div>
+        <div class="rf-ps">${rafCol("serial")}${rafCol("game")}</div>
+        ${mine ? `<div class="rf-me">Ты в розыгрыше: ${mine}</div>` : ""}
+        <div class="rf-t">До конца: <b id="rfLeft">${rafLeft()}</b>${cnt ? " · " + cnt : ""}</div>`;
+    } else if (!d) {
+      h += `<div class="sub">Приём участников закрыт. Нет связи с ботом — итоги пришлёт бот, а здесь они появятся, когда связь вернётся.</div>`;
+    } else if (ph === "closed" || !d.res) {
+      h += `<div class="sub">Приём участников закрыт. ${ph === "done" ? "Подводим итоги — загляни через минуту." : "Итоги — 15 декабря в 20:00 МСК."}</div>
+        ${mine ? `<div class="rf-me">Ты в розыгрыше: ${mine}</div>` : ""}${cnt ? `<div class="rf-t">${cnt[0].toUpperCase() + cnt.slice(1)}</div>` : ""}`;
+    } else {
+      h += `<div class="sub">Итоги розыгрыша среди новых покупателей курсов</div>` + Object.keys(COURSES).map((id) => {
+        const x = d.res.c[id], c = COURSES[id];
+        return `<div class="rf-w"><b>${c.icon} «${c.name}»</b>${x && x.win.length ? x.win.map((w) => `<span>${RAF_PLACE[w[0] - 1]} №${w[1]} <bdi>${esc(w[2])}</bdi> — ${rafPrize([w[3], w[4]])}</span>`).join("") : "<span>Участников не было</span>"}</div>`;
+      }).join("");
+      for (const p of d.prize || []) h += S.claimed.includes("a:" + p.r) ? `<div class="rf-me">Твой приз за ${p.place} место уже в игре ✅</div>`
+        : `<button class="btn big gl" data-act="rafPrize" data-v="${esc(p.r)}">🎁 Забрать приз за ${p.place} место: ${rafPrize([p.h, p.g])}</button>`;
+    }
+    const lbl = d && d.res ? "Правила, список участников и проверка честности" : d && d.list ? "Правила и список участников" : "Правила розыгрыша";
+    return h + `<div class="fine"><u data-act="rafRules">${lbl}</u></div></div>`;
+  }
+  function rafWinModal(p) {
+    SND.sfx("fanfare"); confetti(60);
+    modal(`<div class="ms"><div class="cap2"><span class="w">ТЫ</span><span class="p">ВЫИГРАЛА!</span></div>
+      <div class="mini-k">${A.klavaSVG(klavaOpts({ mood: "sparkle" }))}</div>
+      <div class="say"><b>КЛАВА:</b> Розыгрыш среди покупателей курса «${COURSES[p.c].name}» — у тебя ${p.place} место! Держи приз.</div>
+      <button class="btn big gl" data-act="rafPrize" data-v="${esc(p.r)}">🎁 Забрать ${rafPrize([p.h, p.g])}</button>
+      <button class="btn link" data-act="close">Потом — он ждёт во вкладке «Курсы»</button></div>`, "stripes");
+  }
+  function rafRules() {
+    const d = raf, list = d && d.list, res = d && d.res;
+    const L = (id) => ((list && list[id]) || []).map(([n, name]) => `<span>№${n} <bdi>${esc(name)}</bdi></span>`).join("") || "<span>никого</span>";
+    modal(`<div class="ms rf-rules"><div class="cap2"><span class="w">РОЗЫГРЫШ</span><span class="p">ПРАВИЛА</span></div>
+      <ol class="rf-ol">
+        <li>Участвует <b>первая покупка курса</b> «${COURSES.serial.name}» или «${COURSES.game.name}» в игре с 12 декабря 00:00 до 15 декабря 18:00 по Москве. Кто купил этот курс раньше, в его розыгрыше не участвует.</li>
+        <li>У каждого курса свой розыгрыш и свои призы. Купила оба курса — у тебя два номера.</li>
+        <li>Номер участника — по порядку покупки, его пришлёт бот. Покупка засчитывается, когда отметка о ней дошла до бота. Не было связи — игра отправит её при следующем запуске, успей до 18:00.</li>
+        <li>В 18:00 приём закрывается, и здесь появляется список участников: номер и имя, как в топе (кто нажал в топе «Скрыть меня» — будет «Игрок»). Автор выложит список в свой канал до итогов.</li>
+        <li>Победителей выбирает число <b>drand</b> раунда №${RAFFLE.round} — оно выйдет 15 декабря в 20:00 МСК. drand — публичный «маяк случайности»: новое число каждые 3 секунды, заранее его не знает никто, даже автор игры.</li>
+        <li>Для каждого участника считаем SHA-256 строки «число:курс:номер» (курс — serial или game). Чем меньше результат, тем выше место. Первые пятеро — победители: 1 место, 2 место, 3–5 места. Итог зависит только от списка и числа — проверить его может каждый.</li>
+        <li>Призы — ❤️ и 💎 в игре. Бот пришлёт кнопку «Забрать приз», а до 23 декабря приз ждёт и здесь, во вкладке «Курсы». Обменять призы на деньги или звёзды нельзя.</li>
+        <li>Розыгрыш проводит автор игры. Telegram и Instagram его не проводят и за него не отвечают.</li>
+      </ol>
+      ${list ? `<div class="rf-list"><b>Участники</b><div class="rf-names">🎬 ${L("serial")}</div><div class="rf-names">🎮 ${L("game")}</div></div>` : ""}
+      ${res ? `<div class="rf-list"><b>Число drand, раунд №${res.round}</b><div class="rf-hash">${esc(res.rnd)}</div>
+        <button class="btn big" data-act="rafCheck">🔍 Проверить итоги</button><div id="rfCheck" class="note"></div></div>` : ""}
+      <button class="btn link" data-act="close">Понятно</button></div>`);
+  }
+  // проверка: берём число прямо у drand (раунд из правил) и сами считаем места и призы по списку участников
+  async function rafCheck() {
+    const d = raf, say = (t) => { const e = $("rfCheck"); if (e) e.textContent = t; };
+    if (!d || !d.res || !d.list) return;
+    if (d.res.round !== RAFFLE.round) return say(`❌ Итоги посчитаны не по раунду №${RAFFLE.round} из правил`);
+    say("Спрашиваю число у drand…");
+    let rnd = "";
+    for (const host of ["https://api.drand.sh/", "https://drand.cloudflare.com/"]) {
+      try {
+        const r = await fetch(host + RAFFLE.chain + "/public/" + RAFFLE.round);
+        const j = r.ok ? await r.json() : null;
+        if (j && j.round === RAFFLE.round && /^[0-9a-f]{64}$/.test(j.randomness || "")) { rnd = j.randomness; break; }
+      } catch (e) { }
+    }
+    if (!rnd) return say("drand сейчас не отвечает — попробуй позже");
+    if (rnd !== d.res.rnd) return say("❌ Число drand не совпадает с числом в итогах");
+    const sha = async (x) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(x)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    let ok = true;
+    for (const id in COURSES) {
+      const x = d.res.c[id] || { n: 0, win: [] }, rows = [], P = RAFFLE.prizes[id];
+      for (const [n] of d.list[id] || []) rows.push([await sha(`${rnd}:${id}:${n}`), n]);
+      rows.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+      const want = rows.slice(0, 5).map((r, i) => [i + 1, r[1], ...P[Math.min(i, 2)]].join(":"));
+      const got = x.win.map((w) => [w[0], w[1], w[3], w[4]].join(":"));
+      if (want.join() !== got.join() || rows.length !== x.n) ok = false;
+    }
+    say(ok ? "✅ Всё сходится: число взято у drand, места и призы посчитаны по правилам" : "❌ Не сходится — напиши автору игры в боте: /paysupport");
   }
   function previewLevel(id, kind) {   // kind: "maldives" — сразу и без провала; "rush" — ускорить работу Зои
     const p = PROCS.find((x) => x.id === id);
@@ -2146,6 +2306,9 @@
         if ((S.tickets || 0) > 0 && S.lv[v] < 10) { S.tickets--; levelUp(v, "ticket"); } break;
       case "course": if (COURSES[v]) courseTap(v); break;
       case "courseGo": if (COURSES[v] && S.courses[v]) openCourse(v); break;
+      case "rafRules": rafRules(); break;
+      case "rafCheck": rafCheck(); break;
+      case "rafPrize": { const p = raf && (raf.prize || []).find((x) => x.r === v); if (p) { closeModal(); applyGift(p.tok); } break; }
       case "donate": if (TG) TG.openTelegramLink(DONATE); else window.open(DONATE, "_blank"); break;
       case "greet": openGreet(); break;
       case "hero": if (KC) KC.open(v); break;
@@ -2197,6 +2360,10 @@
     markDaily();
     markHungry();
     try { ch2Tick(); if (tab === "proc") updateCh2Card(); } catch (e) { console.error(e); }
+    const ph = rafPhase();
+    if (ph !== rafPh) { rafPh = ph; markWardrobe(); if (tab === "about") drawPanel(); }
+    else if (ph === "open") { const el = $("rfLeft"); if (el) el.textContent = rafLeft(); }
+    if (!rafWinShown && rafPrizeLeft().length && rafQuiet()) { rafWinShown = true; rafWinModal(rafPrizeLeft()[0]); }
   }, 500);
   // Жора иногда сам что-нибудь говорит
   setInterval(() => { if ($("modal").hidden && !inGame() && !document.hidden && Math.random() < 0.6) zhora(); }, 11000);

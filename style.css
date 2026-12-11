@@ -1070,3 +1070,22 @@ body.gs-on .scene * { animation-play-state: paused; }           /* во врем
 @keyframes klBlink { 0%, 95% { opacity: 0; } 95.6%, 98% { opacity: 1; } 98.6%, 100% { opacity: 0; } }
 @keyframes klBlink2 { 0%, 90% { opacity: 0; } 90.6%, 92.4% { opacity: 1; } 93%, 95% { opacity: 0; } 95.6%, 98% { opacity: 1; } 98.6%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .kl-live .kl-c { animation: none; } }
+
+/* розыгрыш 💎 и ❤️ среди новых покупателей курсов (вкладка «Курсы», окно покупки курса) */
+.card.raffle { background: linear-gradient(135deg, #FFF3C4, #FFE0F0 55%, #E9E2FF); border-color: var(--gold); }
+.card.raffle > b { font-size: 16px; }
+.rf-ps { display: flex; gap: 8px; margin-top: 8px; }
+.rf-p, .rf-w { flex: 1; min-width: 0; background: rgba(255, 255, 255, .78); border-radius: 12px; padding: 8px; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; }
+.rf-p b, .rf-w b { font-size: 12.5px; line-height: 1.25; }
+.rf-w { margin-top: 8px; }
+.rf-me { margin-top: 8px; font-weight: 800; color: var(--pink); font-size: 13.5px; }
+.rf-t { margin-top: 6px; font-size: 12.5px; color: var(--ink2); }
+.rf-fine { color: var(--pink); font-weight: 700; }
+.rf-ol { text-align: left; font-size: 13px; line-height: 1.35; padding-left: 20px; margin: 8px 0; }
+.rf-ol li { margin-bottom: 5px; }
+.rf-list { text-align: left; font-size: 12.5px; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 8px; margin-top: 8px; }
+.rf-list div { margin-top: 4px; }
+.rf-hash { font-family: ui-monospace, Menlo, monospace; font-size: 11px; word-break: break-all; color: var(--ink2); }
+.rf-nw { white-space: nowrap; }
+.rf-got { margin: 8px auto 0; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 7px 10px; font-weight: 800; font-size: 13.5px; color: var(--pink); text-align: center; }
+.rf-names span { display: inline-block; margin: 0 10px 2px 0; }
