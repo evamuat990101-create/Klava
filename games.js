@@ -410,13 +410,13 @@
     const W = area.clientWidth, dpr = window.devicePixelRatio || 1;
     const H = Math.max(300, Math.min(460, (area.clientHeight || 460) - 40));
     const GY = H - 38;                                       // линия земли
-    const KH = Math.round(H * 0.4), KW = Math.round(KH * 1004 / 2520), KX = Math.round(Math.max(24, W * 0.1));
+    const KH = Math.round(H * 0.4), KW = Math.round(KH * 1004 / 3110), KX = Math.round(Math.max(24, W * 0.1));
     const JH = Math.max(100, H * 0.3), AIR = 640;            // высота и время прыжка
     const GR = 8 * JH / (AIR * AIR), JV = 4 * JH / AIR;
     const A = window.KlavaArt;
     const me = A && api.opts ? A.klavaSVG(api.opts({ full: true, mood: "happy" })) : `<div style="font-size:${KH * 0.6}px">🏃‍♀️</div>`;
     area.innerHTML = `<div class="run" style="height:${H}px"><canvas></canvas>
-        <div class="run-k" style="left:${KX}px;width:${KW}px;height:${KH}px;bottom:${H - GY - Math.round(KH * 0.015)}px"><div class="run-in">${me}</div></div></div>
+        <div class="run-k" style="left:${KX}px;width:${KW}px;height:${KH}px;bottom:${H - GY - Math.round(KH * 0.018)}px"><div class="run-in">${me}</div></div></div>
       <div class="mg-tip">Нажимай на поле — Клава прыгает. Перепрыгивай препятствия, лови букеты 💐 и кольца 💍</div>`;
     const box = area.querySelector(".run"), cv = box.querySelector("canvas"), ctx = cv.getContext("2d"), kd = box.querySelector(".run-k");
     cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);

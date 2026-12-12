@@ -267,14 +267,101 @@
     else d = sparkle(0, 0, 16);
     return `<g transform="translate(${x} ${y}) rotate(${rot || 0}) scale(${(s || 40) / 40})">${d}</g>`;
   }
-  // кисть: свободные мазки, обрезанные по овалу лица
+  // кисть: свободные мазки, обрезанные по овалу лица. Мазок — { c: цвет, w: толщина, d: линия «M x,y L x,y …», b: вид кисти }.
+  // Без b — обычная кисть: так нарисованы все старые мазки, и выглядят они как раньше. Остальные виды (salon.js):
+  // soft — мягкая, как аэрограф; neon — неон со свечением; glit — блёстки; dots — точки; line — маркер с обводкой;
+  // heart, star — штамп сердечками и звёздочками. Блёстки и штампы не хранятся: рисунок каждый раз сам раскладывает их
+  // вдоль линии мазка, без случайности (у всех одинаково), поэтому сохранение не растёт. Мазок чужой Клавы из топа
+  // приходит после проверки строк, но толщину и число штампов тут всё равно ограничиваем — чтобы чужой рисунок не тормозил телефон.
   function paint(list, inner) {
     if (!list || !list.length) return "";
-    if (inner) return `<g opacity="0.88">` + list.map((p) => `<path d="${p.d}" fill="none" stroke="${p.c}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`).join("") + "</g>";
+    const cx = { n: 0, pat: {} };   // штампов на весь рисунок не больше 600; одинаковые узоры блёсток — один раз
+    const body = list.map((p) => paintOne(p, cx)).join("");
+    if (inner) return `<g opacity="0.88">` + body + "</g>";
     const id = "pc" + (++gid);
-    return `<clipPath id="${id}"><ellipse cx="392" cy="455" rx="262" ry="270"/></clipPath><g clip-path="url(#${id})" opacity="0.88">`
-      + list.map((p) => `<path d="${p.d}" fill="none" stroke="${p.c}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`).join("") + "</g>";
+    return `<clipPath id="${id}"><ellipse cx="392" cy="455" rx="262" ry="270"/></clipPath><g clip-path="url(#${id})" opacity="0.88">` + body + "</g>";
   }
+  const PAINT_HEX = /^#[0-9A-Fa-f]{6}$/;
+  function paintOne(p, cx) {
+    if (!p) return "";
+    const plain = `<path d="${p.d}" fill="none" stroke="${p.c}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const fx = typeof p.b === "string" && Object.prototype.hasOwnProperty.call(PAINT_FX, p.b) ? PAINT_FX[p.b] : null;
+    if (!fx || typeof p.d !== "string" || !PAINT_HEX.test(p.c)) return plain;
+    try {
+      const pts = paintPts(p.d);
+      return pts.length ? fx(p.d, p.c, Math.max(1, Math.min(64, Number(p.w) || 10)), pts, cx) : plain;
+    } catch (e) { return plain; }
+  }
+  const paintLine = (d, c, w, extra) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f1(w)}" stroke-linecap="round" stroke-linejoin="round"${extra ? " " + extra : ""}/>`;
+  function paintPts(d) {   // точки линии мазка (не больше 600)
+    const n = d.match(/-?\d+(?:\.\d+)?/g) || [], pts = [];
+    for (let i = 0; i + 1 < n.length && pts.length < 600; i += 2) pts.push([+n[i], +n[i + 1]]);
+    return pts;
+  }
+  // размытие для мягкой кисти и свечения неона: рамка фильтра — по самому мазку (у прямой линии нет высоты, «в процентах» её бы не было видно)
+  function paintBlur(pts, pad, sd) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const id = "pf" + (++gid), q = pad + sd * 3 + 2;
+    return [`<filter id="${id}" filterUnits="userSpaceOnUse" x="${Math.floor(x0 - q)}" y="${Math.floor(y0 - q)}" width="${Math.ceil(x1 - x0 + 2 * q)}" height="${Math.ceil(y1 - y0 + 2 * q)}">`
+      + `<feGaussianBlur stdDeviation="${f1(sd)}"/></filter>`, `filter="url(#${id})"`];
+  }
+  // блёстки: узор из крапинок цвета мазка (светлых, тёмных и белых), им «закрашена» линия; [x, y, r, оттенок] в долях клетки
+  const PAINT_GLIT = [[0.18, 0.22, 0.11, 0], [0.62, 0.14, 0.08, 1], [0.86, 0.46, 0.12, 2], [0.4, 0.5, 0.09, 3], [0.14, 0.74, 0.09, 1],
+    [0.7, 0.78, 0.11, 0], [0.47, 0.88, 0.06, 3], [0.9, 0.9, 0.06, 1], [0.3, 0.32, 0.05, 3], [0.62, 0.38, 0.05, 0]];
+  // штампы: сердечки или звёздочки на равном шаге вдоль линии; наклон у каждого свой, но всегда одинаковый для той же точки
+  function paintStamps(pts, c, w, cx, heart) {
+    const s = Math.max(4, w * 0.8), sw = f1(Math.max(1, s * 0.16));
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const max = Math.min(60, 600 - cx.n);
+    if (max < 1) return "";
+    const step = Math.max(s * 2.6, len / Math.max(1, max - 1)), at = [pts[0]];
+    let need = step;
+    for (let i = 1; i < pts.length && at.length < max; i++) {
+      let [x0, y0] = pts[i - 1], seg = Math.hypot(pts[i][0] - x0, pts[i][1] - y0);
+      const [x1, y1] = pts[i];
+      while (seg >= need && at.length < max) {
+        const t = need / seg; x0 += (x1 - x0) * t; y0 += (y1 - y0) * t; seg -= need; need = step;
+        at.push([x0, y0]);
+      }
+      need -= seg;
+    }
+    cx.n += at.length;
+    return at.map(([x, y]) => {
+      const k = Math.abs(Math.round(x * 7.3 + y * 3.1)), r = heart ? (k % 31) - 15 : k % 72;
+      const tr = `transform="rotate(${r} ${f1(x)} ${f1(y)})"`;
+      if (heart) return `<g ${tr}><path d="${heartD(x, y, s)}" fill="${c}" stroke="${OL}" stroke-width="${sw}" stroke-linejoin="round"/>`
+        + (s >= 7 ? E(f1(x - s * 0.48), f1(y - s * 0.42), f1(s * 0.24), f1(s * 0.15), "#FFFFFF", "none", 0, `opacity="0.75" transform="rotate(-35 ${f1(x - s * 0.48)} ${f1(y - s * 0.42)})"`) : "") + "</g>";
+      return `<path d="${star5D(x, y, s * 1.2, s * 0.55)}" fill="${c}" stroke="${OL}" stroke-width="${sw}" stroke-linejoin="round" ${tr}/>`;
+    }).join("");
+  }
+  const PAINT_FX = {
+    soft: (d, c, w, pts) => { const [f, a] = paintBlur(pts, w * 0.6, w * 0.38 + 0.6); return f + paintLine(d, c, w * 1.2, a + ' stroke-opacity="0.85"'); },
+    neon: (d, c, w, pts) => {
+      const [f, a] = paintBlur(pts, w * 1.2, w * 0.7 + 1.5);
+      return f + paintLine(d, c, w * 2.2, a) + paintLine(d, c, w) + paintLine(d, mix(c, "#FFFFFF", 0.65), Math.max(1, w * 0.42));
+    },
+    glit: (d, c, w, pts, cx) => {
+      const T = Math.max(7, Math.round(w * 0.9)), key = c + T;
+      let id = cx.pat[key], defs = "";
+      if (!id) {
+        id = cx.pat[key] = "pg" + (++gid);
+        const tone = [c, mix(c, "#FFFFFF", 0.55), shade(c, -0.3), "#FFFFFF"];
+        defs = `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${T}" height="${T}">`
+          + PAINT_GLIT.map(([x, y, r, t]) => `<circle cx="${f1(x * T)}" cy="${f1(y * T)}" r="${f1(r * T)}" fill="${tone[t]}"/>`).join("") + "</pattern>";
+      }
+      return defs + paintLine(d, c, w, 'stroke-opacity="0.38"') + paintLine(d, `url(#${id})`, w);
+    },
+    dots: (d, c, w) => paintLine(d, c, w, `stroke-dasharray="0.1 ${f1(w * 1.7 + 5)}"`),
+    line: (d, c, w) => {   // маркер с обводкой, как контуры у самой Клавы; у тёмного цвета обводка белая
+      const n = parseInt(c.slice(1), 16), dark = ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) < 70;
+      return paintLine(d, dark ? "#FFFFFF" : OL, w + Math.max(4, w * 0.4)) + paintLine(d, c, w);
+    },
+    heart: (d, c, w, pts, cx) => paintStamps(pts, c, w, cx, true),
+    star: (d, c, w, pts, cx) => paintStamps(pts, c, w, cx, false),
+  };
+  window.KlavaPaint = paint;   // для окна макияжа (salon.js): мазок, пока его рисуют пальцем, — тем же рисунком, что и сохранённый
 
   // ---------------- кожа ----------------
   const PIMPLES = [[330, 262], [468, 246], [206, 520], [588, 506], [350, 700], [446, 706], [560, 642]];
@@ -427,7 +514,7 @@
   }
   // длинные — из draw9.py
   function hairLongBack(c, d, l, wavy) {
-    const dd = "M 392,-14 C 610,-14 770,150 784,420 C 792,600 806,780 812,960 C 816,1040 826,1090 842,1140 L 806,1118 L 790,1150 L 760,1120 L 730,1152 L 700,1118 L 664,1140 L 640,1110 C 622,1000 618,900 616,800 C 600,880 470,910 392,910 C 314,910 184,880 168,800 C 166,900 162,1000 144,1110 L 120,1140 L 84,1118 L 54,1152 L 24,1120 L -6,1150 L -22,1118 L -58,1140 C -42,1090 -32,1040 -28,960 C -22,780 -8,600 0,420 C 14,150 174,-14 392,-14 Z";
+    const dd = "M 392,-14 C 610,-14 770,150 784,420 C 792,600 806,780 812,960 C 816,1040 826,1090 842,1140 L 806,1118 L 790,1150 L 760,1120 L 730,1152 L 700,1118 L 664,1140 L 640,1110 C 622,1000 618,900 616,800 C 610,960 480,1010 392,1010 C 304,1010 174,960 168,800 C 166,900 162,1000 144,1110 L 120,1140 L 84,1118 L 54,1152 L 24,1120 L -6,1150 L -22,1118 L -58,1140 C -42,1090 -32,1040 -28,960 C -22,780 -8,600 0,420 C 14,150 174,-14 392,-14 Z";
     let g = P(dd, c, OL, 9);
     const strands = wavy
       ? ["M 40,560 q 40,70 0,140 t 0,140 t 0,140 t -10,120", "M 110,640 q 36,60 0,120 t 0,120 t 0,120 t -6,90",
@@ -475,7 +562,12 @@
       def = `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="matrix" values="0 0 0 0 ${v(n >> 16)} 0 0 0 0 ${v((n >> 8) & 255)} 0 0 0 0 ${v(n & 255)} 0 0 0 1 0"/></filter>`;
       f = ` filter="url(#${id})"`;
     }
-    return `<g data-hair="1">${def}<image href="${SERIAL.back}" ${serialRect()}${f}/></g>`;
+    // за плечами поверх силуэта — те же пряди, отражённые и чуть темнее: у узкой фигуры между рукой и прядью
+    // виден силуэт, и без прядей он читался тёмным пятном
+    const t = hairTint(hc), dk = "hd" + (++gid);
+    def += `<filter id="${dk}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="0.8"/><feFuncG type="linear" slope="0.8"/><feFuncB type="linear" slope="0.8"/></feComponentTransfer></filter>`;
+    const mir = `<g transform="translate(784 0) scale(-1 1)">${t ? t.def : ""}<image href="${SERIAL.href}" ${serialRect()}${t ? ` filter="url(#${t.id})"` : ""}/></g>`;
+    return `<g data-hair="1">${def}<image href="${SERIAL.back}" ${serialRect()}${f}/><g filter="url(#${dk})">${mir}</g></g>`;
   }
   // свой цвет волос: картинка перекрашивается по яркости (тени и блики остаются), свой ягодный — без фильтра
   function hairTint(hc) {
@@ -503,188 +595,11 @@
     return `${def}<g data-hair="1"${m}>${t ? t.def : ""}<image href="${SERIAL.href}" ${serialRect()}${t ? ` filter="url(#${t.id})"` : ""}/></g>`;
   }
 
-  // ---------------- одежда (торс) ----------------
-  const BODY = "M 108,1320 L 142,975 Q 156,884 252,862 L 330,836 L 454,836 L 532,862 Q 628,884 642,975 L 676,1320 Z";
-  // полный рост (гардероб): кофта до подола HEM, руки с варежками, ноги, обувь — как на модели персонажа
-  const HEM = 1470, VIEW_FULL = "-110 -190 1004 2520";
-  const BODY_FULL = "M 94,1470 L 142,975 Q 156,884 252,862 L 330,836 L 454,836 L 532,862 Q 628,884 642,975 L 690,1470 Z";
-  // торс без рук: под платья и майки (руки тогда рисуются отдельно, тонкие)
-  const TORSO_FULL = "M 150,990 Q 156,884 252,862 L 330,836 L 454,836 L 532,862 Q 628,884 634,990 L 572,1080 L 580,1480 L 204,1480 L 212,1080 Z";
-  const LX = 292;   // центр левой ноги (правая — зеркально, 492)
-  function torso(kind, color, full) {
-    let g = "";
-    const B = full ? BODY_FULL : BODY, H = full ? HEM : 1320;
-    if (kind === "hoodie_dirty" || kind === "hoodie") {
-      const h = color || "#B9A3E6", hd = shade(h, -0.12);
-      g += P(B, h);
-      if (full) g += P("M 99,1418 L 685,1418 L 690,1470 L 94,1470 Z", hd, OL, 7);
-      g += P("M 292,842 Q 392,930 492,842 Q 470,880 392,890 Q 314,880 292,842 Z", hd);
-      g += P(full ? "M 255,1180 L 529,1180 L 552,1380 L 232,1380 Z" : "M 255,1180 L 529,1180 L 560,1320 L 224,1320 Z", hd, OL, 7);
-      for (const [x0, x1] of [[362, 352], [422, 432]]) g += P(`M ${x0},900 L ${x1},1010`, "none", OL, 12) + P(`M ${x0},900 L ${x1},1010`, "none", "#FFFFFF", 6);
-      const DINO = "#79C77A";
-      g += P("M 330,1110 Q 330,1060 380,1058 L 420,1058 Q 440,1030 468,1030 Q 500,1032 500,1062 Q 498,1086 470,1088 L 462,1112 Q 460,1132 440,1132 L 350,1132 Q 330,1132 330,1110 Z", DINO, OL, 6);
-      g += C(478, 1056, 5, OL, OL, 1);
-      for (const x of [360, 385, 410]) g += P(`M ${x},1060 L ${x + 10},1044 L ${x + 20},1060`, DINO, OL, 5);
-      g += P("M 330,1100 Q 300,1100 296,1080", "none", OL, 6);
-      if (kind === "hoodie_dirty") {
-        g += P("M 520,980 q 20,-18 38,0 q 16,14 -2,30 q -14,16 -34,4 q -16,-14 -2,-34 Z", "#E0473C", "none", 0);
-        g += C(566, 1020, 7, "#E0473C", "none", 0);
-        for (const [x, y] of [[300, 1000], [318, 1030], [470, 1160], [250, 1080], [520, 1120]]) g += C(x, y, 5, "#E2B35A", "none", 0);
-        for (const [x, y] of [[220, 880], [250, 870], [560, 878], [590, 890], [280, 900], [530, 870]]) g += C(x, y, 4, "#FFFFFF", "none", 0);
-      }
-      return g;
-    }
-    if (kind === "sweater") {
-      const s = color || "#F1E4C8", sd = shade(s, -0.14);
-      g += P(B, s);
-      g += P("M 300,842 Q 392,906 484,842", "none", sd, 14) + P("M 300,842 Q 392,906 484,842", "none", OL, 6);
-      for (const x of [250, 330, 454, 534])
-        g += P(`M ${x},960 q 16,28 0,56 t 0,56 t 0,56 t 0,56 t 0,56${full ? " t 0,56 t 0,56 t 0,56" : ""}`, "none", sd, 6);
-      g += full ? P("M 99,1418 L 685,1418 L 690,1470 L 94,1470 Z", sd, OL, 7) : P("M 128,1280 L 656,1280", "none", sd, 10);
-      return g;
-    }
-    if (kind === "blazer" || kind === "leather") {
-      const j = kind === "leather" ? "#2C2933" : (color || "#E9B9AE");
-      const jl = kind === "leather" ? "#47414F" : shade(j, 0.18);
-      g += P(B, j);
-      g += P(`M 330,836 L 454,836 L 454,${H} L 330,${H} Z`, "#FFFFFF", OL, 7);
-      g += P(`M 330,836 L 262,900 L 318,960 L 300,1000 L 342,1150 L 330,${H} L 300,${H} L 290,900 Z`, jl, OL, 7);
-      g += P(`M 454,836 L 522,900 L 466,960 L 484,1000 L 442,1150 L 454,${H} L 484,${H} L 494,900 Z`, jl, OL, 7);
-      if (kind === "leather") {
-        g += P("M 346,846 Q 392,930 438,846", "none", "#E8B931", 4);
-        g += P("M 392,920 C 378,904 362,916 392,946 C 422,916 406,904 392,920 Z", "#E8556F", OL, 4);
-        g += P("M 180,1200 L 262,1192", "none", "#C9C3D3", 6) + P("M 522,1192 L 604,1200", "none", "#C9C3D3", 6);
-      } else {
-        g += C(470, 1180, 9, shade(j, -0.25), OL, 4);
-      }
-      return g;
-    }
-    if (kind === "dress") {   // изумрудное платье с тонкими бретелями (этап 3 «Вау» из пака)
-      const dcol = color || "#1FA67A", dl = shade(dcol, 0.3);
-      g += P(full ? TORSO_FULL : BODY, SKIN);
-      g += P("M 250,870 L 262,1010", "none", OL, 12) + P("M 534,870 L 522,1010", "none", OL, 12);
-      if (full) {   // корсаж и пышная юбка до середины икры, как на модели «Вау»
-        g += P("M 58,1960 L 148,1296 L 168,1030 Q 250,970 330,1000 Q 392,1030 454,1000 Q 534,970 616,1030 L 636,1296 L 726,1960 Q 392,2004 58,1960 Z", dcol);
-        g += P("M 148,1296 Q 392,1318 636,1296", "none", OL, 7);
-        for (const [a, b] of [[[260, 1330], [196, 1950]], [[392, 1330], [392, 1984]], [[524, 1330], [588, 1950]]]) g += P(`M ${a} L ${b}`, "none", shade(dcol, -0.18), 6);
-        g += P("M 560,1360 Q 620,1640 654,1900", "none", dl, 10, 'opacity="0.7"');
-      } else g += P("M 140,1320 L 168,1030 Q 250,970 330,1000 Q 392,1030 454,1000 Q 534,970 616,1030 L 644,1320 Z", dcol);
-      g += P("M 230,1060 L 220,1300", "none", dl, 8) + P("M 560,1060 L 572,1300", "none", dl, 8);
-      return g;
-    }
-    if (kind === "sundress") {   // сарафан в цветочек
-      const c = color || "#A8D8F0", cd = shade(c, -0.15);
-      g += P(full ? TORSO_FULL : BODY, SKIN);
-      g += P("M 282,872 L 290,1010", "none", OL, 13) + P("M 282,872 L 290,1010", "none", c, 6);
-      g += P("M 502,872 L 494,1010", "none", OL, 13) + P("M 502,872 L 494,1010", "none", c, 6);
-      g += P(full ? "M 86,1880 L 136,1320 L 172,1010 Q 392,1036 612,1010 L 648,1320 L 698,1880 Q 392,1912 86,1880 Z" : "M 136,1320 L 172,1010 Q 392,1036 612,1010 L 648,1320 Z", c);
-      g += P("M 176,1050 Q 392,1078 608,1050", "none", cd, 6);
-      if (full) g += P("M 98,1820 Q 392,1856 686,1820", "none", cd, 6);
-      const fl = (x, y, col) => { let f = ""; for (let k = 0; k < 5; k++) { const a = k * 1.2566; f += C(x + 13 * Math.cos(a), y + 13 * Math.sin(a), 9, col, "none", 0); } return f + C(x, y, 7, "#FFD166", "none", 0); };
-      [[230, 1120], [330, 1210], [450, 1110], [550, 1200], [260, 1290], [400, 1300], [540, 1300], [390, 1160]]
-        .concat(full ? [[200, 1420], [320, 1480], [470, 1440], [600, 1500], [250, 1620], [400, 1640], [560, 1660], [170, 1760], [330, 1780], [480, 1790], [630, 1760]] : [])
-        .forEach(([x, y], i) => { g += fl(x, y, i % 2 ? "#FFFFFF" : "#FF9FC4"); });
-      return g;
-    }
-    if (kind === "polka") {   // ретро-платье в горошек с белым воротничком
-      const c = color || "#E84F5E";
-      // в полный рост: рукава до запястья, между ними юбка до колена
-      g += P(full ? "M 94,1470 L 142,975 Q 156,884 252,862 L 330,836 L 454,836 L 532,862 Q 628,884 642,975 L 690,1470 L 606,1470 L 676,1860 Q 392,1890 108,1860 L 178,1470 Z" : BODY, c);
-      if (full) g += P("M 196,1300 Q 392,1320 588,1300", "none", shade(c, -0.2), 7);
-      for (let y = 940, r = 0; y < (full ? 1860 : 1320); y += 62, r++)
-        for (let x = 170 + (r % 2) * 40; x < 640; x += 80) if (!full || y < 1450 || (x > 150 + (y - 1470) * 0.18 && x < 634 - (y - 1470) * 0.18)) g += C(x, y, 13, "#FFFFFF", "none", 0);
-      g += P("M 330,840 Q 268,880 300,930 Q 352,944 392,880 Z", "#FFFFFF", OL, 7);
-      g += P("M 454,840 Q 516,880 484,930 Q 432,944 392,880 Z", "#FFFFFF", OL, 7);
-      g += P("M 372,900 L 352,884 L 352,920 Z M 412,900 L 432,884 L 432,920 Z", c, OL, 5) + C(392, 902, 9, c, OL, 5);
-      return g;
-    }
-    if (kind === "offshoulder") {   // платье с открытыми плечами и воланом
-      const c = color || "#B79CF0", cl = shade(c, 0.35);
-      g += P(full ? TORSO_FULL : BODY, SKIN);
-      g += P(full ? "M 80,1880 L 124,1320 L 150,980 Q 392,1030 634,980 L 660,1320 L 704,1880 Q 392,1914 80,1880 Z" : "M 124,1320 L 150,980 Q 392,1030 634,980 L 660,1320 Z", c);
-      if (full) g += P("M 300,1340 L 270,1880 M 484,1340 L 514,1880", "none", shade(c, -0.15), 6);
-      g += P("M 142,960 q 30,40 62,8 q 30,40 62,8 q 30,40 62,8 q 30,40 63,8 q 30,40 63,8 q 30,40 62,8 q 30,40 62,8 q 30,40 62,8 L 650,1030 Q 392,1080 136,1030 Z", cl, OL, 7);
-      g += P("M 250,1120 L 240,1310", "none", shade(c, -0.15), 7) + P("M 534,1120 L 544,1310", "none", shade(c, -0.15), 7);
-      return g;
-    }
-    if (kind === "sequin") {   // вечернее платье с пайетками
-      const c = color || "#E8C15A", cl = shade(c, 0.45), cd = shade(c, -0.15);
-      g += P(full ? TORSO_FULL : BODY, SKIN);
-      g += P("M 262,880 L 300,1000", "none", OL, 11) + P("M 522,880 L 484,1000", "none", OL, 11);
-      // в полный рост — вечернее платье в пол, «русалка»
-      const D = full ? "M 96,2262 Q 196,2040 186,1700 L 146,1320 L 176,1010 Q 392,960 608,1010 L 638,1320 L 598,1700 Q 588,2040 688,2262 Q 392,2300 96,2262 Z" : "M 146,1320 L 176,1010 Q 392,960 608,1010 L 638,1320 Z";
-      g += P(D, c);
-      const id = "sq" + (++gid);
-      g += `<clipPath id="${id}"><path d="${D}"/></clipPath><g clip-path="url(#${id})">`;
-      for (let y = 1030, r = 0; y < (full ? 2290 : 1320); y += 34, r++)
-        for (let x = (full ? 90 : 190) + (r % 2) * 22; x < (full ? 700 : 600); x += 44) g += C(x, y, 8, (x + y) % 3 ? cl : cd, "none", 0);
-      g += `</g>` + P(D, "none");
-      g += sparkle(232, 1080, 18) + sparkle(540, 1170, 22) + sparkle(380, 1270, 14);
-      if (full) g += sparkle(250, 1700, 20) + sparkle(520, 1560, 16) + sparkle(420, 2050, 22) + sparkle(220, 2150, 14);
-      return g;
-    }
-    return P(BODY, "#CCCCCC");
-  }
-  const SKIN_OUTFITS = ["dress", "sundress", "offshoulder", "sequin"];
-
-
-  // ---------------- полный рост: руки, ноги, обувь ----------------
-  // Левая сторона рисуется как есть, правая — зеркально (MIRROR). Ноги стоят на «полу» y≈2292.
-  const DRESS_OUTFITS = ["dress", "sundress", "offshoulder", "sequin", "polka"];
-  const OUT_SLEEVE = { hoodie_dirty: ["#B9A3E6", -0.12], hoodie: ["#B9A3E6", -0.12], sweater: ["#F1E4C8", -0.14], blazer: ["#E9B9AE", 0], leather: ["#2C2933", 0], polka: ["#E84F5E", 0] };
-  // рука: "long" — рукав цвета c до запястья (cuff — манжета), "short" — короткий рукав, "none" — голая тонкая рука
-  function armL(sleeve, c, cuff) {
-    if (sleeve === "long") {
-      let g = P("M 142,975 L 98,1446 L 186,1446 L 224,1062", c);
-      if (cuff) g += P("M 101,1412 L 183,1412 L 186,1446 L 98,1446 Z", cuff, OL, 7);
-      return g;
-    }
-    let g = P("M 152,992 L 122,1446 L 176,1446 L 210,1082", SKIN);
-    if (sleeve === "short") g += P("M 150,980 L 132,1160 Q 172,1176 214,1168 L 222,1064", c);
-    return g;
-  }
-  // варежка: большой палец смотрит к телу
-  const HAND_L = () => E(184, 1482, 17, 24, SKIN) + P("M 104,1434 L 102,1500 Q 104,1556 144,1558 Q 184,1556 186,1500 L 184,1434 Z", SKIN)
-    + P("M 128,1534 Q 144,1542 160,1534", "none", SKIN_D, 5);
-  function arms(sleeve, c, cuff, full) {
-    const one = (full ? HAND_L() : "") + armL(sleeve, c, cuff);
-    return one + MIRROR(one);
-  }
-  // голые ноги от y до щиколотки
-  const LEGS = (y) => { const l = P(`M ${LX - 25},${y} L ${LX - 23},2236 L ${LX + 23},2236 L ${LX + 25},${y}`, SKIN); return l + MIRROR(l); };
-  // штаны по умолчанию: серые треники у «чучела», дальше голубые джинсы (как на модели персонажа)
-  function defaultPants(stage) {
-    const c = stage === 0 ? "#A8A4B4" : "#7FA6DA", d = shade(c, -0.14), l = shade(c, 0.28);
-    let g = P("M 196,1420 L 588,1420 L 594,2240 L 400,2240 L 392,1668 L 384,2240 L 190,2240 Z", c);
-    if (stage === 0) {
-      g += P("M 192,2196 L 384,2196 M 400,2196 L 592,2196", "none", d, 7) + P("M 392,1440 L 392,1560", "none", d, 6)
-        + P("M 360,1452 Q 352,1520 340,1540 M 424,1452 Q 432,1520 444,1540", "none", "#FFFFFF", 5) + E(300, 1820, 30, 16, d, "none", 0, 'opacity="0.5"');
-    } else {
-      g += P("M 236,1480 L 232,2228 M 548,1480 L 552,2228", "none", l, 6) + P("M 300,1700 L 298,2228 M 484,1700 L 486,2228", "none", d, 5);
-      g += P("M 214,1470 Q 258,1500 300,1470 M 484,1470 Q 526,1500 570,1470", "none", d, 5);
-    }
-    return g;
-  }
-  // обувь по умолчанию: тапки-зайцы → белые кеды → телесные туфли к платью
-  function sneakerL(c, sole, lace) {
-    return P("M 386,2292 L 384,2220 L 262,2214 Q 232,2216 226,2240 Q 190,2248 188,2272 L 190,2292 Z", c)
-      + P("M 190,2272 L 386,2272", "none", sole || "#D9D1DD", 9) + P("M 386,2292 L 190,2292", "none", OL, 9)
-      + P("M 246,2236 L 274,2232 M 252,2252 L 280,2248", "none", lace || OL, 5);
-  }
-  function bunnyL() {
-    return E(262, 2208, 15, 44, "#FFFFFF", OL, 7, 'transform="rotate(-12 262 2208)"') + E(262, 2210, 6, 28, "#FFB3C7", "none", 0, 'transform="rotate(-12 262 2208)"')
-      + E(318, 2206, 15, 44, "#FFFFFF", OL, 7, 'transform="rotate(10 318 2206)"') + E(318, 2208, 6, 28, "#FFB3C7", "none", 0, 'transform="rotate(10 318 2206)"')
-      + E(288, 2262, 104, 38, "#FFFFFF", OL, 8) + C(254, 2256, 6, OL, "none", 0) + C(318, 2256, 6, OL, "none", 0) + E(286, 2270, 9, 7, "#FF8FB3", "none", 0);
-  }
-  function heelL(c, deco) {   // лодочка на шпильке: носок наружу, каблук внутри (как на модели «Вау»), видна стопа
-    return P("M 316,2262 L 328,2304", "none", OL, 14) + P("M 316,2262 L 328,2304", "none", shade(c, -0.25), 6)
-      + P("M 269,2226 L 315,2226 L 324,2244 Q 296,2262 252,2258 Q 236,2252 252,2240 Z", SKIN)
-      + P("M 198,2292 Q 190,2266 222,2256 L 256,2248 Q 292,2266 320,2238 L 330,2240 L 330,2266 Q 300,2284 262,2292 Z", c) + (deco || "");
-  }
-  function defaultShoes(stage, dress) {
-    const one = stage === 0 ? bunnyL() : dress && stage >= 3 ? heelL("#E8B49A") : sneakerL("#FFFFFF");
-    return one + MIRROR(one);
-  }
+  // ---------------- тело и одежда ----------------
+  // Фигура в полный рост, руки с кистями, ноги, обувь и наряды этапов рисует body.js (window.KlavaBody) —
+  // по одной выкройке на всё, поэтому любая вещь садится по фигуре. body.js подключается раньше klava.js.
+  const KB = window.KlavaBody;
+  const VIEW_FULL = KB.VIEW_FULL;
 
   // ---------------- аксессуары ----------------
   function earrings(kind) {
@@ -1271,11 +1186,109 @@
     glitter: { up: 13, pk: 7, low: 20, col: "#E5507B", fx: "glitter" },
     pearl: { up: 13, pk: 7, low: 20, col: "#F7A8C8", fx: "pearl" },
   };
-  // L — форма губ (null — рот линией, как раньше), col — помада, ink — контур тёмный, как у всего лица
-  function mouthPose(pose, lv, gap, L, col, gloss, ink) {
-    const Q = POSE[pose] || POSE.smile, N = 24, k = Q.k || 1;
+  // ---------- зубы из бьюти-процедур (обновление 12.12) ----------
+  // Вариант заменяет свои зубы во всех позах рта, где их видно; уровень зубов и щербинка тогда не рисуются — зубы новые и ровные.
+  // Зубы стоят в пикселях от середины рта, а не в долях его ширины: в узком рту («о», поцелуй) они чуть уже и видно только передние.
+  // up — ширина верхних зубов от середины к уголку, len — их длина (доля обычной; у вампира третий — клык), tint — перелив
+  // у края зуба, ln — тонкая линия между зубами, lo — нижний ряд виден и в улыбке, grin — улыбка раскрыта чуть шире (на сколько px),
+  // spark — искорки у уголка рта, shine — перламутровые блики на передних зубах, braces — брекеты, fang — клыки
+  const TEETH_X = {
+    pearl: { up: [20, 17, 16, 14, 13, 13, 13], len: [1.15, 1.05, 1.1, 0.95, 0.88, 0.82, 0.78], tint: "#F5D3EA", ln: "#E3C3D9", canine: 1, spark: 1, grin: 6, shine: 1 },
+    veneers: { up: [21, 18, 16, 15, 14, 13, 13], len: [1, 0.97, 0.95, 0.92, 0.88, 0.85, 0.82], tint: "#D6E8FC", ln: "#C2D5EA", lo: 1, grin: 6, spark: 2 },
+    braces: { up: [19, 16, 15, 14, 13, 13, 13], len: [1, 0.93, 0.95, 0.88, 0.82, 0.78, 0.74], tint: "#F0E3EA", ln: "#D7C5CF", braces: 1, grin: 3 },
+    vamp: { up: [18, 15, 16, 14, 13, 13, 13], len: [0.68, 0.64, 1, 0.62, 0.6, 0.58, 0.56], tint: "#EBDDE7", ln: "#D2BFCA", fang: 1, grin: 6 },
+  };
+  const BRACE_C = ["#FF6FAE", "#3FCBA4", "#A07CFF", "#FFBE2E", "#52AEFF"];   // цветные резиночки на брекетах
+  const teethOf = (tk) => (tk && Object.prototype.hasOwnProperty.call(TEETH_X, tk) ? TEETH_X[tk] : null);
+  // зубы-вариант в раскрытом рту (рисуются внутри обрезки по рту, поэтому за губы не вылезают).
+  // c — мерки позы: X0 — середина, w — полширины рта, uY(x) и dY(x) — верхний и нижний край рта, h — обычная длина верхних зубов,
+  // low — длина нижних (0 — нижнего ряда не видно), sc — зубы уже в узком рту
+  function teethIn(X, c) {
+    const { X0, w, uY, dY, h, low, sc } = c, k = ++gid, gU = "tu" + k, gD = "td" + k, f = (n) => f1(n);
+    const Hl = (x) => dY(x) - uY(x);   // насколько раскрыт рот в этом месте
+    const st = `stroke="${X.ln}" stroke-width="2" stroke-linejoin="round"`;
+    // перелив: верх зуба белый, к краю — лёгкий оттенок (у нижних зубов — наоборот)
+    let s = `<linearGradient id="${gU}" x1="0" y1="0" x2="0" y2="1"><stop offset="0.5" stop-color="#FFFFFF"/><stop offset="1" stop-color="${X.tint}"/></linearGradient>`
+      + `<linearGradient id="${gD}" x1="0" y1="1" x2="0" y2="0"><stop offset="0.45" stop-color="#FFFFFF"/><stop offset="1" stop-color="${X.tint}"/></linearGradient>`;
+    // края зубов от середины к уголку: [от, до, номер]; зубы за уголком рта не нужны
+    const row = (ws) => { const r = []; let e = 0; for (let i = 0; i < ws.length && e < w + 2; i++) { r.push([e, e + ws[i] * sc, i]); e += ws[i] * sc; } return r; };
+    // нижний ряд — только передние зубы: по крутым бокам открытого рта (когда смеётся) зубы торчали бы «пилой»;
+    // в круглом рту («о», поцелуй) так же и верхний (upW), клыки вампира — всегда
+    const UP = row(X.up).filter(([a, b, i]) => (X.fang && i === 2) || (a + b) / 2 < w * (c.upW || 2)), DN = row([13, 12, 12, 12, 11, 11, 11, 11]).filter(([a, b]) => (a + b) / 2 < w * (c.loW || 0.85));
+    const both = (r) => { const o = []; for (const [a, b, i] of r.slice().reverse()) { o.push([X0 - b, X0 - a, i]); o.push([X0 + a, X0 + b, i]); } return o; };   // от уголков к середине: передние зубы поверх
+    // верхний зуб от xa до xb: свисает от края рта на la (слева) и lb (справа), углы скруглены; tip — кончик клыка острее
+    const upD = (xa, xb, la, lb, tip) => {
+      const ya = uY(xa) + la, yb = uY(xb) + lb, top = Math.min(uY(xa), uY(xb)) - 14, xm = (xa + xb) / 2, ym = uY(xm) + (la + lb) / 2;
+      const r = Math.min(4.5, (xb - xa) * 0.3, Math.min(la, lb) * 0.45);
+      return tip
+        ? `M ${f(xa)},${f(top)} L ${f(xa)},${f(ya - r)} Q ${f(xa)},${f(ya)} ${f(xa + r)},${f(ya + 0.5)} L ${f(xm)},${f(ym + tip)} L ${f(xb - r)},${f(yb + 0.5)} Q ${f(xb)},${f(yb)} ${f(xb)},${f(yb - r)} L ${f(xb)},${f(top)} Z`
+        : `M ${f(xa)},${f(top)} L ${f(xa)},${f(ya - r)} Q ${f(xa)},${f(ya)} ${f(xa + r)},${f(ya)} Q ${f(xm)},${f(ym + 1.4)} ${f(xb - r)},${f(yb)} Q ${f(xb)},${f(yb)} ${f(xb)},${f(yb - r)} L ${f(xb)},${f(top)} Z`;
+    };
+    // длина нижних и верхних зубов в этом месте: оба ряда помещаются в рот, между ними тонкая тёмная щёлочка
+    const loL = (x) => (low ? Math.min(low, Hl(x) * 0.36) : 0);
+    const upL = (x, i) => { const L0 = h * (X.len[i] || 0.7); return low ? Math.min(L0, Hl(x) * 0.58) : L0; };
+    // нижний зуб стоит поперёк нижнего края рта (на крутом краю, когда смеётся, — с наклоном), верх скруглён
+    const dnAt = (xa, xb) => { const xm = (xa + xb) / 2; return [xm, dY(xm), Math.atan2(dY(xb) - dY(xa), xb - xa) * 180 / Math.PI]; };
+    const dnD = (xa, xb) => {
+      const [xm, y, ang] = dnAt(xa, xb), L = loL(xm), hw = (xb - xa) / 2, r = Math.min(4, hw * 0.6, L * 0.45);
+      return `<path d="M ${f(-hw)},14 L ${f(-hw)},${f(r - L)} Q ${f(-hw)},${f(-L)} ${f(r - hw)},${f(-L)} Q 0,${f(-L - 1.2)} ${f(hw - r)},${f(-L)} Q ${f(hw)},${f(-L)} ${f(hw)},${f(r - L)} L ${f(hw)},14 Z" `
+        + `transform="translate(${f(xm)} ${f(y)}) rotate(${ang.toFixed(1)})" fill="url(#${gD})" ${st}/>`;
+    };
+    if (low) for (const [xa, xb] of both(DN)) s += dnD(xa, xb);
+    const fangs = [];
+    for (const [xa, xb, i] of both(UP)) {
+      if (X.fang && i === 2) { fangs.push([xa, xb]); continue; }
+      s += `<path d="${upD(xa, xb, upL(xa, i), upL(xb, i), X.canine && i === 2 ? 3.2 : 0)}" fill="url(#${gU})" ${st}/>`;
+      if (X.shine && i <= 1) {   // блик-перламутр на четырёх передних зубах (на коротких — не помещается)
+        const L = Math.min(upL(xa, i), upL(xb, i)), x = xa + (xb - xa) * 0.3, y = uY(x) + L * 0.6;
+        if (L > 7) s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(1.7 * sc)}" ry="${f(Math.min(3.4 * sc, L * 0.2))}" fill="#FFFFFF" opacity="0.95"/>`;
+      }
+    }
+    // клыки вампира: шире у десны, длинные и острые; в узком рту — ближе к середине, чтобы их было видно
+    for (const [xa0, xb0] of fangs) {
+      const side = xa0 < X0 ? -1 : 1, d = Math.min(Math.abs((xa0 + xb0) / 2 - X0), w * 0.55), hw = (xb0 - xa0) / 2 + 1.5 * sc;
+      const xm = X0 + side * d, xa = xm - hw, xb = xm + hw, len = Math.max(4, Math.min(h * 1.75, Hl(xm) - 2.5));
+      const yt = uY(xm) + len, top = Math.min(uY(xa), uY(xb)) - 14, ya = uY(xa) + len * 0.3, yb = uY(xb) + len * 0.3;
+      s += `<path d="M ${f(xa)},${f(top)} L ${f(xa)},${f(ya)} Q ${f(xa + hw * 0.15)},${f(yt - len * 0.22)} ${f(xm)},${f(yt)} Q ${f(xb - hw * 0.15)},${f(yt - len * 0.22)} ${f(xb)},${f(yb)} L ${f(xb)},${f(top)} Z" fill="url(#${gU})" ${st}/>`;
+      if (len > 12) c.tip = [xm, yt];   // кончик клыка (последний — правый): на нём искорка
+    }
+    // брекеты: на каждом зубе замочек с цветной резиночкой, через все — дуга; в нижнем ряду (когда смеётся) — тоже
+    if (X.braces) {
+      // at(xa, xb, i) → [x, y, наклон] середины зуба: там замочек
+      const brace = (list, at, bw, sh) => {
+        let locks = "", wire = [];
+        list.filter(([xa, xb]) => Math.abs((xa + xb) / 2 - X0) < w * 0.8).sort((p, q) => p[0] - q[0]).forEach(([xa, xb, i]) => {
+          const [x, y, ang] = at(xa, xb, i), b = Math.min(bw, (xb - xa) * 0.5), cc = BRACE_C[(i + (x < X0 ? 0 : 2)) % BRACE_C.length];
+          if (Hl(x) < b * 1.6) return;
+          wire.push([x, y]);
+          const lock = `<rect x="${f(-b / 2 - 2)}" y="${f(-b / 2 - 2)}" width="${f(b + 4)}" height="${f(b + 4)}" rx="${f(b * 0.45)}" fill="${cc}" stroke="${shade(cc, -0.35)}" stroke-width="1.4"/>`
+            + `<rect x="${f(-b / 2)}" y="${f(-b / 2)}" width="${f(b)}" height="${f(b)}" rx="1.6" fill="#EEF2F6" stroke="#8E99A6" stroke-width="1.2"/>`;
+          locks += `<g transform="translate(${f(x)} ${f(y)})${Math.abs(ang) > 2 ? ` rotate(${ang.toFixed(1)})` : ""}">${lock}</g>`;
+        });
+        if (wire.length < 2) return locks;
+        const wd = smoothOpen([[wire[0][0] - 8, wire[0][1] + sh], ...wire, [wire[wire.length - 1][0] + 8, wire[wire.length - 1][1] + sh]]);
+        return locks + P(wd, "none", "#7F8B98", 3.2) + P(wd, "none", "#E4E9EE", 1.3, 'transform="translate(0 -0.6)"');
+      };
+      s += brace(both(UP), (xa, xb, i) => { const x = (xa + xb) / 2; return [x, uY(x) + upL(x, i) * 0.5, 0]; }, 7.5, -1.5);
+      if (low >= 8) s += brace(both(DN), (xa, xb) => { const [x, y, ang] = dnAt(xa, xb), r = ang * Math.PI / 180, L = loL(x) / 2; return [x + L * Math.sin(r), y - L * Math.cos(r), ang]; }, 5.5, 1.5);
+    }
+    return s;
+  }
+  // клыки вампира в закрытом рту: кончики чуть выглядывают из-под верхней губы (рисуются до верхней губы и линии рта)
+  function fangTips(xs, yOf, sc, line) {
+    let s = "";
+    for (const x of xs) {   // контур только по бокам: верх клыка прячется под линией рта, без «ступенек» над ней
+      const y = yOf(x), hw = 6 * sc, len = 15 * sc;
+      const d = `M ${f1(x - hw)},${f1(y)} Q ${f1(x - hw * 0.75)},${f1(y + len * 0.5)} ${f1(x)},${f1(y + len)} Q ${f1(x + hw * 0.75)},${f1(y + len * 0.5)} ${f1(x + hw)},${f1(y)}`;
+      s += `<path d="${d} L ${f1(x + hw)},${f1(y - 3)} L ${f1(x - hw)},${f1(y - 3)} Z" fill="#FFFFFF"/>` + P(d, "none", line, 3);
+    }
+    return s;
+  }
+  // L — форма губ (null — рот линией, как раньше), col — помада, ink — контур тёмный, как у всего лица; tk — зубы из бьюти-процедур
+  function mouthPose(pose, lv, gap, L, col, gloss, ink, tk) {
+    const Q = POSE[pose] || POSE.smile, N = 24, k = Q.k || 1, TX = teethOf(tk);
     const w = Q.w * (L && L.wk ? 1 + (L.wk - 1) * (Q.ring ? 0.3 : 1) : 1), X0 = 392 + (Q.dx || 0);
-    const lift = Q.lift || 0, skew = Q.skew || 0, oU = Q.oU || 0, oD = Q.oD || 0, pp = Q.p || 0.9, open = oU + oD > 2;
+    const lift = Q.lift || 0, skew = Q.skew || 0, oU = Q.oU || 0, oD = (Q.oD || 0) + (TX && TX.grin && pose === "smile" ? TX.grin : 0), pp = Q.p || 0.9, open = oU + oD > 2;
     const T = Array.from({ length: N + 1 }, (_, i) => -1 + 2 * i / N);
     const S = (t) => Q.y - lift * t * t - skew * t, bl = (t) => Math.pow(Math.max(0, 1 - t * t), pp);
     const U = T.map((t) => [X0 + w * t, S(t) - oU * bl(t)]), D = T.map((t) => [X0 + w * t, S(t) + oD * bl(t)]);
@@ -1298,18 +1311,29 @@
       upLip = join(UO, rev(U));
       g += `<path d="${join(D, rev(DO))}" fill="${fill}" stroke="${line}" stroke-width="${lw}" stroke-linejoin="round"/>`;   // нижняя губа
     }
-    // зубы: до 5 уровня — два передних «лопатками», дальше — ровный ряд (на 10 уровне — белоснежный)
-    const bucks = lv <= 5, tw = gap ? 39 : 43, th0 = lv <= 2 ? 56 : 46, tc = lv <= 2 ? TEETH_Y : TEETH_W;
+    // зубы: до 5 уровня — два передних «лопатками», дальше — ровный ряд (на 10 уровне — белоснежный); зубы из бьюти-процедур — вместо них
+    const bucks = lv <= 5 && !TX, tw = gap ? 39 : 43, th0 = lv <= 2 ? 56 : 46, tc = lv <= 2 ? TEETH_Y : TEETH_W;
     const bucksAt = (y, h, sc) => {   // в маленьком рту зубы меньше
       const r = `<rect x="${f1(X0 - 43)}" y="${f1(y)}" width="${tw}" height="${f1(h)}" rx="10" fill="${tc}" stroke="${OL}" stroke-width="6"/>`
         + `<rect x="${f1(X0 + (gap ? 4 : 0))}" y="${f1(y)}" width="${tw}" height="${f1(h)}" rx="10" fill="${tc}" stroke="${OL}" stroke-width="6"/>`;
       return sc < 0.99 ? `<g transform="translate(${f1(X0)} ${f1(y)}) scale(${sc.toFixed(2)}) translate(${f1(-X0)} ${f1(-y)})">${r}</g>` : r;
     }, bsc = Math.min(1, (w + 14) / 86);
+    if (TX && !L && pose === "smile") {   // спокойная улыбка без формы губ: розовая нижняя губа и тень, как у своей голливудской улыбки
+      const yb = S(0) + oD;
+      g += E(X0 + 2, f1(yb + 23), 24, 6, "#E9B497", "none", 0, 'opacity="0.45"') + `<path d="M ${X0 - 44},${f1(yb - 3)} Q ${X0 + 2},${f1(yb + 37)} ${X0 + 46},${f1(yb - 3)} Z" fill="#F3A3AC" opacity="0.9"/>`;
+    }
+    let tipAt = null;   // кончик клыка вампира (для искорки)
     if (open) {
       const id = "mo" + (++gid), H = oU + oD, yT = Math.min(...U.map((p) => p[1]));
       let s = `<rect x="${f1(X0 - w - 8)}" y="${f1(yT - 8)}" width="${f1(2 * w + 16)}" height="${f1(H + 70)}" fill="${MOUTH}"/>`
         + E(X0, f1(S(0) + oD * 0.86), f1(w * 0.52), f1(H * 0.34), TONGUE, "none", 0);
-      if (!bucks) {
+      if (TX) {   // зубы из бьюти-процедур: нижний ряд виден, когда смеётся (у виниров — и в улыбке)
+        const tOf = (x) => Math.max(-1, Math.min(1, (x - X0) / w));
+        const tm = { X0, w, uY: (x) => S(tOf(x)) - oU * bl(tOf(x)), dY: (x) => S(tOf(x)) + oD * bl(tOf(x)),
+          h: Math.min(16, H * (pose === "laugh" ? 0.3 : pose === "o" ? 0.2 : 0.62)), low: pose === "laugh" ? 10 : TX.lo && pose === "smile" ? 9 : 0,
+          loW: pose === "laugh" ? 0.6 : 0.85, upW: Q.ring ? 0.72 : 0, sc: Math.min(1, (w + 24) / 100) };
+        s += teethIn(TX, tm); tipAt = tm.tip || null;
+      } else if (!bucks) {
         const h = Math.min(16, H * (pose === "laugh" ? 0.3 : pose === "o" ? 0.2 : 0.62)), TB = U.map(([x, y]) => [x, y + h]);
         s += `<path d="${join(U, rev(TB))}" fill="#FFFFFF"/>`;
         for (const t of [-0.62, -0.4, -0.18, 0.18, 0.4, 0.62]) { const x = X0 + w * t, y = S(t) - oU * bl(t); s += P(`M ${f1(x)},${f1(y - 2)} L ${f1(x)},${f1(y + h)}`, "none", lv >= 10 ? "#E5DAE2" : OL, lv >= 10 ? 2.2 : 3.5); }
@@ -1317,6 +1341,9 @@
         if (gap) s += `<rect x="${X0 - 4}" y="${f1(S(0) - oU - 4)}" width="8" height="${f1(h + 4)}" fill="${MOUTH}"/>`;
       } else s += bucksAt(S(0) - oU * bl(0) - 8, th0 * Math.min(1, 0.4 + H / 80), pose === "o" ? 0.6 : bsc);
       g += `<clipPath id="${id}"><path d="${mouthD}"/></clipPath><g clip-path="url(#${id})">${s}</g>`;
+    } else if (TX && TX.fang) {   // рот закрыт — клыки вампира чуть выглядывают у уголков
+      const d = Math.min(40, w * 0.48);
+      g += fangTips([X0 - d, X0 + d], (x) => S((x - X0) / w), Math.min(1, (w + 40) / 110), L && !ink ? shade(base, -0.5) : OL);
     } else if (bucks) g += bucksAt(S(0) - 8, th0, bsc);
     if (L) g += `<path d="${upLip}" fill="${fill}" stroke="${line}" stroke-width="${lw}" stroke-linejoin="round"/>`;   // верхняя губа
     if (open) g += `<path d="${mouthD}" fill="none" stroke="${L && !ink ? shade(base, -0.55) : OL}" stroke-width="${L ? (ink ? 6 : 4) : 9}" stroke-linejoin="round"/>`;
@@ -1340,16 +1367,22 @@
       if (L.fx === "pearl") g += C(f1(xL - 6), f1(yL - 1), 3, "#FFFFFF", "none", 0) + star4(X0 + w + 14, S(1) - 12, 8, "#FFFFFF", `stroke="${OL}" stroke-width="2.2"`);
       if (L.fx === "heart") g += `<path d="${heartD(X0 + w + 16, S(1) - 10, 8)}" fill="#FF5C93" stroke="${OL}" stroke-width="2.6"/>`;
     }
-    if (lv >= 10 && pose === "smile") g += sparkle(+f1(X0 + w + 20), +f1(S(1) - 6), 18);   // фирменная искорка голливудской улыбки
+    if (pose === "smile" && (TX ? TX.spark : lv >= 10)) {   // фирменная искорка голливудской улыбки; у виниров — ещё одна
+      g += sparkle(+f1(X0 + w + 20), +f1(S(1) - 6), 18);
+      if (TX && TX.spark > 1) g += star4(X0 - w - 16, S(-1) - 16, 10, "#FFFFFF", `stroke="${OL}" stroke-width="3.5"`);
+    }
+    // клык блеснул (искорка рядом с кончиком); у блеска для губ своя искорка на том же месте — тогда без неё
+    if (tipAt && (pose === "smile" || pose === "laugh") && !(L && (gloss || L.fx === "glossy"))) g += star4(tipAt[0] + 10, tipAt[1] - 5, 6, "#FFFFFF", `stroke="${OL}" stroke-width="2"`);
     return g;
   }
   // рот по выражению лица: спокойный — как раньше (по уровню зубов, помада поверх), остальные — позы с губами
   function mouthArt(o, m, pose) {
     const L = LIP_X[o.lipShape] && o.lipShape !== "paint" ? LIP_X[o.lipShape] : null, lv = o.teethLv || 0;
-    if (pose === "rest" && !L) return mouth(lv, o.gap, null) + (m.lips || m.gloss ? lips(lv, m.lips, m.gloss) : "");
+    const tk = teethOf(o.teethShape) ? o.teethShape : "";   // зубы из бьюти-процедур рисуются только в позах (и в спокойной улыбке)
+    if (pose === "rest" && !L && !tk) return mouth(lv, o.gap, null) + (m.lips || m.gloss ? lips(lv, m.lips, m.gloss) : "");
     const Lp = L || (m.lips ? LIP_X.paint : m.gloss || pose === "kiss" ? LIP_X.natural : null);
     const ink = !L && !m.lips && !m.gloss;   // без формы губ и помады — контур тёмный, как у всего лица
-    return mouthPose(pose === "rest" ? "smile" : pose, lv, o.gap, Lp, m.lips || (ink && pose === "kiss" ? "#F49AAE" : null), m.gloss, ink);
+    return mouthPose(pose === "rest" ? "smile" : pose, lv, o.gap, Lp, m.lips || (ink && pose === "kiss" ? "#F49AAE" : null), m.gloss, ink, tk);
   }
 
   // ---------- причёски из бьюти-процедур ----------
@@ -1367,20 +1400,6 @@
       const u = (want - L[i - 1]) / ((L[i] - L[i - 1]) || 1), a = pts[i - 1], b = pts[i];
       return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.atan2(b[1] - a[1], b[0] - a[0])];
     } };
-  }
-  // коса: звенья-«колоски» вдоль оси, по очереди влево и вправо
-  function braid(pts, w0, w1, c, d, l, n) {
-    const ax = along(pts), seg = ax.tot / n;
-    let g = "";
-    for (let k = 0; k < n; k++) {
-      const t = (k + 0.5) / n, [x, y, a] = ax.at(t), w = w0 + (w1 - w0) * t, side = k % 2 ? 1 : -1;
-      const cx = x - Math.sin(a) * side * w * 0.17, cy = y + Math.cos(a) * side * w * 0.17;
-      const rot = a * 180 / Math.PI - 90 + side * 40, rx = w * 0.36, ry = Math.min(seg * 1.2, w * 0.78);
-      g += `<g transform="translate(${f1(cx)} ${f1(cy)}) rotate(${f1(rot)})">` + E(0, 0, f1(rx), f1(ry), c, OL, 5)
-        + P(`M ${f1(-rx * 0.35)},${f1(-ry * 0.6)} Q ${f1(rx * 0.25)},0 ${f1(-rx * 0.1)},${f1(ry * 0.6)}`, "none", d, 4)
-        + P(`M ${f1(rx * 0.1)},${f1(-ry * 0.55)} Q ${f1(rx * 0.45)},${f1(-ry * 0.2)} ${f1(rx * 0.35)},${f1(ry * 0.1)}`, "none", l, 5, 'opacity="0.8"') + `</g>`;
-    }
-    return g;
   }
   // цветочки для причёсок: ромашка, розочка, незабудка, листик
   const daisy = (x, y, s) => { let g = ""; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g += E(f1(x + Math.cos(a) * s * 0.62), f1(y + Math.sin(a) * s * 0.62), f1(s * 0.42), f1(s * 0.24), "#FFFFFF", OL, 3, `transform="rotate(${f1(a * 180 / Math.PI)} ${f1(x + Math.cos(a) * s * 0.62)} ${f1(y + Math.sin(a) * s * 0.62)})"`); } return g + C(x, y, f1(s * 0.34), "#FFD166", OL, 3); };
@@ -1420,7 +1439,6 @@
   }
   const ring = (x, y, r, n) => Array.from({ length: n }, (_, i) => [x + Math.cos(i * 2 * Math.PI / n) * r, y + Math.sin(i * 2 * Math.PI / n) * r]);
   const scrunchie = (x, y, r, c) => P(bumpy(ring(x, y, r, 9), 0.32), c, OL, 5) + C(x, y, r * 0.42, shade(c, -0.18), "none", 0) + P(`M ${f1(x - r * 0.6)},${f1(y - r * 0.55)} Q ${x},${f1(y - r * 0.95)} ${f1(x + r * 0.6)},${f1(y - r * 0.55)}`, "none", "#FFFFFF", 4, 'opacity="0.7"');
-  const curl = (x, y, r, col, w) => P(`M ${f1(x - r)},${f1(y)} A ${f1(r)} ${f1(r)} 0 1 1 ${f1(x)},${f1(y + r)} A ${f1(r * 0.55)} ${f1(r * 0.55)} 0 1 1 ${f1(x + r * 0.2)},${f1(y)}`, "none", col, w || 5);
   // длинные прямые волосы за плечами со спины — как у «Длинных»: сплошной занавес
   function longBackView(c, d, l, wavy) {
     let hb = hairLongBack(c, d, l, wavy);
@@ -1430,31 +1448,6 @@
     return hb + P("M 250,150 Q 392,96 534,150", "none", l, 16) + P("M 300,210 Q 392,180 484,210", "none", l, 10);
   }
 
-  // локон-спиралька (пружинка): лента витками — светлые полосы спереди, тёмные сзади, книзу уже.
-  // x, y — верх локона, len — длина, w0/w1 — ширина вверху и внизу, n — витков, sway — куда отклоняется низ
-  function ringlet(x, y, len, w0, w1, n, c, d, l, sway) {
-    const h = len / n, sw = sway || 0;
-    let back = "", front = "";
-    for (let k = 0; k < n; k++) {
-      const t = (k + 0.5) / n, w = w0 + (w1 - w0) * t, cx = x + sw * t * t, xl = cx - w / 2, xr = cx + w / 2;
-      const y0 = y + k * h, ym = y0 + h / 2, y1 = y0 + h, q = h * 0.3, b = w * 0.1;
-      // спереди: от левого края (y0…ym) к правому (ym…y1)
-      front += P(`M ${f1(xl)},${f1(y0)} C ${f1(xl)},${f1(y0 + q)} ${f1(xr)},${f1(ym - q)} ${f1(xr)},${f1(ym)} C ${f1(xr + b)},${f1(ym + h * 0.12)} ${f1(xr + b)},${f1(y1 - h * 0.12)} ${f1(xr)},${f1(y1)}`
-        + ` C ${f1(xr)},${f1(y1 - q)} ${f1(xl)},${f1(ym + q)} ${f1(xl)},${f1(ym)} C ${f1(xl - b)},${f1(ym - h * 0.12)} ${f1(xl - b)},${f1(y0 + h * 0.12)} ${f1(xl)},${f1(y0)} Z`, c, OL, 6);
-      front += P(`M ${f1(xl + w * 0.2)},${f1(y0 + h * 0.2)} C ${f1(xl + w * 0.36)},${f1(y0 + h * 0.3)} ${f1(cx + w * 0.06)},${f1(ym - h * 0.12)} ${f1(cx + w * 0.22)},${f1(ym - h * 0.02)}`, "none", "#FFFFFF", 7, 'opacity="0.45"');
-      if (k < n - 1) {   // сзади: от правого края (ym…y1) к левому (y1…y1+h/2)
-        const w2 = w0 + (w1 - w0) * (k + 1.5) / n, cx2 = x + sw * ((k + 1.5) / n) ** 2, xl2 = cx2 - w2 / 2;
-        back += P(`M ${f1(xr)},${f1(ym)} C ${f1(xr)},${f1(ym + q)} ${f1(xl2)},${f1(y1 - q)} ${f1(xl2)},${f1(y1)} L ${f1(xl2)},${f1(y1 + h / 2)}`
-          + ` C ${f1(xl2)},${f1(y1 + h / 2 - q)} ${f1(xr)},${f1(y1 + q)} ${f1(xr)},${f1(y1)} Z`, d, OL, 6);
-      }
-    }
-    // кончик: маленький завиток
-    const xe = x + sw, ye = y + len, we = w1;
-    return back + front + P(`M ${f1(xe + we * 0.45)},${f1(ye - h * 0.1)} Q ${f1(xe + we * 0.3)},${f1(ye + h * 0.45)} ${f1(xe - we * 0.15)},${f1(ye + h * 0.38)} Q ${f1(xe + we * 0.12)},${f1(ye + h * 0.28)} ${f1(xe + we * 0.05)},${f1(ye + h * 0.05)} Z`, c, OL, 5);
-  }
-  // кудри сзади: объём за головой и плечами
-  const CURLS_BACK = [[392, -10], [530, 0], [640, 50], [716, 150], [752, 290], [776, 400], [830, 560], [830, 760], [770, 880], [640, 900], [392, 880],
-    [144, 900], [14, 880], [-46, 760], [-46, 560], [8, 400], [32, 290], [68, 150], [144, 50], [254, 0]];
   // два пучка на макушке: закрученные пряди и блик
   const odangoBuns = (c, d, l) => [[196, 40], [588, 40]].map(([x, y]) => C(x, y, 92, c, OL, 9)
     + P(`M ${x - 62},${y - 18} Q ${x - 20},${y - 86} ${x + 46},${y - 50} Q ${x + 84},${y - 10} ${x + 50},${y + 40}`, "none", d, 7)
@@ -1472,140 +1465,293 @@
   // волосы из сериала со спины — как в klavaBackSVG (там нет спины Клавы из сериала: прямые длинные того же цвета)
   const serialBackView = (c, d, l) => `<g transform="translate(392 -14) scale(1.05 1.215) translate(-392 14)">${longBackView(c, d, l, false)}</g>`;
 
+  // >>> причёски с фото: помощники
+  // Причёски с фото (12.12) собраны из прядей: прядь — замкнутый контур вдоль плавной оси, к кончику сужается в остриё
+  // и может виться волной. Пряди за спиной (back) темнее и дают объём, передние лежат на плечах, «шапочка» сверху прячет их корни.
+  // Почти всё рисуется для левой половины и отражается вокруг x = 392.
+  const mirP = (pts) => pts.map(([x, y]) => [784 - x, y]);
+  const both = (s) => s + MIRROR(s);
+  const poly = (pts) => "M " + pts.map((p) => f1(p[0]) + "," + f1(p[1])).join(" L ");
+  // плавная линия через точки (Catmull-Rom) → частые точки
+  function crPts(pts, k) {
+    const out = [], n = pts.length;
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, n - 1)];
+      for (let j = 0; j < k; j++) {
+        const t = j / k, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map((q) => 0.5 * (2 * p1[q] + (p2[q] - p0[q]) * t + (2 * p0[q] - 5 * p1[q] + 4 * p2[q] - p3[q]) * t2 + (3 * p1[q] - p0[q] - 3 * p2[q] + p3[q]) * t3)));
+      }
+    }
+    out.push(pts[n - 1].slice());
+    return out;
+  }
+  // края пряди: ширина w0 → w1, волна amp × waves (у корня прямо, книзу вьётся), ph — сдвиг волны, tip — доля длины на остриё
+  function strandEdges(axis, w0, w1, amp, waves, ph, tip) {
+    const ax = along(crPts(axis, 8)), n = 26, A = [], B = [], tk = tip == null ? 0.2 : tip;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, [x, y, a] = ax.at(t), nx = -Math.sin(a), ny = Math.cos(a);
+      let w = (w0 + (w1 - w0) * t) / 2;
+      if (tk > 0 && t > 1 - tk) w *= Math.sin((1 - t) / tk * Math.PI / 2);
+      const s = amp ? amp * Math.sin(2 * Math.PI * waves * t + ph) * Math.min(1, t * 2.2) : 0;
+      A.push([x + nx * (s + w), y + ny * (s + w)]); B.push([x + nx * (s - w), y + ny * (s - w)]);
+    }
+    return [A, B];
+  }
+  // прядь. o: {w0, w1, amp, waves, ph, tip, fill, sw, line — где прядка внутри (0…1, false — без неё), hi: [от, до] — блик}
+  function strand(axis, o, c, d, l) {
+    const [A, B] = strandEdges(axis, o.w0, o.w1 == null ? o.w0 * 0.6 : o.w1, o.amp || 0, o.waves || 0, o.ph || 0, o.tip);
+    const n = A.length - 1, mix = (k, i) => [A[i][0] * (1 - k) + B[i][0] * k, A[i][1] * (1 - k) + B[i][1] * k];
+    const tipOn = o.tip !== 0;
+    let g = P(smoothClosed(tipOn ? A.concat(B.slice(0, -1).reverse()) : A.concat(B.slice().reverse())), o.fill || c, OL, o.sw || 7);
+    if (o.line !== false) {
+      const k = o.line || 0.4, pts = [];
+      for (let i = Math.round(n * 0.14); i <= Math.round(n * 0.84); i++) pts.push(mix(k, i));
+      g += P(smoothOpen(pts), "none", o.dl || d, 5);
+    }
+    if (o.hi) {
+      const pts = [];
+      for (let i = Math.round(n * o.hi[0]); i <= Math.round(n * o.hi[1]); i++) pts.push(mix(o.hk || 0.7, i));
+      g += `<g opacity="${o.ho || 0.7}">${taper(pts, o.hw || 13, 3, o.hc || l)}</g>`;
+    }
+    return g;
+  }
+  // нижний край чёлки (кончики справа налево): острые прядки, между ними дуги вверх на dip
+  function bangPts(tips, dip) {
+    const out = [tips[0]];
+    for (let i = 1; i < tips.length; i++) {
+      const [x0, y0] = tips[i - 1], [x1, y1] = tips[i], cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - dip;
+      for (let k = 1; k <= 6; k++) { const u = k / 6, v = 1 - u; out.push([v * v * x0 + 2 * v * u * cx + u * u * x1, v * v * y0 + 2 * v * u * cy + u * u * y1]); }
+    }
+    return out;
+  }
+  // линия роста волос (левая половина, снизу к пробору) и кончики чёлок (слева направо)
+  const HL_MID = [[150, 500], [146, 430], [156, 366], [182, 304], [222, 254], [276, 219], [336, 201], [392, 196]];
+  const HL_SIDE = [[634, 500], [638, 430], [630, 370], [610, 318], [572, 278], [516, 248], [448, 226], [378, 210], [312, 200], [262, 214], [214, 250], [180, 304], [158, 370], [146, 430], [150, 500]];
+  const BANG_FULL = [[160, 404], [194, 346], [236, 354], [280, 346], [324, 356], [368, 348], [416, 356], [460, 348], [504, 356], [548, 346], [590, 354], [624, 404]];
+  const BANG_WISPY = [[162, 408], [200, 340], [258, 332], [316, 346], [370, 328], [426, 344], [484, 330], [540, 344], [584, 338], [622, 408]];
+  // шапочка распущенных волос: макушка, виски, линия роста или чёлка. o: {top, w — край у ушей, yb — низ по бокам (ниже — пряди),
+  // vol — пышность, side — боковой пробор, bang — кончики чёлки, dip — просветы в чёлке, part — линия пробора}
+  function capHair(c, d, l, o) {
+    o = o || {};
+    const t = o.top == null ? 6 : o.top, w = o.w == null ? 58 : o.w, yb = o.yb || 500, v = o.vol || 0;
+    const outL = [[w, yb], [w - 2 - v * 0.5, 410], [w + 6 - v, 304], [90 - v, t + 190], [134 - v * 0.6, t + 98], [202 - v * 0.3, t + 34], [294, t + 6], [392, t]];
+    const out = crPts(outL.concat(mirP(outL.slice(0, -1).reverse())), 6);
+    let inner;
+    if (o.bang) {
+      const tips = o.bang.slice().reverse();
+      inner = crPts([[634, yb], [638, 440], tips[0]], 6).slice(0, -1).concat(bangPts(tips, o.dip || 34), crPts([tips[tips.length - 1], [146, 440], [150, yb]], 6).slice(1));
+    } else inner = crPts(o.side ? HL_SIDE : mirP(HL_MID).concat(HL_MID.slice(0, -1).reverse()), 6);
+    let g = P(poly(out) + " " + poly(inner).replace("M", "L") + " Z", c, "none", 0);
+    // прядки от макушки к линии роста
+    const px = o.side ? 312 : 392;
+    const fan = o.bang ? [[150, 380], [210, 330], [290, 330], [494, 330], [574, 330], [634, 380]] : o.side ? [[160, 420], [216, 300], [470, 240], [560, 280], [626, 400]] : [[156, 420], [196, 300], [262, 236], [522, 236], [588, 300], [628, 420]];
+    for (const [x, y] of fan) g += P(`M ${px},${t + 40} Q ${f1(px + (x - px) * 0.75)},${f1(t + 60 + (y - t) * 0.25)} ${x},${y}`, "none", d, 6);
+    if (o.bang) {   // прядки чёлки: от просветов вверх
+      const tips = o.bang;
+      for (let i = 1; i < tips.length - 2; i++) {
+        const xv = (tips[i][0] + tips[i + 1][0]) / 2, yv = Math.min(tips[i][1], tips[i + 1][1]) - (o.dip || 34) * 0.5;
+        g += P(smoothOpen([[xv, yv - 6], [xv + (392 - xv) * 0.12, yv - 64], [392 + (xv - 392) * 0.55, 186]]), "none", d, 5);
+      }
+    } else g += P(`M ${px},${t + 30} Q ${px - 4},${f1(t + 110)} ${px},${o.side ? 200 : 196}`, "none", d, 7);   // пробор
+    const cut = (pts, y) => { const a = pts.findIndex((p) => p[1] <= y), b = pts.length - 1 - pts.slice().reverse().findIndex((p) => p[1] <= y); return pts.slice(a, b + 1); };
+    g += P(poly(cut(out, 440)), "none", OL, SW) + P(poly(cut(inner, 446)), "none", OL, 7);
+    return g;
+  }
+  // блестящее «колечко» на макушке; k — яркость, sx — сдвиг (боковой пробор)
+  const shineRing = (l, k, sx) => { const s = sx || 0;
+    return P(smoothOpen([[176 + s, 176], [226 + s, 116], [306 + s, 82]]), "none", l, 18, `opacity="${k || 0.8}"`) + P(smoothOpen([[478 + s, 82], [558 + s, 116], [608 + s, 176]]), "none", l, 18, `opacity="${k || 0.8}"`); };
+  // «вау»: глянцевые блики и искорки (для причёсок за 💎)
+  const wowGloss = (pts) => pts.map(([x, y, s]) => sparkle(x, y, s)).join("");
+  // волосы за спиной: широкие пряди от затылка до len, темнее передних
+  function backLocks(c, d, l, o) {
+    const L = o.len, a = o.amp || 0, wv = o.waves || 0, f = shade(c, -0.1), m = (L + 600) / 2, sp = o.spread || 0;
+    const s = strand([[150, 380], [112 - sp, 600], [100 - sp, m], [112 - sp, L]], { w0: 150, w1: 100, amp: a, waves: wv, ph: 0.7, fill: f, line: 0.55 }, c, d, l)
+      + strand([[226, 430], [180 - sp * 0.6, 650], [168 - sp * 0.6, m + 20], [182 - sp * 0.6, L + 16]], { w0: 160, w1: 108, amp: a, waves: wv, ph: 2.3, fill: f, line: 0.5 }, c, d, l)
+      + strand([[304, 480], [270, 700], [258, m + 30], [268, L - 14]], { w0: 172, w1: 118, amp: a * 0.8, waves: wv, ph: 3.7, fill: f, line: 0.5 }, c, d, l);
+    return both(s);
+  }
+  // распущенные волосы со спины: затылок и пряди до len
+  function downView(c, d, l, o) {
+    const L = o.len, a = o.amp || 0, wv = o.waves || 0, m = (L + 520) / 2;
+    let s = "";
+    for (const [x0, x1, ph] of [[132, 92, 0.4], [226, 196, 1.9], [326, 318, 3.1]])
+      s += strand([[x0 + 30, 330], [x0, 560], [x1, m], [x1 + 8, L - (x0 > 300 ? 20 : 0)]], { w0: 176, w1: 124, amp: a, waves: wv, ph, line: 0.5 }, c, d, l);
+    const head = [[64, 560], [52, 420], [62, 300], [104, 170], [196, 70], [300, 30], [392, 24]], hd = crPts(head.concat(mirP(head.slice(0, -1).reverse())), 6);
+    let g = both(s) + P(poly(hd) + " Z", c, "none", 0);
+    for (const [qx, ex] of [[300, 250], [484, 534], [200, 140], [584, 644], [392, 392]]) g += P(`M 392,90 Q ${qx},330 ${ex},600`, "none", d, 6);
+    return g + P(poly(hd), "none", OL, SW) + P("M 246,150 Q 392,92 538,150", "none", l, 16, 'opacity="0.8"');
+  }
+  // коса-«колосок»: звенья-листики вдоль оси, по очереди влево и вправо
+  function braidL(pts, w0, w1, n, c, d, l) {
+    const ax = along(crPts(pts, 8)), seg = ax.tot / n;
+    let g = "";
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n, [x, y, a] = ax.at(t), w = w0 + (w1 - w0) * t, side = k % 2 ? 1 : -1;
+      const cx = x - Math.sin(a) * side * w * 0.13, cy = y + Math.cos(a) * side * w * 0.13, h = seg * 1.18, rx = w * 0.43;
+      const rot = a * 180 / Math.PI - 90 - side * 32;
+      g += `<g transform="translate(${f1(cx)} ${f1(cy)}) rotate(${f1(rot)})">`
+        + P(`M 0,${f1(-h)} C ${f1(rx * 1.25)},${f1(-h * 0.55)} ${f1(rx * 1.1)},${f1(h * 0.55)} 0,${f1(h)} C ${f1(-rx * 1.1)},${f1(h * 0.55)} ${f1(-rx * 1.25)},${f1(-h * 0.55)} 0,${f1(-h)} Z`, c, OL, 6)
+        + P(`M ${f1(-rx * 0.2)},${f1(-h * 0.7)} Q ${f1(rx * 0.35)},0 ${f1(-rx * 0.05)},${f1(h * 0.72)}`, "none", d, 4.5)
+        + P(`M ${f1(rx * 0.35)},${f1(-h * 0.6)} Q ${f1(rx * 0.62)},${f1(-h * 0.2)} ${f1(rx * 0.5)},${f1(h * 0.1)}`, "none", l, 6, 'opacity="0.75"') + `</g>`;
+    }
+    return g;
+  }
+  // резинка на конце косы и кисточка
+  function braidEnd(x, y, a, c, d, l, tie) {
+    const r = a * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r), q = (k, s) => [x + dx * k - dy * s, y + dy * k + dx * s];
+    let g = "";
+    for (const s of [-16, 0, 16]) g += strand([q(0, s * 0.6), q(40, s), q(80, s * 1.6)], { w0: 30, w1: 14, tip: 0.45, line: false }, c, d, l);
+    return g + `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(a - 90)})">${E(0, 0, 30, 13, tie, OL, 5)}${P("M -18,-4 Q 0,-10 18,-4", "none", "#FFFFFF", 4, 'opacity="0.7"')}</g>`;
+  }
+  // заколка-«краб» / прямоугольная заколка
+  const clip = (x, y, ang, col) => `<g transform="translate(${x} ${y}) rotate(${ang})">${P("M -44,-12 Q -46,0 -44,12 L 44,12 Q 47,0 44,-12 Z", col, OL, 5)}${P("M -34,-2 L 34,-2", "none", shade(col, -0.2), 4)}${P("M -30,-7 L 10,-7", "none", "#FFFFFF", 4, 'opacity="0.8"')}${C(32, -5, 3.5, "#FFFFFF", "none", 0)}</g>`;
+  // <<< причёски с фото: помощники
+
   const HAIRX = {
-    // ❤️ Каре с чёлкой: до подбородка, ровная чёлка до бровей
-    bobfringe: {
-      back: (c, d) => P("M 196,722 Q 150,744 104,730 Q 48,712 46,640 L 52,430 C 60,196 212,36 392,36 C 572,36 724,196 732,430 L 738,640 Q 736,712 680,730 Q 634,744 588,722 Q 566,670 586,600 L 198,600 Q 218,670 196,722 Z", c)
-        + P("M 84,520 Q 78,620 96,700", "none", d, 6) + P("M 700,520 Q 706,620 688,700", "none", d, 6),
-      front: (c, d, l) => P("M 104,612 C 96,300 236,94 392,90 C 548,94 688,300 680,612 L 640,612 C 636,470 620,382 600,318 L 576,302 Q 548,326 518,302 Q 488,326 456,302 Q 424,326 392,304 Q 360,326 328,302 Q 296,326 266,302 Q 236,326 208,302 L 184,318 C 164,382 148,470 144,612 Z", c)
-        + ["M 286,128 Q 268,220 276,304", "M 392,100 Q 384,210 390,304", "M 498,128 Q 516,220 508,304", "M 168,360 Q 152,480 156,600", "M 616,360 Q 632,480 628,600"].map((s) => P(s, "none", d, 6)).join("")
-        + P("M 236,168 Q 318,120 410,116", "none", l, 15) + P("M 476,122 Q 528,134 566,164", "none", l, 10),
+    // >>> причёски с фото
+    // ❤️ Небрежный пучок: волосы собраны на макушке, у лица — тонкие вьющиеся прядки
+    messybun: {
+      back: (c, d, l, hid) => {
+        if (hid) return "";   // под кепкой и беретом пучка не видно
+        const ring = [[392, -178], [458, -172], [520, -138], [552, -84], [556, -24], [532, 28], [478, 62], [404, 74], [328, 66], [266, 32], [234, -22], [240, -88], [276, -142], [334, -172]];
+        let g = P(bumpy(ring, 0.13), c, OL, 8);
+        g += P(smoothOpen([[300, -40], [338, -122], [436, -138], [496, -76], [468, -4], [382, 12], [340, -44], [384, -92], [436, -70]]), "none", d, 7);
+        g += P(smoothOpen([[270, 18], [340, 50], [440, 50], [512, 14]]), "none", d, 6) + P(smoothOpen([[316, -150], [392, -166], [462, -150]]), "none", l, 15, 'opacity="0.8"');
+        for (const [pts, w] of [[[[286, -130], [246, -168], [250, -214], [290, -218], [306, -190]], 10], [[[500, -146], [544, -196], [590, -190], [598, -150]], 9], [[[546, -30], [600, -34], [618, -76], [598, -98]], 8]])
+          g += taper(crPts(pts, 5), w + 9, 4, OL) + taper(crPts(pts, 5), w, 2, c);
+        return g;
+      },
+      front: (c, d, l) => {
+        const wisp = strand([[176, 270], [158, 400], [168, 540], [196, 680], [206, 790]], { w0: 36, w1: 14, amp: 12, waves: 2.2, ph: 0.5, tip: 0.3, line: false }, c, d, l)
+          + strand([[150, 380], [130, 500], [140, 620], [150, 700]], { w0: 24, w1: 10, amp: 10, waves: 1.6, ph: 2, tip: 0.3, line: false }, c, d, l);
+        return both(wisp) + capFront(c, d, l, false);
+      },
+      view: (c, d, l, hid) => HAIRX.messybun.back(c, d, l, hid) + capBack(c, d, l, 60),
     },
-    // ❤️ Высокий хвост: волосы гладко назад, хвост с макушки на бок; резинка-скранчи
-    ponytail: {
-      back: (c, d, l) => P("M 468,84 C 600,-14 800,52 796,252 C 792,440 720,610 772,846 Q 726,892 680,846 C 650,700 702,470 652,300 C 620,200 560,152 478,146 Z", c)
-        + [[[560, 70], [700, 110], [760, 250], [740, 430], [712, 600]], [[600, 160], [680, 250], [700, 420], [686, 640]], [[740, 520], [722, 690], [744, 826]]].map((p) => P(smoothOpen(p), "none", d, 6)).join("")
-        + P(smoothOpen([[610, 40], [720, 90], [766, 200]]), "none", l, 12),
-      front: (c, d, l) => capFront(c, d, l, false)
-        + lockS(bez([150, 336], [118, 460], [140, 566], 8), 13, 3, c) + lockS(bez([634, 336], [666, 460], [644, 566], 8), 13, 3, c)
-        + scrunchie(506, 70, 36, "#C9B8FF"),
-      view: (c, d, l) => capBack(c, d, l, 140) + P("M 352,150 C 300,300 330,520 360,700 C 380,820 420,900 440,940 Q 470,900 452,820 C 440,700 470,480 440,300 C 432,220 420,170 432,150 Z", c)
-        + P(smoothOpen([[392, 170], [372, 360], [392, 600], [430, 880]]), "none", d, 6) + scrunchie(392, 146, 38, "#C9B8FF"),
+    // ❤️ Высокий хвост: хвост на макушке, волнистый, спадает сбоку; у лица прядки
+    hipony: {
+      back: (c, d, l) => strand([[520, 60], [650, 70], [742, 190], [760, 400], [730, 620], [706, 840], [722, 1030]], { w0: 150, w1: 46, amp: 22, waves: 2.4, ph: 0.4, hi: [0.04, 0.3] }, c, d, l)
+        + strand([[540, 80], [690, 140], [752, 320], [736, 540], [748, 760]], { w0: 96, w1: 30, amp: 18, waves: 2, ph: 2.2, line: 0.5 }, c, d, l),
+      front: (c, d, l) => {
+        const wisp = strand([[176, 270], [158, 400], [170, 540], [198, 660], [210, 760]], { w0: 36, w1: 14, amp: 12, waves: 2, ph: 0.4, tip: 0.3, line: false }, c, d, l);
+        return both(wisp) + capFront(c, d, l, false) + scrunchie(540, 74, 38, "#FFB3D1");
+      },
+      view: (c, d, l) => capBack(c, d, l, 120) + strand([[392, 130], [400, 330], [380, 560], [400, 780], [392, 960]], { w0: 130, w1: 44, amp: 20, waves: 2, ph: 1, hi: [0.05, 0.3] }, c, d, l) + scrunchie(392, 130, 40, "#FFB3D1"),
     },
-    // ❤️ Пучок: гладко назад, аккуратный пучок на макушке, пара выпущенных прядок
+    // ❤️ Прямые с чёлкой: ниже плеч, густая ровная чёлка до бровей
+    lob: {
+      long: true,
+      back: (c, d, l) => backLocks(c, d, l, { len: 1010, spread: 6 }),
+      front: (c, d, l) => both(strand([[106, 396], [96, 640], [110, 840], [128, 1010]], { w0: 96, w1: 64, tip: 0.14, hi: [0.08, 0.4] }, c, d, l)
+          + strand([[142, 470], [150, 660], [174, 850], [192, 990]], { w0: 70, w1: 46, tip: 0.16 }, c, d, l)
+          + strand([[128, 420], [152, 560], [190, 700], [224, 840], [240, 960]], { w0: 58, w1: 40, tip: 0.16 }, c, d, l))
+        + capHair(c, d, l, { bang: BANG_FULL, dip: 26 }) + shineRing(l, 0.75),
+      view: (c, d, l) => downView(c, d, l, { len: 1010 }),
+    },
+    // ❤️ Мягкие волны: прямой пробор, волны от скул до груди
+    softwave: {
+      long: true,
+      back: (c, d, l) => backLocks(c, d, l, { len: 1120, amp: 18, waves: 1.8, spread: 10 }),
+      front: (c, d, l) => both(strand([[106, 396], [92, 640], [104, 860], [126, 1120]], { w0: 100, w1: 60, amp: 20, waves: 1.9, ph: 0.3, hi: [0.06, 0.32] }, c, d, l)
+          + strand([[142, 470], [148, 680], [170, 880], [190, 1080]], { w0: 72, w1: 44, amp: 18, waves: 1.9, ph: 1.4 }, c, d, l)
+          + strand([[128, 420], [154, 560], [196, 700], [232, 850], [246, 1020]], { w0: 60, w1: 38, amp: 16, waves: 1.8, ph: 2.6 }, c, d, l))
+        + capHair(c, d, l, {}) + shineRing(l, 0.75),
+      view: (c, d, l) => downView(c, d, l, { len: 1120, amp: 18, waves: 1.8 }),
+    },
+    // ❤️ Две косы: прямой пробор, косы лежат на плечах, резинки
+    twobraids: {
+      front: (c, d, l) => {
+        const one = strand([[106, 396], [108, 560], [126, 640]], { w0: 100, w1: 70, tip: 0, line: false }, c, d, l)
+          + braidL([[124, 600], [150, 740], [178, 880], [196, 1020], [204, 1120]], 92, 58, 11, c, d, l) + braidEnd(204, 1130, 92, c, d, l, "#FF8CC4");
+        return both(one) + capHair(c, d, l, { w: 66, yb: 520 }) + shineRing(l, 0.75);
+      },
+      view: (c, d, l) => capBack(c, d, l, 120) + P("M 392,60 L 392,640", "none", d, 7)
+        + both(braidL([[150, 560], [120, 640], [96, 720]], 80, 70, 3, c, d, l)),
+    },
+    // ❤️ Косички и заколки: лёгкая чёлка, тонкие косички у лица, розовые заколки
+    clipbraids: {
+      long: true,
+      back: (c, d, l) => backLocks(c, d, l, { len: 920, amp: 6, waves: 1.4 }),
+      front: (c, d, l) => both(strand([[104, 440], [96, 620], [110, 790], [128, 920]], { w0: 96, w1: 60, amp: 8, waves: 1.4, hi: [0.08, 0.4] }, c, d, l)
+          + strand([[142, 470], [150, 640], [172, 800], [188, 900]], { w0: 70, w1: 44, amp: 6, waves: 1.4, ph: 1.5 }, c, d, l)
+          + braidL([[142, 400], [156, 540], [188, 680], [218, 820], [232, 940]], 52, 36, 13, c, d, l) + braidEnd(234, 948, 86, c, d, l, "#FF8CC4"))
+        + capHair(c, d, l, { bang: BANG_WISPY, dip: 56 }) + clip(196, 258, -58, "#FF8CC4") + clip(236, 238, -50, "#FFB3D1") + shineRing(l, 0.7),
+      view: (c, d, l) => downView(c, d, l, { len: 920, amp: 6, waves: 1.4 }),
+    },
+    // ❤️ Волны с чёлкой: лёгкая чёлка, волны ниже плеч
+    wavebang: {
+      long: true,
+      back: (c, d, l) => backLocks(c, d, l, { len: 1000, amp: 16, waves: 1.8, spread: 8 }),
+      front: (c, d, l) => both(strand([[106, 396], [92, 640], [104, 840], [124, 1000]], { w0: 100, w1: 60, amp: 18, waves: 1.8, ph: 0.2, hi: [0.06, 0.32] }, c, d, l)
+          + strand([[142, 470], [150, 660], [172, 840], [188, 970]], { w0: 72, w1: 44, amp: 16, waves: 1.8, ph: 1.6 }, c, d, l)
+          + strand([[128, 420], [154, 560], [194, 700], [226, 830], [238, 940]], { w0: 58, w1: 36, amp: 14, waves: 1.7, ph: 2.8 }, c, d, l))
+        + capHair(c, d, l, { bang: BANG_WISPY, dip: 56 }) + shineRing(l, 0.75),
+      view: (c, d, l) => downView(c, d, l, { len: 1000, amp: 16, waves: 1.8 }),
+    },
+    // ❤️ Пышные локоны: боковой пробор, много объёма и крупные волны
+    volume: {
+      long: true,
+      back: (c, d, l) => backLocks(c, d, l, { len: 1200, amp: 26, waves: 2.4, spread: 26 }),
+      front: (c, d, l) => both(strand([[86, 450], [56, 640], [62, 860], [90, 1080], [104, 1190]], { w0: 110, w1: 64, amp: 26, waves: 2.5, ph: 0.1, hi: [0.05, 0.3] }, c, d, l)
+          + strand([[110, 460], [112, 660], [140, 880], [166, 1100], [176, 1170]], { w0: 90, w1: 54, amp: 24, waves: 2.5, ph: 1.3 }, c, d, l)
+          + strand([[142, 480], [158, 680], [192, 880], [212, 1080]], { w0: 70, w1: 44, amp: 22, waves: 2.4, ph: 2.5 }, c, d, l)
+          + strand([[128, 420], [154, 560], [198, 700], [240, 850], [256, 1000]], { w0: 60, w1: 38, amp: 18, waves: 2.2, ph: 3.6 }, c, d, l))
+        + capHair(c, d, l, { vol: 18 }) + shineRing(l, 0.75),
+      view: (c, d, l) => downView(c, d, l, { len: 1200, amp: 26, waves: 2.4 }),
+    },
+    // ❤️ Хвостики с резинками: короткие волосы, лёгкая чёлка, два низких хвостика
+    pigties: {
+      front: (c, d, l) => {
+        const one = strand([[106, 396], [98, 560], [112, 650]], { w0: 96, w1: 76, tip: 0.3, line: false }, c, d, l)
+          + strand([[112, 640], [90, 730], [92, 820], [112, 890]], { w0: 84, w1: 30, amp: 12, waves: 1.6, ph: 0.3, hi: [0.05, 0.35] }, c, d, l)
+          + strand([[124, 646], [128, 740], [150, 830], [172, 890]], { w0: 66, w1: 24, amp: 10, waves: 1.6, ph: 1.8 }, c, d, l)
+          + strand([[100, 646], [72, 720], [62, 800], [76, 860]], { w0: 60, w1: 22, amp: 10, waves: 1.4, ph: 3 }, c, d, l)
+          + bowR(118, 636, 0.8, "#FF8CC4");
+        return both(one) + capHair(c, d, l, { bang: BANG_WISPY, dip: 56, w: 64, yb: 520 }) + shineRing(l, 0.7);
+      },
+      view: (c, d, l) => capBack(c, d, l, 120) + P("M 392,60 L 392,640", "none", d, 7)
+        + both(strand([[150, 600], [96, 700], [92, 800], [112, 880]], { w0: 90, w1: 30, amp: 12, waves: 1.6, ph: 0.3 }, c, d, l) + bowR(150, 600, 0.8, "#FF8CC4")),
+    },
+    // 💎 Шёлковые до пояса: прямой пробор, гладкие и блестящие
+    silk: {
+      long: true,
+      back: (c, d, l) => backLocks(c, d, l, { len: 1300 }),
+      front: (c, d, l) => both(strand([[106, 396], [96, 640], [110, 850], [136, 1050], [152, 1270]], { w0: 96, w1: 58, hi: [0.06, 0.5], hw: 16, ho: 0.8 }, c, d, l)
+          + strand([[142, 470], [150, 680], [178, 880], [204, 1070], [214, 1220]], { w0: 70, w1: 42 }, c, d, l)
+          + strand([[128, 420], [152, 560], [194, 700], [236, 830], [256, 980], [264, 1140]], { w0: 60, w1: 36, hi: [0.2, 0.55], hc: "#FFFFFF", ho: 0.45 }, c, d, l))
+        + capHair(c, d, l, {}) + shineRing(l, 0.95) + P(smoothOpen([[200, 160], [250, 110], [320, 84]]), "none", "#FFFFFF", 7, 'opacity="0.6"')
+        + wowGloss([[548, 96, 20], [86, 700, 14], [700, 980, 12]]),
+      view: (c, d, l) => downView(c, d, l, { len: 1300 }) + sparkle(250, 300, 16),
+    },
+    // 💎 Русалочьи волны: длинные крупные волны с сиянием
+    mermaid: {
+      long: true,
+      back: (c, d, l) => backLocks(c, d, l, { len: 1320, amp: 24, waves: 2.3, spread: 16 }),
+      front: (c, d, l) => both(strand([[106, 396], [90, 640], [100, 860], [126, 1080], [146, 1300]], { w0: 100, w1: 58, amp: 26, waves: 2.3, ph: 0.2, hi: [0.06, 0.3], hw: 16, ho: 0.8 }, c, d, l)
+          + strand([[142, 470], [148, 680], [174, 900], [198, 1100], [208, 1250]], { w0: 74, w1: 42, amp: 24, waves: 2.3, ph: 1.4 }, c, d, l)
+          + strand([[128, 420], [154, 560], [198, 700], [238, 850], [256, 1020], [262, 1170]], { w0: 62, w1: 36, amp: 20, waves: 2.2, ph: 2.7, hi: [0.25, 0.5], hc: "#FFFFFF", ho: 0.45 }, c, d, l))
+        + capHair(c, d, l, {}) + shineRing(l, 0.95) + P(smoothOpen([[200, 160], [250, 110], [320, 84]]), "none", "#FFFFFF", 7, 'opacity="0.6"')
+        + wowGloss([[560, 100, 20], [70, 760, 14], [716, 1040, 13]]),
+      view: (c, d, l) => downView(c, d, l, { len: 1320, amp: 24, waves: 2.3 }) + sparkle(260, 320, 16),
+    },
+    // 💎 Кукольное каре: густая чёлка, кончики внутрь, блеск
+    dollbob: {
+      long: true,
+      back: (c, d, l) => backLocks(c, d, l, { len: 870, spread: -10 }),
+      front: (c, d, l) => both(strand([[106, 396], [90, 600], [100, 740], [138, 836], [186, 866]], { w0: 100, w1: 58, tip: 0.24, hi: [0.06, 0.42] }, c, d, l)
+          + strand([[142, 470], [154, 620], [180, 750], [222, 840]], { w0: 70, w1: 40, tip: 0.26 }, c, d, l))
+        + capHair(c, d, l, { bang: BANG_FULL, dip: 30, vol: 8 }) + shineRing(l, 0.95) + P(smoothOpen([[200, 160], [250, 110], [320, 84]]), "none", "#FFFFFF", 7, 'opacity="0.6"')
+        + wowGloss([[560, 96, 20], [80, 520, 13], [700, 700, 12]]),
+      view: (c, d, l) => downView(c, d, l, { len: 870 }) + sparkle(250, 300, 16),
+    },
+    // <<< причёски с фото
+    // служебный пучок: волосы убраны на примерках лица и ушей (в магазине его нет)
     bun: {
       back: (c, d, l) => P("M 392,-96 C 494,-96 526,-24 506,28 C 526,72 462,104 392,100 C 322,104 258,72 278,28 C 258,-24 290,-96 392,-96 Z", c)
         + P("M 320,-36 Q 392,-78 456,-34 Q 476,6 424,36", "none", d, 7) + P("M 314,30 Q 360,62 430,58", "none", d, 6) + P("M 340,-70 Q 392,-90 440,-72", "none", l, 12),
       front: (c, d, l) => capFront(c, d, l, false) + P(bumpy([[300, 70], [340, 52], [392, 46], [444, 52], [484, 70], [444, 82], [392, 86], [340, 82]], 0.3), "#FFB3D1", OL, 5)
         + lockS(bez([156, 306], [124, 430], [146, 540], 8), 12, 3, c) + lockS(bez([630, 330], [662, 420], [640, 500], 6), 11, 3, c),
       view: (c, d, l) => HAIRX.bun.back(c, d, l) + capBack(c, d, l, 80) + P(bumpy([[300, 70], [340, 56], [392, 50], [444, 56], [484, 70], [444, 84], [392, 90], [340, 84]], 0.3), "#FFB3D1", OL, 5),
-    },
-    // ❤️ Два хвостика по бокам, резинки-бусины
-    pigtails: {
-      back: (c, d, l) => {
-        const one = P(smoothClosed([[126, 420], [60, 440], [10, 540], [4, 660], [30, 780], [52, 880], [96, 832], [126, 720], [150, 600], [156, 500]]), c)
-          + P(smoothOpen([[80, 470], [40, 580], [44, 720], [70, 840]]), "none", d, 6) + P(smoothOpen([[128, 500], [110, 620], [104, 740]]), "none", d, 5)
-          + P(smoothOpen([[60, 490], [36, 560]]), "none", l, 10);
-        return one + MIRROR(one);
-      },
-      front: (c, d, l) => capFront(c, d, l, true) + [[110, 436], [674, 436]].map(([x, y]) => C(x, y, 22, "#FF8CC4", OL, 6) + C(x - 7, y - 7, 6, "#FFFFFF", "none", 0, 'opacity="0.85"')).join(""),
-      view: (c, d, l) => HAIRX.pigtails.back(c, d, l) + capBack(c, d, l, 60) + P("M 392,48 L 392,660", "none", d, 7)
-        + [[110, 436], [674, 436]].map(([x, y]) => C(x, y, 22, "#FF8CC4", OL, 6)).join(""),
-    },
-    // ❤️ Коса через плечо, на конце бантик
-    braid: {
-      front: (c, d, l) => {
-        let g = P(CAP, c) + P("M 318,66 Q 300,140 304,214", "none", d, 7);
-        for (const s of ["M 214,282 Q 240,170 300,104", "M 570,282 Q 522,166 404,98", "M 626,392 Q 618,240 494,126"]) g += P(s, "none", d, 6);
-        g += P("M 250,128 Q 300,100 330,92", "none", l, 12) + P("M 450,96 Q 510,108 548,140", "none", l, 10);
-        // волосы собраны к левому плечу и заплетены
-        g += P(smoothClosed([[112, 430], [138, 452], [168, 560], [196, 650], [150, 676], [108, 640], [92, 540]]), c);
-        g += braid([[150, 640], [166, 760], [190, 880], [210, 1000], [222, 1100]], 104, 64, c, d, l, 9);
-        g += lockS([[222, 1110], [214, 1160], [228, 1210]], 36, 8, c) + bowR(222, 1104, 0.85, "#FF8CC4");
-        return g;
-      },
-      view: (c, d, l) => capBack(c, d, l, 120) + P(smoothClosed([[430, 600], [560, 560], [660, 600], [716, 690], [700, 760], [640, 740], [560, 680], [460, 660]]), c)
-        + P(smoothOpen([[470, 630], [580, 620], [680, 700]]), "none", d, 6),
-    },
-    // 💎 Голливудская волна: глубокий боковой пробор, волна на лоб, блеск
-    glam: {
-      long: true,
-      over: (c, d, l) => {
-        const sil = smoothClosed([[392, -20], [610, 0], [760, 140], [800, 340], [770, 520], [812, 700], [780, 880], [820, 1040], [770, 1120], [700, 1070], [650, 980], [646, 860], [616, 800],
-          [560, 880], [392, 912], [224, 880], [168, 800], [138, 860], [134, 980], [84, 1070], [14, 1120], [-36, 1040], [4, 880], [-28, 700], [14, 520], [-16, 340], [24, 140], [174, 0]]);
-        let g = P(sil, c);
-        for (const p of [[[740, 300], [700, 460], [748, 640], [714, 820], [760, 1000]], [[44, 300], [84, 460], [36, 640], [70, 820], [24, 1000]], [[680, 560], [650, 720], [690, 900]], [[104, 560], [134, 720], [94, 900]]])
-          g += P(smoothOpen(p), "none", d, 6);
-        return g + P(smoothOpen([[762, 380], [730, 500], [772, 640]]), "none", l, 14, 'opacity="0.8"') + P(smoothOpen([[22, 380], [54, 500], [12, 640]]), "none", l, 14, 'opacity="0.8"');
-      },
-      front: (c, d, l) => {
-        let g = P(smoothClosed([[286, 36], [380, -14], [530, -14], [660, 50], [756, 170], [798, 330], [792, 480], [810, 620], [760, 690], [700, 640], [676, 540], [664, 440],
-          [628, 350], [574, 318], [520, 296], [472, 304], [420, 280], [372, 250], [330, 218], [298, 182], [250, 230], [188, 300], [152, 380], [142, 452], [102, 456], [80, 330], [116, 166], [192, 70]]), c);
-        for (const p of [[[300, 50], [420, 46], [540, 92], [632, 180], [700, 300], [726, 430], [744, 560]], [[318, 120], [420, 150], [512, 210], [584, 280]], [[600, 230], [680, 330], [700, 450], [720, 600]], [[282, 70], [212, 130], [164, 240], [138, 380]]])
-          g += P(smoothOpen(p), "none", d, 6);
-        g += P(smoothOpen([[348, 30], [460, 34], [560, 82]]), "none", "#FFFFFF", 15, 'opacity="0.5"') + P(smoothOpen([[640, 160], [700, 250], [736, 360]]), "none", "#FFFFFF", 12, 'opacity="0.45"')
-          + P(smoothOpen([[150, 160], [124, 250]]), "none", "#FFFFFF", 10, 'opacity="0.4"');
-        return g + sparkle(600, 92, 22) + sparkle(752, 300, 14) + sparkle(178, 128, 11);
-      },
-      view: (c, d, l) => longBackView(c, d, l, true) + sparkle(250, 300, 16),
-    },
-    // 💎 Коса-корона с цветами
-    crown: {
-      front: (c, d, l) => {
-        let g = capFront(c, d, l, false);
-        const arc = []; for (let i = 0; i <= 12; i++) { const a = Math.PI * (1.1 + 0.8 * i / 12); arc.push([392 + Math.cos(a) * 258, 470 + Math.sin(a) * 372]); }
-        g += braid(arc, 60, 60, c, d, l, 14);
-        g += leafA(236, 150, 40, -150) + leafA(548, 150, 40, -30) + leafA(160, 262, 34, -120) + leafA(624, 262, 34, -60) + leafA(392, 108, 36, -96);
-        for (const [x, y, k] of [[150, 312, 0], [206, 196, 1], [296, 126, 2], [392, 98, 0], [488, 126, 1], [578, 196, 2], [634, 312, 0]])
-          g += k === 0 ? daisy(x, y, 30) : k === 1 ? rosette(x, y, 25, "#FF9FC4") : forget(x, y, 25);
-        return g + curl(150, 470, 16, d, 6) + curl(634, 470, 16, d, 6);
-      },
-      view: (c, d, l) => {
-        let g = capBack(c, d, l, 60);
-        const arc = []; for (let i = 0; i <= 12; i++) { const a = Math.PI * (1.1 + 0.8 * i / 12); arc.push([392 + Math.cos(a) * 258, 470 + Math.sin(a) * 372]); }
-        g += braid(arc, 60, 60, c, d, l, 14);
-        for (const [x, y, k] of [[206, 196, 0], [392, 98, 1], [578, 196, 0]]) g += k ? rosette(x, y, 25, "#FF9FC4") : daisy(x, y, 30);
-        return g;
-      },
-    },
-    // 💎 Пышные кудри: прямой пробор, мягкая волна у лица и кукольные локоны-спиральки до груди
-    curls: {
-      long: true,
-      back: (c, d, l) => {
-        let g = P(smoothClosed(CURLS_BACK), d);
-        for (const [x, y, ln, sw] of [[-10, 330, 640, -20], [794, 330, 640, 20], [64, 420, 600, -10], [720, 420, 600, 10]]) g += ringlet(x, y, ln, 92, 58, 8, c, d, l, sw);
-        return g;
-      },
-      over: (c, d, l) => {
-        let g = "";
-        for (const [x, y, ln, sw] of [[40, 380, 560, -16], [744, 380, 560, 16], [124, 470, 520, -6], [660, 470, 520, 6], [214, 560, 420, 4], [570, 560, 420, -4]])
-          g += ringlet(x, y, ln, 84, 54, 7, c, d, l, sw);
-        return g;
-      },
-      front: (c, d, l) => {
-        const half = (k) => {   // k = 1 — правая половина, −1 — левая (зеркально)
-          const X = (x) => 392 + k * (x - 392);
-          const pts = [[400, -32], [530, -22], [648, 30], [732, 140], [772, 290], [780, 420], [744, 456], [694, 444], [668, 420], [652, 360], [630, 300], [588, 252], [520, 222], [452, 206], [404, 210]];
-          let g = P(smoothClosed(pts.map(([x, y]) => [X(x), y])), c);
-          for (const p of [[[420, 14], [532, 44], [636, 120], [712, 250], [744, 390]], [[414, 120], [500, 146], [572, 196], [620, 262]], [[470, -16], [590, 16], [680, 90]]])
-            g += P(smoothOpen(p.map(([x, y]) => [X(x), y])), "none", d, 6);
-          return g + P(smoothOpen([[440, 20], [540, 40], [630, 100]].map(([x, y]) => [X(x), y])), "none", "#FFFFFF", 14, 'opacity="0.45"');
-        };
-        let g = half(-1) + half(1) + P("M 392,-28 L 392,210", "none", d, 6);
-        g += ringlet(90, 404, 340, 72, 46, 5, c, d, l, -8) + ringlet(694, 404, 340, 72, 46, 5, c, d, l, 8);
-        return g + sparkle(560, 60, 20) + sparkle(160, 130, 12) + sparkle(740, 640, 12);
-      },
-      view: (c, d, l) => {
-        // со спины: гладко от макушки, ниже затылка волосы распадаются на локоны; край «шапочки» — волнами над каждым локоном
-        const yb = (x) => 470 + 90 * (1 - ((x - 392) / 430) ** 2), X = [-22, 806, 74, 710, 170, 614, 266, 518, 392];
-        let g = P(smoothClosed(CURLS_BACK), d);
-        for (const x of X) g += ringlet(x, yb(x) - 60, 520, 104, 62, 7, c, d, l, x < 392 ? -12 : x > 392 ? 12 : 0);
-        const xs = [806, 710, 614, 518, 422, 362, 266, 170, 74, -22], edge = [];
-        xs.forEach((x, i) => { if (i !== 5) edge.push([x + 28, yb(x) + 10]); edge.push([x, yb(x) + 22]); if (i !== 4) edge.push([x - 28, yb(x) + 10]); if (i < xs.length - 1 && i !== 4) edge.push([(x + xs[i + 1]) / 2, yb((x + xs[i + 1]) / 2) - 8]); });
-        g += P(smoothClosed([[392, -32], [560, -20], [700, 50], [790, 200], [830, 360], [842, 470], ...edge, [-58, 470], [-46, 360], [-6, 200], [84, 50], [224, -20]]), c);
-        g += xs.filter((x, i) => i !== 4).map((x) => P(`M 392,96 Q ${f1(392 + (x - 392) * 0.55)},${f1(yb(x) * 0.6)} ${f1(x)},${f1(yb(x) - 10)}`, "none", d, 6)).join("");
-        return g + P("M 250,150 Q 392,96 534,150", "none", l, 16) + P("M 300,210 Q 392,180 484,210", "none", l, 10) + sparkle(560, 120, 16);
-      },
     },
     // 💎 Волосы из сериала и два пучка-«оданго» с атласными бантами
     odango: {
@@ -1633,62 +1779,48 @@
 
   // ---------------- сборка ----------------
   // o: {hairStyle, hairColor, skinLv, teethLv, gap, nose, glasses, glassesColor, outfit, outfitColor, mood, aura, head, ears, neck,
-  //     eyeColor, browShape, lashExt, lipShape, expr — выражение лица (мимика), live — главная Клава: моргает}
+  //     eyeColor, browShape, lashExt, lipShape, teethShape — зубы из бьюти-процедур, expr — выражение лица (мимика), live — главная Клава: моргает}
   // «Голливуд» на 10 уровне волос заменён волосами из сериала: старые снимки в альбоме тоже рисуем по-новому
-  const styleOf = (s) => s === "hollywood" ? "serial" : s;
+  // причёски, которые убрали 12.12, на старых снимках и в чужих образах рисуем новыми — теми, что выдали взамен
+  const OLD_HAIR = { glam: "mermaid", crown: "silk", curls: "dollbob", bobfringe: "lob", ponytail: "hipony", pigtails: "pigties", braid: "twobraids" };
+  const styleOf = (s) => s === "hollywood" ? "serial" : OLD_HAIR[s] || s;
+  const NO_HAIR = { front: () => "" };
   function klavaSVG(o) {
     uid = 0;
     o = Object.assign({}, o, { hairStyle: styleOf(o.hairStyle) });
     curFace = o.faceShape || null;
     const hc = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor || (o.hairStyle === "serial" ? SERIAL.col : "#FF8CC4");
     const hd = shade(hc, -0.2), hl = shade(hc, 0.4);
-    const HX = HAIRX[o.hairStyle];   // причёска из бьюти-процедур
+    const HX = o.noHair ? NO_HAIR : HAIRX[o.hairStyle];   // причёска из бьюти-процедур (noHair — подложка вида со спины, без волос)
     const long = HX ? !!HX.long : ["long", "waves", "serial"].includes(o.hairStyle), serial = o.hairStyle === "serial", imgHair = serial || !!(HX && HX.img);
     const g = [];
     if (o.aura > 0) {
       g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
     }
-    if (HX) { if (HX.back) g.push(HX.back(hc, hd, hl)); }
+    // кепка, берет и шляпка закрывают макушку: пучок под ними не рисуем
+    const topHid = o.wear && o.wear.head && window.KlavaItems ? window.KlavaItems.hidesNest(o.wear.head) : o.head === "cap" || o.head === "hat";
+    if (HX) { if (HX.back) g.push(HX.back(hc, hd, hl, topHid)); }
     else if (!long) g.push(hairShortBack(hc, hd));
     else if (serial) g.push(serialBack(hc));
-    // вещи из сундуков (o.wear) — поверх нарядов; ниже груди видно только в полный рост (o.full)
+    else g.push(hairLongBack(hc, hd, hl, o.hairStyle !== "long"));   // длинные волосы — за спиной: плечи и руки впереди
+    // тело и одежда (body.js). Вещи из сундуков (o.wear) — поверх нарядов; ниже пояса видно только в полный рост (o.full)
     const W = o.wear || {}, IT = window.KlavaItems, full = !!o.full;
     const cloth = IT && (W.dress || W.top);
-    const isDress = cloth ? !!W.dress : DRESS_OUTFITS.includes(o.outfit);
-    if (full) {
-      g.push(E(392, 2292, 290, 24, OL, "none", 0, 'opacity="0.12"'));
-      const bot = !isDress && IT && W.bottom;
-      if (isDress || (bot && IT.bare(bot))) g.push(LEGS(1300));
-      const shoes = W.shoes && IT ? IT.art(W.shoes, { full }) : defaultShoes(o.stage || 0, isDress || (bot && IT.bare(bot)));
-      if (bot && IT.under(bot)) g.push(shoes);   // широкие брюки в пол закрывают обувь
-      g.push(bot ? IT.art(bot, { full }) : isDress ? "" : defaultPants(o.stage || 0));
-      if (!(bot && IT.under(bot))) g.push(shoes);
-    }
-    let open = SKIN_OUTFITS.includes(o.outfit);
-    if (cloth) {   // вещь сама рисует рукава и руки; под ней — тело
-      g.push(P(TORSO_FULL, SKIN));
-      g.push(IT.art(cloth, { full }));
-      open = IT.info(cloth).open;
-    } else {
-      g.push(torso(o.outfit, o.outfitColor, full));
-      if (full) {
-        const sv = OUT_SLEEVE[o.outfit];
-        if (sv) { const c = o.outfit === "leather" ? sv[0] : (o.outfitColor || sv[0]); g.push(arms("long", c, sv[1] ? shade(c, sv[1]) : null, true)); }
-        else g.push(arms("none", null, null, true));
-      }
-    }
-    if (full && W.bag && IT) g.push(IT.art(W.bag, { full }));
+    const isDress = cloth ? !!W.dress : KB.DRESS_OUTFITS.includes(o.outfit);
+    const bot = !isDress && IT && W.bottom;
+    if (full) g.push(E(392, KB.FLOOR + 4, 300, 26, OL, "none", 0, 'opacity="0.12"'));
+    g.push(KB.skin());
+    const shoes = !full ? "" : W.shoes && IT ? IT.art(W.shoes, { full }) : KB.defaultShoes(o.stage || 0, isDress || (bot && IT.bare(bot)));
+    if (bot && IT.under(bot)) g.push(shoes);   // широкие брюки в пол закрывают обувь
+    g.push(bot ? IT.art(bot, { full }) : isDress ? "" : KB.defaultPants(o.stage || 0));
+    if (!(bot && IT.under(bot))) g.push(shoes);
+    // юбка платья — до рук (руки висят поверх юбки), верх и рукава — после
+    g.push(cloth ? IT.art(cloth, { full, part: "low" }) : KB.outfit(o.outfit, o.outfitColor, "low"));
+    g.push(KB.armsSkin());
+    g.push(cloth ? IT.art(cloth, { full, part: "up" }) : KB.outfit(o.outfit, o.outfitColor, "up"));
+    if (W.bag && IT) g.push(IT.art(W.bag, { full }));
     if (o.overBody) g.push(o.overBody);   // поверх одежды, под волосами (фартук цветочницы)
-    if (HX) { if (HX.over) g.push(HX.over(hc, hd, hl)); }
-    else if (long && !serial) g.push(hairLongBack(hc, hd, hl, o.hairStyle !== "long"));
-    if (open) {   // открытые плечи: шея без нижнего края
-      // с длинными волосами шея доходит до нижнего края волос (y≈905), иначе под ней видна полоска волос
-      const ny = long ? 902 : 838;
-      g.push(`<rect x="322" y="660" width="140" height="${long ? 262 : 210}" fill="${SKIN}"/>`);
-      g.push(P(`M 322,660 L 322,${ny}`) + P(`M 462,660 L 462,${ny}`));
-    } else {
-      g.push(`<rect x="322" y="660" width="140" height="196" rx="10" fill="${SKIN}" stroke="${OL}" stroke-width="${SW}"/>`);
-    }
+    if (HX && HX.over) g.push(HX.over(hc, hd, hl));
     if (W.neck && IT) g.push(IT.art(W.neck, { full })); else if (o.neck) g.push(necklace(o.neck));
     // уши: свои или форма из бьюти-процедур (с волосами из сериала уши поверх прядей — рисуются после волос)
     const earArt = o.earShape ? earShaped(o.earShape) : "";
@@ -1781,40 +1913,17 @@
   // ---------------- Клава со спины (для поворота на 360°) ----------------
   // Рисуем как видит зритель за её спиной: всё несимметричное (бантик, гнездо с палочкой) отражено.
   const MIRROR = (s) => `<g transform="translate(784 0) scale(-1 1)">${s}</g>`;
+  // со спины: тот же наряд без деталей спереди (карманы, принты, лацканы); руки симметричные
   function torsoBack(kind, color) {
-    if (kind === "hoodie_dirty" || kind === "hoodie") {
-      const h = color || "#B9A3E6", hd = shade(h, -0.12);
-      let g = P(BODY, h) + P("M 262,846 Q 248,992 392,1016 Q 536,992 522,846 Q 392,884 262,846 Z", hd)
-        + P("M 300,880 Q 392,990 484,880", "none", shade(h, -0.22), 6) + P("M 132,1280 L 652,1280", "none", hd, 12);
-      if (kind === "hoodie_dirty") for (const [x, y, r] of [[240, 1100, 14], [520, 1180, 10], [300, 1230, 7]]) g += C(x, y, r, "#C9A27A", "none", 0, 'opacity="0.7"');
-      return g;
-    }
-    if (kind === "sweater") {
-      const s = color || "#F1E4C8", sd = shade(s, -0.14);
-      let g = P(BODY, s) + P("M 316,842 Q 392,872 468,842", "none", sd, 14) + P("M 128,1280 L 656,1280", "none", sd, 10);
-      for (const x of [250, 330, 454, 534]) g += P(`M ${x},940 q 16,28 0,56 t 0,56 t 0,56 t 0,56 t 0,56 t 0,56`, "none", sd, 6);
-      return g;
-    }
-    if (kind === "blazer" || kind === "leather") {
-      const j = kind === "leather" ? "#2C2933" : (color || "#E9B9AE"), jl = kind === "leather" ? "#47414F" : shade(j, 0.18);
-      return P(BODY, j) + P("M 296,842 Q 392,890 488,842 L 476,826 Q 392,866 308,826 Z", jl, OL, 7)
-        + P("M 392,960 L 392,1320", "none", shade(j, -0.18), 6) + P("M 392,1220 L 392,1320", "none", OL, 6);
-    }
-    if (kind === "polka") {
-      const c = color || "#E84F5E";
-      let g = P(BODY, c);
-      for (let y = 940, r = 0; y < 1320; y += 62, r++)
-        for (let x = 170 + (r % 2) * 40; x < 640; x += 80) g += C(x, y, 13, "#FFFFFF", "none", 0);
-      return g + P("M 330,846 Q 392,872 454,846", "none", "#FFFFFF", 14) + P("M 330,846 Q 392,872 454,846", "none", OL, 5);
-    }
-    return torso(kind, color);   // платья и сарафан симметричные — спина как перед
+    return KB.outfit(kind, color, "low", true) + KB.armsSkin() + KB.outfit(kind, color, "up", true);
   }
   function klavaBackSVG(o) {
     if (o.full) {   // в полный рост (3D-«Цветочный»): ноги, низ одежды и обувь — как спереди (они почти симметричны), голова и плечи — со спины
       const strip = (x) => x.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
-      const front = klavaSVG(Object.assign({}, o, { full: true, view: VIEW_FULL, aura: 0, overBody: null }));
+      // причёски из бьюти-процедур со спины рисуются целиком сами — спереди их не подкладываем (иначе хвост и макушка видны дважды)
+      const front = klavaSVG(Object.assign({}, o, { full: true, view: VIEW_FULL, aura: 0, overBody: null, noHair: !!HAIRX[styleOf(o.hairStyle)] }));
       const back = klavaBackSVG(Object.assign({}, o, { full: false, view: VIEW_FULL, aura: 0, overBody: o.overBack })), id = "bf" + (++gid);
-      return `<svg viewBox="${o.view || VIEW_FULL}" xmlns="http://www.w3.org/2000/svg">${strip(front)}<clipPath id="${id}"><rect x="-300" y="-400" width="1400" height="1690"/></clipPath><g clip-path="url(#${id})">${strip(back)}</g></svg>`;
+      return `<svg viewBox="${o.view || VIEW_FULL}" xmlns="http://www.w3.org/2000/svg">${strip(front)}<clipPath id="${id}"><rect x="-300" y="-400" width="1400" height="1940"/></clipPath><g clip-path="url(#${id})">${strip(back)}</g></svg>`;
     }
     o = Object.assign({}, o, { hairStyle: styleOf(o.hairStyle) });
     const hc = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor || (o.hairStyle === "serial" ? SERIAL.col : "#FF8CC4");
@@ -1825,8 +1934,10 @@
     const g = [];
     if (o.aura > 0) g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
     const W = o.wear || {}, IT = window.KlavaItems, cloth = IT && (W.dress || W.top);
-    g.push(cloth ? P(TORSO_FULL, SKIN) + IT.art(cloth, {}) : torsoBack(o.outfit, o.outfitColor));
-    g.push(`<rect x="322" y="660" width="140" height="196" rx="10" fill="${SKIN}" stroke="${OL}" stroke-width="${SW}"/>`);
+    g.push(KB.skin());
+    const isDress = cloth ? !!W.dress : KB.DRESS_OUTFITS.includes(o.outfit), bot = !isDress && IT && W.bottom;
+    g.push(bot ? IT.art(bot, { back: true }) : isDress ? "" : KB.defaultPants(o.stage || 0));
+    g.push(cloth ? IT.art(cloth, { part: "low", back: true }) + KB.armsSkin() + IT.art(cloth, { part: "up", back: true }) : torsoBack(o.outfit, o.outfitColor));
     if (o.overBody) g.push(o.overBody);   // со спины: пояс и бант фартука (под волосами)
     const earB = o.earShape ? earShaped(o.earShape) : "";
     if (earB) g.push(earB + MIRROR(earB));
@@ -1834,7 +1945,7 @@
     // затылок: волосы закрывают всю голову; пряди расходятся от макушки
     const crownStrands = (y) => [[300, 262, 0], [484, 522, 0], [210, 150, 60], [574, 634, 60], [392, 392, 30]]
       .map(([qx, ex, dy]) => P(`M 392,96 Q ${qx},290 ${ex},${y - dy}`, "none", hd, 6)).join("");
-    if (HX && HX.view) g.push(HX.view(hc, hd, hl));
+    if (HX && HX.view) g.push(HX.view(hc, hd, hl, W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat"));
     else if (long) {
       let hb = hairLongBack(hc, hd, hl, o.hairStyle === "waves");
       // со спины волосы — сплошной занавес: закрываем вырез между прядями, низ — зубчиками как у боковых
@@ -1929,6 +2040,6 @@
 
   window.KlavaArt = { klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit,
     // для вещей из сундуков (items.js): те же кисти и мерки тела
-    h: { P, E, C, shade, sparkle, MIRROR: (x) => MIRROR(x), OL, SW, SKIN, SKIN_D, BODY, BODY_FULL, TORSO_FULL, HEM, LX, VIEW_FULL, gid: () => ++gid, armL, arms, sneakerL, heelL, LEGS },
+    h: { P, E, C, shade, sparkle, MIRROR: (x) => MIRROR(x), OL, SW, SKIN, SKIN_D, VIEW_FULL, gid: () => ++gid },
     SERIAL };
 })();

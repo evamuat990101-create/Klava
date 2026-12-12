@@ -122,6 +122,11 @@
     { id: "berry", name: "Ягодный", c: "#B5476B", price: 30 }, { id: "straw", name: "Клубничный", c: "#FF4F79", price: 30 },
     { id: "lav", name: "Лавандовый", c: "#B79CF0", price: 30 }, { id: "mint", name: "Мятный", c: "#7FDDB9", price: 30 },
     { id: "silver", name: "Серебро", c: "#C9CED8", price: 30 },
+    // цвета с фото (12.12): натуральные оттенки и пастель
+    { id: "mocha", name: "Мокко", c: "#845F56", price: 30 }, { id: "chestnut", name: "Каштан", c: "#9E5D57", price: 30 },
+    { id: "cappuccino", name: "Капучино", c: "#BA8E81", price: 30 }, { id: "latte", name: "Латте", c: "#D0A392", price: 30 },
+    { id: "sand", name: "Песочный блонд", c: "#EACAAF", price: 30 }, { id: "pearl", name: "Жемчужный блонд", c: "#EADAD3", price: 30 },
+    { id: "rosegold", name: "Розовое золото", c: "#EFA3A8", price: 30 }, { id: "dustyrose", name: "Пыльная роза", c: "#CC7590", price: 30 },
   ];
   const NOSES = [
     { id: "pig", name: "Пятачок", lv: 0 }, { id: "drop", name: "Капелька", lv: 3 },
@@ -156,9 +161,18 @@
   const B_LIPS = [{ id: "", name: "Свои" }, bl("natural", "Естественные"), bl("full", "Пухлые"), bl("bow", "Бантиком"), bl("slim", "Изящные"), bl("pout", "Капризные"),
     bg("glossy", "Кукольные с блеском", "сочный глянец"), bg("heart", "Губки-сердечко", "яркие, с сердечком"), bg("ombre", "Омбре", "яркая середина и нежные края"),
     bg("glitter", "С блёстками", "золотые и белые искорки"), bg("pearl", "Перламутровые", "перелив и звёздочка")];
-  const B_HAIR = [{ id: "", name: "Как в процедурах" }, bl("bobfringe", "Каре с чёлкой"), bl("ponytail", "Высокий хвост"), bl("bun", "Пучок"), bl("pigtails", "Два хвостика"),
-    bl("braid", "Коса через плечо"), bg("glam", "Голливудская волна", "глубокий пробор, волна и блеск"), bg("crown", "Коса-корона", "с ромашками, розочками и незабудками"),
-    bg("curls", "Пышные кудри", "кукольные локоны-спиральки"), bg("odango", "Пучки с лентами", "волосы из сериала, два пучка и атласные банты"), bg("wreath", "Цветочный венок", "волосы из сериала и венок, как из Клавиного цветочного")];
+  // причёски (12.12 — с фото): 9 за 3 000 ❤️ и «вау» за 💎 — три с фото, пучки с лентами и венок. Купленные раньше старые причёски
+  // заменены на похожие новые бесплатно (HAIR_SWAP, migrateState); старые id на снимках рисуются новыми (klava.js, styleOf)
+  const B_HAIR_LIKES = 3000;
+  const bh = (id, name, note) => ({ id, name, note, price: B_HAIR_LIKES, cur: "likes" });
+  const B_HAIR = [{ id: "", name: "Как в процедурах" }, bh("messybun", "Небрежный пучок", "высокий пучок и тонкие прядки у лица"), bh("hipony", "Высокий хвост", "волнистый хвост и прядки у лица"),
+    bh("lob", "Прямые с чёлкой", "ниже плеч, густая чёлка до бровей"), bh("softwave", "Мягкие волны", "прямой пробор, волны до груди"), bh("twobraids", "Две косы", "косы на плечах и розовые резинки"),
+    bh("clipbraids", "Косички и заколки", "лёгкая чёлка, косички у лица, две заколки"), bh("wavebang", "Волны с чёлкой", "лёгкая чёлка и волны ниже плеч"),
+    bh("volume", "Пышные локоны", "много объёма и крупные волны"), bh("pigties", "Хвостики с бантиками", "короткие, лёгкая чёлка и два хвостика"),
+    bg("silk", "Шёлковые до пояса", "прямой пробор и зеркальный блеск"), bg("mermaid", "Русалочьи волны", "длинные крупные волны с сиянием"),
+    bg("dollbob", "Кукольное каре", "густая чёлка, кончики внутрь и блеск"), bg("odango", "Пучки с лентами", "волосы из сериала, два пучка и атласные банты"), bg("wreath", "Цветочный венок", "волосы из сериала и венок, как из Клавиного цветочного")];
+  // старые причёски из бьюти-процедур → новые взамен (купленное переезжает бесплатно)
+  const HAIR_SWAP = { glam: "mermaid", crown: "silk", curls: "dollbob", bobfringe: "lob", ponytail: "hipony", bun: "messybun", pigtails: "pigties", braid: "twobraids" };
   const B_EYES = [{ id: "", name: "Свои круглые" }, bl("almond", "Миндалевидные"), bl("cat", "Кошачьи"), bl("doe", "Оленьи"), bl("puppy", "Щенячьи"), bl("foxy", "Лисьи"),
     bg("anime", "Аниме-сияние", "перелив, три блика и отсвет"), bg("stars", "Звёздные", "зрачки-звёздочки"), bg("hearts", "Влюблённые", "зрачки-сердечки"),
     bg("crystal", "Кристальные", "грани, как у драгоценного камня"), bg("galaxy", "Галактика", "целый космос в глазах")];
@@ -174,7 +188,12 @@
   const B_EARS = [{ id: "", name: "Свои" }, bl("small", "Аккуратные"), bl("round", "Круглые"), bl("drop", "Изящные"), bl("elfie", "Эльфийские кончики"), bl("elf", "Эльфийские"),
     bg("elfCuff", "Эльфийские с каффами", "золотые каффы и звёздочка"), bg("fairy", "Ушки феи"), bg("pearl", "Жемчужные каффы"),
     bg("crystal", "Кристальный клаймбер"), bg("fins", "Русалочьи плавники")];
+  // зубы (обновление 12.12): три за 2 500 ❤️ и вампирские клыки за 50 💎. Заменяют свои зубы во всех позах рта (klava.js, TEETH_X)
+  const B_TEETH = [{ id: "", name: "Свои" }, bl("pearl", "Жемчужная улыбка", "ровные белые зубы с перламутровым отливом"),
+    bl("veneers", "Белоснежные виниры", "сияют оба ряда, как у звёзд"), bl("braces", "Цветные брекеты", "замочки с разноцветными резиночками"),
+    bg("vamp", "Вампирские клыки", "острые клыки выглядывают, даже когда Клава не улыбается")];
   const FACE_VIEW = "128 262 528 292";   // крупный план глаз и бровей (с лучиками ресниц) — для примерки
+  const TEETH_VIEW = "266 574 252 116";   // крупный план улыбки (вместе с искорками у уголков рта) — для «Зубов»
   // для каждой процедуры: где в S.pick лежит выбор, что передать в рисунок, как показать (view), без очков ли (bare)
   // и какая процедура открывает раздел: покупать можно, когда она дошла до 10 уровня (купленное раньше остаётся своим)
   const BEAUTY = {
@@ -189,6 +208,9 @@
     bSkin: { key: "bSkin", list: B_SKIN, opt: (x) => ({ skinFx: x.id || undefined }), line: (x) => `Кожа <b>«${x.name}»</b>`, view: "90 250 604 520", bare: 1, proc: "skin" },
     bEars: { key: "bEars", list: B_EARS, opt: (x) => ({ earShape: x.id || undefined }), line: (x) => `Уши <b>«${x.name}»</b>`, view: "-40 250 864 380", cls: "face", look: { hairStyle: "bun" }, proc: "skin" },
     bLips: { key: "bLips", list: B_LIPS, opt: (x) => ({ lipShape: x.id || undefined }), line: (x) => `Губы <b>«${x.name}»</b>`, view: "262 548 260 172", look: { teethLv: 10, gap: false }, proc: "teeth" },
+    // зубы: «Свои» — как на 10 уровне (щербинка — как выбрано), варианты рисуются без щербинки (more — строка в примерке)
+    bTeeth: { key: "bTeeth", list: B_TEETH, opt: (x) => ({ teethShape: x.id || undefined }), line: (x) => `Зубы <b>«${x.name}»</b>`, view: TEETH_VIEW, cls: "face", look: { teethLv: 10 }, proc: "teeth",
+      more: () => S.lv.teeth >= 3 && S.pick.gap && "Щербинки с новыми зубами не видно — она вернётся, если снова выбрать «Свои»" },
   };
   const BEAUTY_N = Object.values(BEAUTY).reduce((a, B) => a + B.list.filter((x) => x.price).length, 0);
   const OUTFITS = [
@@ -257,7 +279,7 @@
     likes: 300, glitter: 0, stars: 0,
     lv: { hair: 0, skin: 0, teeth: 0, nose: 0, eyes: 0 },
     pick: { hairStyle: "nest", hairColor: "#FF8CC4", nose: "pig", glasses: "tape", glassesColor: "#D9A08B", gap: true, outfit: "hoodie_dirty", outfitColor: {}, acc: {},
-      eyes: "brown", brow: "", lash: "", bHair: "", bEyes: "", bNose: "", bFace: "", bTone: "", bSkin: "", bEars: "", bLips: "" },
+      eyes: "brown", brow: "", lash: "", bHair: "", bEyes: "", bNose: "", bFace: "", bTone: "", bSkin: "", bEars: "", bLips: "", bTeeth: "" },
     ownedColors: [], ownedOutfits: [], ownedAcc: [], ownedBeauty: [], beautySeen: false, beauty2Seen: false, beauty3Seen: false, jobs: {}, games: {},
     scene: "room", ownedScenes: [], zhoraWear: "", ownedZhora: [], makeup: {}, home: null,
     login: { lastDay: null, streak: 0 }, tickets: 0, timeShift: 0,
@@ -358,6 +380,12 @@
     const cs = st.courses && typeof st.courses === "object" && !Array.isArray(st.courses) ? st.courses : {};
     st.courses = {}; for (const k in COURSES) if (cs[k]) st.courses[k] = Number(cs[k]) || 1;
     if (KF && st.fl) st.fl = KF.fix(st.fl);   // «Цветочный»: проверить сохранение острова
+    // 12.12: причёски из бьюти-процедур заменили на новые с фото — купленные старые меняем на похожие новые бесплатно
+    const swapped = [];
+    st.ownedBeauty = [...new Set(st.ownedBeauty.map((k) => { const to = k.startsWith("bHair:") && HAIR_SWAP[k.slice(6)]; if (to) swapped.push(to); return to ? "bHair:" + to : k; }))];
+    if (HAIR_SWAP[st.pick.bHair]) st.pick.bHair = HAIR_SWAP[st.pick.bHair];
+    if (Array.isArray(st.myLooks)) for (const L of st.myLooks) if (L && L.p && typeof L.p === "object" && HAIR_SWAP[L.p.bHair]) L.p.bHair = HAIR_SWAP[L.p.bHair];
+    if (swapped.length && !note) note = `💇‍♀️ Новые причёски! Вместо старых у тебя бесплатно: ${swapped.map((id) => "«" + B_HAIR.find((x) => x.id === id).name + "»").join(", ")} — «Бьюти-процедуры» → «Причёски»`;
     for (const a in BEAUTY) {
       const B = BEAUTY[a], x = B.list.find((y) => y.id === st.pick[B.key]);
       if (!x || (x.price && !st.ownedBeauty.includes(a + ":" + x.id))) st.pick[B.key] = B.list[0].id;
@@ -480,7 +508,7 @@
       // «Внешность» из бьюти-процедур
       eyeShape: st.pick.bEyes || undefined, noseShape: st.pick.bNose || undefined, faceShape: st.pick.bFace || undefined,
       skinTone: st.pick.bTone || undefined, skinFx: st.pick.bSkin || undefined, earShape: st.pick.bEars || undefined,
-      lipShape: st.pick.bLips || undefined,
+      lipShape: st.pick.bLips || undefined, teethShape: st.pick.bTeeth || undefined,
     }, extra || {});
   }
   const stageOf = (w) => w >= 80 ? 3 : w >= 40 ? 2 : w >= 10 ? 1 : 0;
@@ -718,8 +746,11 @@
       return `<div class="opt-t">Сейчас: ${SKIN_ST[lv]}</div><div class="note">💗 Веснушки и румянец остаются всегда — это фишка Клавы.</div>`;
     }
     if (id === "teeth") {
+      // зубы из бьюти-процедур заменяют свои целиком — щербинку с ними не рисуем (выбор щербинки при этом сохраняется)
+      const bt = S.pick.bTeeth && B_TEETH.find((x) => x.id === S.pick.bTeeth);
       return `<div class="opt-t">Сейчас: ${teethSt(lv)}</div>` + (lv >= 3
         ? `<label class="toggle"><input type="checkbox" data-act="gap" ${S.pick.gap ? "checked" : ""}> Оставить щербинку <small>(+1% вау, это же Клава)</small></label>`
+          + (bt ? `<div class="note">Сейчас зубы из бьюти-процедур: «${bt.name}» — с ними щербинки не видно. Она вернётся, если выбрать «Свои» в «Бьюти-процедурах на выбор» → «Зубы».</div>` : "")
         : `<div class="note">Щербинку можно будет оставить или убрать с 3-го уровня.</div>`);
     }
     if (id === "nose") {
@@ -781,11 +812,11 @@
     return w >= 100 ? h : h + ch2Card();
   }
 
-  // «Бьюти-процедуры на выбор»: причёски, глаза и линзы, ресницы, брови, губы, нос, лицо, кожа, уши —
+  // «Бьюти-процедуры на выбор»: причёски, глаза и линзы, ресницы, брови, губы, зубы, нос, лицо, кожа, уши —
   // платишь один раз, дальше меняй бесплатно. Каждая форма — плитка с примеркой на Клаве.
   // Раздел открывается, когда его процедура дошла до 10 уровня; купленное раньше остаётся своим и выбирается всегда.
   const BTABS = [["bHair", "💇‍♀️", "Причёски", ["bHair"]], ["bEyes", "👁️", "Глаза", ["bEyes", "eyeCol"]], ["lash", "💫", "Ресницы", ["lash"]], ["brow", "🤨", "Брови", ["brow"]],
-    ["bLips", "💋", "Губы", ["bLips"]], ["bNose", "👃", "Нос", ["bNose"]], ["bFace", "🙂", "Лицо", ["bFace"]], ["skin", "✨", "Кожа", ["bTone", "bSkin"]], ["bEars", "🧝‍♀️", "Уши", ["bEars"]]];
+    ["bLips", "💋", "Губы", ["bLips"]], ["bTeeth", "🦷", "Зубы", ["bTeeth"]], ["bNose", "👃", "Нос", ["bNose"]], ["bFace", "🙂", "Лицо", ["bFace"]], ["skin", "✨", "Кожа", ["bTone", "bSkin"]], ["bEars", "🧝‍♀️", "Уши", ["bEars"]]];
   let btab = "bHair";
   const bProc = (a) => PROCS.find((p) => p.id === BEAUTY[a].proc);
   const bOpen = (a) => S.lv[BEAUTY[a].proc] >= 10;
@@ -807,7 +838,7 @@
   function beautyCard() {
     const open = S.open === "beauty", own = (k) => S.ownedBeauty.includes(k), got = S.ownedBeauty.length;
     let h = `<div class="card beauty ${open ? "open" : ""}"><div class="row" data-act="open" data-v="beauty">
-      <div class="pi">👁️</div><div class="pn"><b>Бьюти-процедуры на выбор</b><div class="sub">Причёски, глаза, ресницы, брови, губы, нос, лицо, кожа, уши. Открываются на 10 уровне процедур</div></div>
+      <div class="pi">👁️</div><div class="pn"><b>Бьюти-процедуры на выбор</b><div class="sub">Причёски, глаза, ресницы, брови, губы, зубы, нос, лицо, кожа, уши. Открываются на 10 уровне процедур</div></div>
       ${S.beauty3Seen ? `<div class="plv">${got ? got + "/" + BEAUTY_N : ""}</div>` : `<i class="new">НОВОЕ</i>`}</div>`;
     if (open) {
       h += `<div class="opts"><div class="bt-tabs">${BTABS.map(([k, i, n, sec]) => `<button class="${btab === k ? "on" : ""} ${bOpen(sec[0]) ? "" : "lk"}" data-act="btab" data-v="${k}"><i>${i}</i>${n}${bOpen(sec[0]) ? "" : " 🔒"}</button>`).join("")}</div>`;
@@ -841,7 +872,7 @@
     const v = Object.assign({ view: B.view, mood: "normal" }, B.bare ? bareOpts() : {}, B.look);
     previewBuy({ title: x.vip ? "БЬЮТИ-ПРОЦЕДУРА «ВАУ»" : "БЬЮТИ-ПРОЦЕДУРА", cls: B.cls || "", cur: L ? "likes" : undefined,
       before: optsOf(S, v), after: optsOf(S, Object.assign({}, v, B.opt(x))),
-      cost: x.price, lines: [B.line(x), x.note, B.look && B.look.hairStyle && "На примерке волосы собраны, чтобы было видно форму", "Твоё навсегда: меняй и возвращай бесплатно"],
+      cost: x.price, lines: [B.line(x), x.note, B.more && B.more(x), B.look && B.look.hairStyle && "На примерке волосы собраны, чтобы было видно форму", "Твоё навсегда: меняй и возвращай бесплатно"],
       run: () => {
         if (!bOpen(a)) return bLockToast(a);
         if (L ? !spendLikes(x.price) : !spend(x.price)) return;
@@ -854,7 +885,7 @@
   function panelWardrobe() {
     const got = S.items.filter((id) => id[0] !== "p").length;
     let h = !(WR && KI) ? "" : `<button class="wr-entry" data-act="wardrobe"><div class="wr-entry-ch">${WR.chestSVG("g", false)}</div>
-      <div class="wr-entry-t"><b>Сундуки и гардероб</b><span>${got ? `Собрано ${got} из 300 вещей` : "300 новых вещей в трёх сундуках"} · образы за 💎</span></div>
+      <div class="wr-entry-t"><b>Сундуки и гардероб</b><span>${got ? `Собрано ${got} из 300 вещей` : "300 новых вещей в трёх сундуках"} · образы за 💎 и ❤️</span></div>
       <i>${S.wrSeen ? "Открыть" : "NEW"}</i></button>`;
     const nl = S.myLooks.length;   // «Мои образы» — отдельной широкой кнопкой над разделами: так её видно сразу
     h += `<button class="ml-tab ${wtab === "mine" ? "on" : ""}" data-act="wtab" data-v="mine"><i>💾</i><span><b>Мои образы</b><small>${nl
@@ -1823,11 +1854,11 @@
   function buyLook(lid) {
     const L = KI.LOOKS.find((x) => x.id === lid); if (!L) return;
     if (S.looks.includes(lid)) return wearLook(lid);
-    const T = copyS(); T.items = T.items.concat(L.items); applyLook(T, L);
-    previewBuy({ title: "ОБРАЗ «" + L.name.toUpperCase() + "»", cls: "full", before: optsOf(S, { full: true }), after: optsOf(T, { full: true, mood: "happy" }), cost: L.price,
+    const T = copyS(), lk = L.cur === "likes"; T.items = T.items.concat(L.items); applyLook(T, L);
+    previewBuy({ title: "ОБРАЗ «" + L.name.toUpperCase() + "»", cls: "full", cur: lk ? "likes" : undefined, before: optsOf(S, { full: true }), after: optsOf(T, { full: true, mood: "happy" }), cost: L.price,
       lines: [L.items.map((id) => KI.byId(id).name).join(" · "), "Навсегда в гардеробе: вещи можно носить и по отдельности"],
       run: () => {
-        if (S.looks.includes(lid) || !spend(L.price)) return;
+        if (S.looks.includes(lid) || !(lk ? spendLikes(L.price) : spend(L.price))) return;
         S.looks.push(lid); for (const id of L.items) if (!S.items.includes(id)) S.items.push(id);
         applyLook(S, L); setMood("sparkle", 2000); confetti(); haptic("success"); toast(`Образ «${L.name}» — твой навсегда`);
         save(); syncNow(); redraw(); if (WR) WR.refresh();

@@ -1,6 +1,6 @@
 // Вещи из сундуков и готовые образы: каталог, названия и рисунки.
-// Рисуются кистями klava.js (KlavaArt.h) в тех же координатах, что и Клава в полный рост:
-// лицо в (392, 455), подол кофты y=1470, пол y≈2292. Ниже груди видно только в гардеробе (полный рост).
+// Рисуются по фигуре из body.js (KlavaBody: выкройки верха, рукавов, штанов, юбок, обуви) в тех же координатах,
+// что и Клава в полный рост: лицо в (392, 455), талия y≈1252, колени y≈2100, пол y≈2864. Ниже пояса видно только в полный рост.
 //
 // ВАЖНО: порядок в списках LISTS менять нельзя — по нему выдаются номера вещей (s001…, g001…, d001…, p001…),
 // а номера лежат в сохранениях игроков. Новые вещи — только в конец списка.
@@ -19,6 +19,7 @@
     beige: ["#E9D2B4", "бежевый"], nude: ["#E8B49A", "телесный"], cream: ["#FFF1D6", "кремовый"], brown: ["#8A5A44", "коричневый"],
     burgundy: ["#8E1F35", "бордовый"], gold: ["#E8B931", "золотой"], silver: ["#C9CED8", "серебряный"], rosegold: ["#E8A28E", "розово-золотой"],
     champagne: ["#F0D9A8", "золотистый"], pearl: ["#FFF8F0", "жемчужный"], crystal: ["#E3F4FF", "хрустальный"],
+    graphite: ["#5E5866", "графитовый"],
     denim_l: ["#A9C8EE", "светлый"], denim: ["#6F97D0", "голубой"], denim_d: ["#3D5A8C", "тёмный"], tortoise: ["#9A6A4E", "черепаховый"],
   };
   // прилагательное по роду: m, f, n, p (мн. ч.)
@@ -29,8 +30,8 @@
     return stem + { f: "ая", n: "ое", p: hard ? "ие" : "ые" }[g];
   }
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
-  const PAT_NAME = { stripes: "в полоску", dots: "в горошек", check: "в клетку", hearts: "с сердечками", stars: "со звёздами" };
-  const PRINT_NAME = { heart: "с сердечком", star: "со звездой", smile: "со смайликом", cherry: "с вишенками" };
+  const PAT_NAME = { stripes: "в полоску", dots: "в горошек", check: "в клетку", hearts: "с сердечками", stars: "со звёздами", ditsy: "в цветочек" };
+  const PRINT_NAME = { heart: "с сердечком", star: "со звездой", smile: "со смайликом", cherry: "с вишенками", cat: "с котиком" };
 
   // ---------------- узоры ----------------
   function pattern(pat, c, c2) {
@@ -45,6 +46,10 @@
       w = hh = 170;
       const fl = (x, y) => { let f = ""; for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.57; f += `<circle cx="${(x + 19 * Math.cos(a)).toFixed(1)}" cy="${(y + 19 * Math.sin(a)).toFixed(1)}" r="14" fill="${c2}" stroke="#3A2730" stroke-width="3"/>`; } return f + `<circle cx="${x}" cy="${y}" r="10" fill="#FFD166" stroke="#3A2730" stroke-width="3"/>`; };
       inner += fl(42, 42) + fl(127, 127) + `<path d="M 120,40 q 14,-14 28,0 q -14,14 -28,0 Z M 36,124 q 14,-14 28,0 q -14,14 -28,0 Z" fill="#5FBF7F" stroke="#3A2730" stroke-width="3"/>`;
+    } else if (pat === "ditsy") {   // мелкий цветочек
+      w = hh = 64;
+      const fl = (x, y) => { let f = ""; for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.57; f += `<circle cx="${(x + 6 * Math.cos(a)).toFixed(1)}" cy="${(y + 6 * Math.sin(a)).toFixed(1)}" r="4.6" fill="${c2}"/>`; } return f + `<circle cx="${x}" cy="${y}" r="3" fill="#FFD166"/>`; };
+      inner += fl(16, 16) + fl(48, 48) + `<path d="M 42,14 q 5,-5 10,0 q -5,5 -10,0 Z M 10,46 q 5,-5 10,0 q -5,5 -10,0 Z" fill="#8FCB9B"/>`;
     } else if (pat === "sequins") {
       w = 44; hh = 36; const l = H.shade(c, 0.45), d = H.shade(c, -0.18);
       inner += `<circle cx="11" cy="9" r="8" fill="${l}"/><circle cx="33" cy="9" r="8" fill="${d}"/><circle cx="0" cy="27" r="8" fill="${d}"/><circle cx="22" cy="27" r="8" fill="${l}"/><circle cx="44" cy="27" r="8" fill="${d}"/>`;
@@ -53,6 +58,7 @@
   }
 
   // ---------------- общие куски ----------------
+  const B = () => window.KlavaBody;
   const M = (x) => h().MIRROR(x);
   // блеск ткани (атлас, кожа, шёлк)
   const sheen = (d, w) => h().P(d, "none", "#FFFFFF", w || 12, 'opacity="0.45"');
@@ -65,311 +71,470 @@
     if (kind === "smile") return C(x, y, 50, "#FFD84D", h().OL, 6) + C(x - 18, y - 12, 7, h().OL, "none", 0) + C(x + 18, y - 12, 7, h().OL, "none", 0) + P(`M ${x - 26},${y + 12} Q ${x},${y + 36} ${x + 26},${y + 12}`, "none", h().OL, 6);
     if (kind === "cherry") return P(`M ${x - 24},${y + 10} Q ${x - 10},${y - 40} ${x + 14},${y - 52} Q ${x + 16},${y - 20} ${x + 26},${y + 8}`, "none", "#3C8A4A", 6)
       + C(x - 26, y + 22, 22, "#E8304A", h().OL, 5) + C(x + 26, y + 20, 22, "#E8304A", h().OL, 5) + C(x - 33, y + 14, 5, "#FFFFFF", "none", 0) + C(x + 19, y + 12, 5, "#FFFFFF", "none", 0);
+    if (kind === "cat") {   // котик-мордочка
+      const o = h().OL;
+      return P(`M ${x - 40},${y - 8} L ${x - 36},${y - 46} L ${x - 14},${y - 26} Q ${x},${y - 30} ${x + 14},${y - 26} L ${x + 36},${y - 46} L ${x + 40},${y - 8} Q ${x + 42},${y + 32} ${x},${y + 34} Q ${x - 42},${y + 32} ${x - 40},${y - 8} Z`, "#FFFFFF", o, 5)
+        + C(x - 15, y, 4.5, o, "none", 0) + C(x + 15, y, 4.5, o, "none", 0) + P(`M ${x - 6},${y + 10} Q ${x},${y + 16} ${x + 6},${y + 10}`, "none", o, 4) + C(x, y + 8, 3.5, "#FF8FB3", "none", 0)
+        + P(`M ${x - 22},${y + 8} L ${x - 48},${y + 4} M ${x + 22},${y + 8} L ${x + 48},${y + 4}`, "none", o, 3);
+    }
+    if (kind === "logo") return P(`M ${x - 16},${y + 8} L ${x},${y - 14} L ${x + 16},${y + 8} Z`, "none", "#FFFFFF", 5) + P(`M ${x - 26},${y + 22} L ${x + 26},${y + 22}`, "none", "#FFFFFF", 4);
     return "";
   }
-  // вырез-резинка у горла
-  const NECK_RIB = "M 326,838 Q 392,890 458,838";
-  // футболка: торс с короткими рукавами (рукава — в arms)
-  const TEE = "M 212,1080 L 150,990 Q 156,884 252,862 L 326,838 Q 392,890 458,838 L 532,862 Q 628,884 634,990 L 572,1080 L 588,1470 L 196,1470 Z";
-  const HEMBAND = "M 99,1418 L 685,1418 L 690,1470 L 94,1470 Z";
-  // пышный короткий рукав-фонарик (левый)
-  const PUFF_L = (c) => h().P("M 156,962 Q 92,1010 104,1100 Q 118,1160 190,1150 Q 230,1140 224,1066 Q 214,980 190,950 Z", c) + h().P("M 116,1120 Q 160,1146 214,1124", "none", h().shade(c.startsWith("#") ? c : "#FFFFFF", -0.15), 5);
-  // бретели (левая) — снаружи шеи, чтобы шея их не закрывала
-  const STRAP_L = (c, x0, y0, x1, y1) => h().P(`M ${x0},${y0} L ${x1},${y1}`, "none", h().OL, 13) + h().P(`M ${x0},${y0} L ${x1},${y1}`, "none", c, 6);
+  // пятиконечная звезда (принт)
+  function star(x, y, r, c) {
+    let p = "";
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; p += (i ? " L " : "M ") + (x + rr * Math.cos(a)).toFixed(1) + "," + (y + rr * Math.sin(a)).toFixed(1); }
+    return h().P(p + " Z", c, h().OL, 5);
+  }
   const sparkles = (pts) => pts.map(([x, y, s]) => h().sparkle(x, y, s)).join("");
   const rhinestones = (pts, c) => pts.map(([x, y]) => h().C(x, y, 7, c || "#FFFFFF", h().OL, 3) + h().C(x - 2, y - 2, 2.5, "#FFFFFF", "none", 0)).join("");
+  // резинка воротника: тёмная полоска чуть ниже выреза
+  const rib = (k, c, w) => `<g transform="translate(0 10)">${h().P(B().neckLine(k), "none", c, w || 9)}</g>`;
+  // вырез: спереди свой, со спины — высокий
+  const nk = (x, k) => x.back ? "back" : k;
+  // пуговицы столбиком
+  const buttons = (x0, ys, c) => ys.map((y) => h().C(x0, y, 8, c || "#FFFFFF", h().OL, 4)).join("");
+  // правая рука (в ней сумки): ладонь
+  const HANDR = [658, 1624];
 
   // ---------------- рисунки вещей ----------------
-  // x: { f — заливка (цвет или узор), c — цвет, c2 — второй цвет, d/l — темнее/светлее, full, nest, long, v — сам вариант }
+  // x: { f — заливка (цвет или узор), c — цвет, c2 — второй цвет, d/l — темнее/светлее, full, nest, long, back, v — сам вариант }
+  // Верх и сумки — строка. Платья — { low: юбка (под руками), up: лиф и рукава (поверх рук) }.
   const ART = {
     // ===== верх =====
-    tee(x) { const { P } = h(); return P(TEE, x.f) + P(NECK_RIB, "none", x.d, 12) + print(x.v.print, 392, 1100) + h().arms("short", x.f, null, x.full); },
-    tank(x) { const { P } = h(); return P("M 266,858 L 306,850 Q 392,980 478,850 L 518,858 Q 520,1000 566,1070 L 586,1470 L 198,1470 L 218,1070 Q 264,1000 266,858 Z", x.f) + P("M 306,850 Q 392,980 478,850", "none", x.d, 8) + h().arms("none", null, null, x.full); },
+    tee(x) {
+      const K = B(), o = { neck: nk(x, "crew"), e: 9, fit: 0.35, len: 1410, hem: 6 };
+      return K.P(K.topD(o), x.f) + (x.back ? "" : rib("crew", x.d) + print(x.v.print, 392, 1086)) + K.sleeves(x.f, K.sl("short"));
+    },
+    tank(x) {
+      const K = B(), o = { neck: nk(x, "scoop"), bare: 1, strap: 34, e: 6, fit: 0.25, len: 1400, hem: 6 };
+      return K.P(K.topD(o), x.f) + (x.back ? "" : `<g transform="translate(0 9)">${K.P(K.neckLine("scoop"), "none", x.d, 7)}</g>`);
+    },
     sweatshirt(x) {
-      const { P, BODY_FULL, OL } = h();
-      return P(BODY_FULL, x.f) + P(HEMBAND, x.d, OL, 7) + P(NECK_RIB, "none", x.d, 16) + P(NECK_RIB, "none", OL, 5) + print(x.v.print, 392, 1110) + h().arms("long", x.f, x.d, x.full);
+      const K = B(), o = { neck: nk(x, "crew"), e: 16, fit: 0.8, len: 1470, hem: 6 };
+      return K.P(K.topD(o), x.f) + K.hemBand(o, 46, x.d) + (x.back ? "" : rib("crew", x.d, 14) + print(x.v.print, 392, 1100))
+        + K.sleeves(x.f, { end: 1520, e0: 14, e1: 18, cuff: x.d, cuffH: 46 });
     },
     blouse_bow(x) {
-      const { P, BODY_FULL, OL } = h(), b = x.c2 || x.d;
-      return P(BODY_FULL, x.f) + P("M 330,1000 Q 336,1200 320,1440 M 454,1000 Q 448,1200 464,1440", "none", x.d, 5)
-        + P("M 392,900 L 300,850 Q 280,900 304,946 Z", b, OL, 6) + P("M 392,900 L 484,850 Q 504,900 480,946 Z", b, OL, 6)
-        + P("M 380,906 L 340,1060 L 368,1052 L 386,1072 Z", b, OL, 6) + P("M 404,906 L 444,1060 L 416,1052 L 398,1072 Z", b, OL, 6) + h().C(392, 900, 18, b, OL, 6)
-        + h().arms("long", x.f, x.d, x.full);
+      const K = B(), { P, C, OL } = h(), b = x.c2 || x.d, o = { neck: nk(x, "high"), e: 10, fit: 0.45, len: 1400, hem: 6 };
+      let g = P(K.topD(o), x.f);
+      if (!x.back) g += P("M 330,980 Q 336,1160 324,1380 M 454,980 Q 448,1160 460,1380", "none", x.d, 5)
+        + P("M 392,876 L 312,836 Q 292,880 316,922 Z", b, OL, 6) + P("M 392,876 L 472,836 Q 492,880 468,922 Z", b, OL, 6)
+        + P("M 382,884 L 348,1030 L 372,1022 L 388,1042 Z", b, OL, 6) + P("M 402,884 L 436,1030 L 412,1022 L 396,1042 Z", b, OL, 6) + C(392, 878, 17, b, OL, 6);
+      return g + K.sleeves(x.f, { end: 1516, e0: 12, e1: 20, cuff: x.f, cuffH: 40, gather: x.d });
     },
     shirt(x) {
-      const { P, BODY_FULL, OL, C } = h();
-      let g = P(BODY_FULL, x.f) + P("M 392,884 L 392,1470", "none", OL, 6);
-      for (const y of [960, 1080, 1200, 1320, 1430]) g += C(408, y, 8, "#FFFFFF", OL, 4);
-      g += P("M 232,1010 L 312,1010 L 312,1090 Q 272,1104 232,1090 Z", x.f, OL, 6);
-      g += P("M 330,836 L 290,906 L 384,892 Z", x.f, OL, 7) + P("M 454,836 L 494,906 L 400,892 Z", x.f, OL, 7);
-      return g + h().arms("long", x.f, x.d, x.full);
+      const K = B(), { P, OL } = h(), o = { neck: nk(x, "crew"), e: 10, fit: 0.45, len: 1440, hem: 10 };
+      let g = P(K.topD(o), x.f);
+      if (!x.back) {
+        g += P("M 392,884 L 392,1448", "none", OL, 6) + buttons(408, [950, 1060, 1170, 1280, 1390]);
+        g += P("M 262,1010 L 330,1010 L 330,1076 Q 296,1090 262,1076 Z", x.f, OL, 6);
+        g += P("M 323,836 L 290,902 L 386,890 Z", x.f, OL, 7) + P("M 461,836 L 494,902 L 398,890 Z", x.f, OL, 7);
+      } else g += P("M 300,850 Q 392,880 484,850 L 480,872 Q 392,904 304,872 Z", x.f, OL, 6);
+      return g + K.sleeves(x.f, K.sl("long", { e0: 9, e1: 12, cuff: x.f, cuffH: 42 }));
     },
     cardigan(x) {
-      const { P, BODY_FULL, OL, C } = h();
-      let g = P(BODY_FULL, x.f) + P("M 326,838 L 458,838 L 478,1470 L 306,1470 Z", "#FFFFFF", OL, 7) + P("M 326,838 Q 392,960 458,838 Z", h().SKIN, "none", 0);
-      g += P("M 330,846 Q 392,960 454,846", "none", "#F3E9EE", 10) + P("M 330,846 Q 392,960 454,846", "none", OL, 4);
-      g += P("M 326,838 L 306,1470 M 458,838 L 478,1470", "none", x.d, 14) + P("M 326,838 L 306,1470 M 458,838 L 478,1470", "none", OL, 5);
-      for (const y of [1080, 1200, 1320]) g += C(292, y, 10, x.d, OL, 4);
-      for (const xx of [160, 220]) g += P(`M ${xx},1300 L ${xx - 6},1400`, "none", x.d, 5);
-      return g + P(HEMBAND, x.d, OL, 7) + h().arms("long", x.f, x.d, x.full);
+      const K = B(), { P, C, OL } = h(), o = { neck: nk(x, "crew"), e: 14, fit: 0.7, len: 1460, hem: 4 };
+      let g = P(K.topD(o), x.f);
+      if (!x.back) {
+        g += P("M 323,840 Q 392,900 461,840 L 452,1462 L 332,1462 Z", "#FFFFFF", OL, 7) + P("M 330,846 Q 392,904 454,846", "none", "#F3E9EE", 10);
+        g += P("M 323,840 L 334,1462 M 461,840 L 450,1462", "none", x.d, 16) + P("M 323,840 L 334,1462 M 461,840 L 450,1462", "none", OL, 5);
+        for (const y of [1060, 1180, 1300]) g += C(314 + (y - 1060) * 0.02, y, 10, x.d, OL, 4);
+      }
+      return g + K.hemBand(o, 44, x.d) + K.sleeves(x.f, { end: 1520, e0: 12, e1: 16, cuff: x.d, cuffH: 44 });
     },
     denim_jacket(x) {
-      const { P, BODY_FULL, OL, C } = h(), st = "#F3C46B";
-      let g = P(BODY_FULL, x.f) + P("M 392,880 L 392,1470", "none", OL, 6);
-      g += P("M 230,1000 L 330,1000 L 330,1060 L 230,1060 Z M 454,1000 L 554,1000 L 554,1060 L 454,1060 Z", x.d, OL, 6);
-      g += P("M 240,1072 L 320,1072 M 464,1072 L 544,1072", "none", st, 4) + P("M 150,1250 L 634,1250", "none", x.d, 6);
-      for (const y of [940, 1120, 1300, 1420]) g += C(412, y, 9, "#D8D8E0", OL, 4);
-      g += P("M 330,836 L 280,930 L 372,900 Z", x.f, OL, 7) + P("M 454,836 L 504,930 L 412,900 Z", x.f, OL, 7);
-      return g + P(HEMBAND, x.d, OL, 7) + h().arms("long", x.f, x.d, x.full);
+      const K = B(), { P, C, OL } = h(), st = "#F3C46B", o = { neck: nk(x, "crew"), e: 14, fit: 0.6, len: 1410, hem: 4 };
+      let g = P(K.topD(o), x.f);
+      if (!x.back) {
+        g += P("M 392,884 L 392,1412", "none", OL, 6);
+        g += P("M 262,1000 L 340,1000 L 340,1060 L 262,1060 Z M 444,1000 L 522,1000 L 522,1060 L 444,1060 Z", x.d, OL, 6);
+        g += P("M 270,1074 L 332,1074 M 452,1074 L 514,1074", "none", st, 4) + buttons(410, [940, 1120, 1260], "#D8D8E0");
+        g += P("M 323,836 L 284,930 L 376,900 Z", x.f, OL, 7) + P("M 461,836 L 500,930 L 408,900 Z", x.f, OL, 7);
+      }
+      return g + K.hemBand(o, 50, x.d) + K.sleeves(x.f, { end: 1520, e0: 12, e1: 14, cuff: x.d, cuffH: 40 });
     },
     puff_top(x) {
-      const { P } = h();
-      let g = P("M 212,1080 L 168,976 Q 196,934 300,934 L 484,934 Q 588,934 616,976 L 572,1080 L 588,1470 L 196,1470 Z", x.f);
-      g += P("M 300,938 Q 392,976 484,938", "none", x.d, 6);
-      return g + h().arms("none", null, null, x.full) + twin(PUFF_L(x.f));
+      const K = B(), o = { neck: nk(x, "square"), e: 6, fit: 0.2, len: 1360, hem: 6 };
+      return K.P(K.topD(o), x.f) + (x.back ? "" : `<g transform="translate(0 8)">${K.P(K.neckLine("square"), "none", x.d, 6)}</g>`) + K.sleeves(x.f, K.sl("puff", { gather: x.d }));
     },
     corset(x) {
-      const { P, OL } = h(), lc = x.c2 || "#FFFFFF";
-      let g = P("M 212,1004 Q 252,962 304,984 Q 352,1004 392,1036 Q 432,1004 480,984 Q 532,962 572,1004 L 586,1440 L 392,1500 L 198,1440 Z", x.f);
-      for (const xx of [262, 322, 462, 522]) g += P(`M ${xx},${xx < 392 ? 1000 : 1000} L ${xx},1460`, "none", x.d, 5);
-      for (let y = 1060; y < 1440; y += 56) g += P(`M 372,${y} L 412,${y + 28} M 412,${y} L 372,${y + 28}`, "none", lc, 5);
-      g += P("M 372,1040 L 372,1480 M 412,1040 L 412,1480", "none", OL, 4);
-      g += sheen("M 236,1040 Q 226,1200 236,1380", 10);
-      return g + h().arms("none", null, null, x.full);
+      const K = B(), { P, OL } = h(), lc = x.c2 || "#FFFFFF", o = { neck: "sweet", e: 2, fit: 0, len: 1340, hem: 30 };
+      let g = P(K.topD(o), x.f);
+      for (const xx of [282, 330, 454, 502]) g += P(`M ${xx},${xx < 300 || xx > 480 ? 1000 : 990} L ${xx + (xx < 392 ? 6 : -6)},1330`, "none", x.d, 5);
+      if (!x.back) {
+        for (let y = 1040; y < 1320; y += 50) g += P(`M 374,${y} L 410,${y + 26} M 410,${y} L 374,${y + 26}`, "none", lc, 5);
+        g += P("M 374,1030 L 374,1350 M 410,1030 L 410,1350", "none", OL, 4);
+      }
+      return g + sheen("M 262,1050 Q 256,1180 266,1300", 10);
     },
     sequin_top(x) {
-      const { P } = h();
-      let g = STRAP_L(x.c, 268, 860, 266, 1010) + M(STRAP_L(x.c, 268, 860, 266, 1010));
-      g += P("M 218,1010 Q 392,1040 566,1010 L 586,1470 L 198,1470 Z", x.f) + sparkles([[260, 1100, 18], [520, 1220, 22], [360, 1380, 16]]);
-      return g + h().arms("none", null, null, x.full);
+      const K = B(), o = { neck: "straight", e: 4, fit: 0.15, len: 1390, hem: 6 };
+      return K.straps(x.c, 290, 992, 298, 862, 6) + K.P(K.topD(o), x.f) + sparkles([[290, 1080, 18], [500, 1190, 22], [360, 1320, 16]]);
     },
     fur_coat(x) {
-      const { P, OL, BODY_FULL } = h(), inner = x.c2 || "#2E2733";
-      // шубка ниже бёдер, спереди открыта — под ней тёмный топ
-      let g = P("M 80,1620 L 142,975 Q 156,884 252,862 L 330,836 L 454,836 L 532,862 Q 628,884 642,975 L 704,1620 Q 392,1650 80,1620 Z", x.f);
-      g += P("M 330,860 L 454,860 L 470,1610 L 314,1610 Z", inner, OL, 7);
-      for (let i = 0; i < 26; i++) { const xx = 120 + (i * 97) % 540, yy = 1000 + (i * 173) % 600; if (xx > 300 && xx < 484) continue; g += P(`M ${xx},${yy} q 10,-12 20,0`, "none", x.d, 5); }
-      // пушистый воротник и манжеты
-      g += P("M 240,860 Q 220,960 300,1000 Q 392,1040 484,1000 Q 564,960 544,860 Q 392,780 240,860 Z", x.l, OL, 7);
-      g += P("M 300,1000 Q 392,1040 484,1000", "none", x.d, 5);
-      return g + h().arms("long", x.f, null, x.full) + twin(P("M 90,1400 Q 140,1372 194,1400 Q 204,1446 188,1468 Q 140,1484 96,1468 Q 80,1440 90,1400 Z", x.l, OL, 7));
+      const K = B(), { P, E, OL } = h(), inner = x.c2 || "#2E2733", o = { neck: "crew", e: 24, fit: 0.9, len: 1660, hem: 8 };
+      let g = P(K.topD(o), x.f);
+      if (!x.back) g += P("M 334,860 L 450,860 L 464,1664 L 320,1664 Z", inner, OL, 7);
+      for (let i = 0; i < 22; i++) { const xx = 210 + (i * 97) % 380, yy = 980 + (i * 173) % 640; if (!x.back && xx > 310 && xx < 474) continue; g += P(`M ${xx},${yy} q 10,-12 20,0`, "none", x.d, 5); }
+      g += P("M 262,858 Q 236,950 300,996 Q 392,1030 484,996 Q 548,950 522,858 Q 392,800 262,858 Z", x.l, OL, 7) + P("M 300,996 Q 392,1030 484,996", "none", x.d, 5);
+      g += K.sleeves(x.f, { end: 1490, e0: 20, e1: 26 });
+      return g + twin(E(136, 1494, 50, 30, x.l, OL, 7));
     },
     satin_blouse(x) {
-      const { P, BODY_FULL, OL } = h();
-      let g = P(BODY_FULL, x.f) + P("M 326,838 L 392,1060 L 458,838", "none", OL, 7);
-      g += P("M 326,838 L 392,1060 L 458,838 Z", h().SKIN, "none", 0) + P("M 326,838 L 392,1060 L 458,838", "none", OL, 7);
-      g += P("M 392,1060 Q 470,1150 560,1250", "none", x.d, 6) + sheen("M 240,980 Q 220,1150 250,1350", 14) + sheen("M 520,1000 Q 548,1150 530,1300", 10);
-      return g + h().arms("long", x.f, x.d, x.full);
+      const K = B(), { P } = h(), o = { neck: nk(x, "deepv"), e: 10, fit: 0.4, len: 1420, hem: 8 };
+      let g = P(K.topD(o), x.f);
+      if (!x.back) g += P("M 392,1080 Q 450,1170 520,1260", "none", x.d, 6);
+      return g + sheen("M 270,1000 Q 258,1150 274,1340", 14) + sheen("M 512,1010 Q 526,1150 514,1300", 10) + K.sleeves(x.f, { end: 1512, e0: 10, e1: 16 });
     },
 
     // ===== низ =====
-    jeans(x) {
-      const { P } = h(), l = h().shade(x.c, 0.3);
-      return P("M 196,1420 L 588,1420 L 594,2240 L 400,2240 L 392,1668 L 384,2240 L 190,2240 Z", x.f)
-        + P("M 236,1480 L 232,2228 M 548,1480 L 552,2228", "none", l, 6) + P("M 214,1470 Q 258,1500 300,1470 M 484,1470 Q 526,1500 570,1470", "none", x.d, 5);
-    },
+    jeans(x) { return B().jeansArt(x.c); },
     joggers(x) {
-      const { P, OL } = h();
-      return P("M 196,1420 L 588,1420 L 572,2200 L 410,2200 L 392,1668 L 374,2200 L 212,2200 Z", x.f)
-        + P("M 214,2160 L 372,2160 L 372,2236 L 216,2236 Z M 412,2160 L 570,2160 L 568,2236 L 412,2236 Z", x.d, OL, 6)
-        + P("M 200,1480 L 214,2150 M 584,1480 L 570,2150", "none", "#FFFFFF", 8) + P("M 360,1440 Q 352,1500 342,1530 M 424,1440 Q 432,1500 442,1530", "none", "#FFFFFF", 5);
+      const K = B(), { P, OL } = h(), o = { rise: 1290, len: 2690, ob: [10, 14, 18, 8], ib: [8, 12, 16, 6] };
+      let g = P(K.pantsD(o), x.f) + K.waistband(1290, 40, x.d, 5) + P("M 362,1330 Q 354,1400 342,1424 M 422,1330 Q 430,1400 442,1424", "none", "#FFFFFF", 5);
+      const [a, b] = K.pantX(o, 2636);
+      return g + twin(P(`M ${(a + 2).toFixed(1)},2636 L ${(b - 2).toFixed(1)},2636 L ${(b - 2).toFixed(1)},2694 L ${(a + 2).toFixed(1)},2694 Z`, x.d, OL, 6)
+        + P(`M ${(K.bodyX(1360) - 2).toFixed(1)},1360 L ${(a + 6).toFixed(1)},2630`, "none", "#FFFFFF", 8));
     },
     shorts(x) {
-      const { P, OL } = h();
-      return P("M 196,1420 L 588,1420 L 604,1700 L 406,1700 L 392,1610 L 378,1700 L 180,1700 Z", x.f)
-        + P("M 182,1666 L 378,1666 M 406,1666 L 602,1666", "none", x.d, 6) + P("M 214,1470 Q 258,1500 300,1470 M 484,1470 Q 526,1500 570,1470", "none", x.d, 5);
+      const K = B(), { P, OL } = h(), o = { rise: 1290, len: 1720, ob: [10, 14, 14, 14], ib: [8, 12, 12, 12] };
+      const [a, b] = K.pantX(o, 1690);
+      return P(K.pantsD(o), x.f) + twin(P(`M ${(a - 1).toFixed(1)},1690 L ${(b + 1).toFixed(1)},1690`, "none", x.d, 6)
+        + P(`M ${(K.bodyX(1290) + 16).toFixed(1)},1330 Q ${(K.bodyX(1290) + 50).toFixed(1)},1370 ${(K.bodyX(1290) + 86).toFixed(1)},1336`, "none", x.d, 5))
+        + P("M 392,1320 L 392,1560", "none", x.d, 5);
     },
     mini_skirt(x) {
-      const { P, OL, C } = h();
-      return P("M 202,1420 L 582,1420 L 634,1730 Q 392,1760 150,1730 Z", x.f) + P("M 200,1460 L 584,1460", "none", x.d, 7) + C(330, 1440, 8, x.d, OL, 3)
-        + P("M 300,1470 L 270,1740 M 484,1470 L 514,1740", "none", x.d, 5);
+      const K = B(), { P, C, OL } = h(), sk = { rise: 1290, len: 1770, hip: 14, hem: 198, curve: 14 };
+      return P(K.skirtD(sk), x.f) + P(`M ${(K.bodyX(1326) - 4).toFixed(1)},1326 Q 392,1336 ${(784 - K.bodyX(1326) + 4).toFixed(1)},1326`, "none", x.d, 7) + C(330, 1308, 8, x.d, OL, 3)
+        + P("M 300,1340 L 276,1772 M 484,1340 L 508,1772", "none", x.d, 5);
     },
     leggings(x) {
-      const { P } = h();
-      return P("M 204,1420 L 580,1420 L 548,2236 L 438,2236 L 392,1660 L 346,2236 L 236,2236 Z", x.f) + P("M 240,1600 L 266,2200 M 544,1600 L 518,2200", "none", x.l, 5, 'opacity="0.6"');
+      const K = B(), o = { rise: 1280, len: 2700, ob: [2, 2, 2, 2], ib: [2, 2, 2, 2], cr: 8 };
+      return K.P(K.pantsD(o), x.f) + twin(h().P("M 246,1560 Q 258,1900 266,2300", "none", x.l, 5, 'opacity="0.6"'));
     },
     pleated(x) {
-      const { P } = h();
-      let g = P("M 204,1420 L 580,1420 L 664,1900 Q 392,1930 120,1900 Z", x.f) + P("M 202,1452 L 582,1452", "none", x.d, 8);
-      for (let i = 1; i < 10; i++) { const t = i / 10; g += P(`M ${204 + 376 * t},1460 L ${120 + 544 * t},${1900 + Math.sin(t * Math.PI) * 26}`, "none", x.d, 5); }
+      const K = B(), { P } = h(), sk = { rise: 1272, len: 1920, hip: 24, hem: 252, curve: 20 };
+      let g = P(K.skirtD(sk), x.f) + K.waistband(1272, 34, x.d);
+      const w0 = 392 - K.bodyX(1306) + 3;
+      for (let i = 1; i < 10; i++) { const t = i / 10; g += P(`M ${(392 - w0 + 2 * w0 * t).toFixed(1)},1312 L ${(140 + 504 * t).toFixed(1)},${(1920 + Math.sin(t * Math.PI) * 18).toFixed(1)}`, "none", x.d, 5); }
       return g;
     },
     flares(x) {
-      const { P } = h();
-      return P("M 206,1420 L 578,1420 L 560,1900 L 612,2256 L 404,2256 L 392,1690 L 380,2256 L 172,2256 L 224,1900 Z", x.f)
-        + P("M 260,1700 L 240,2240 M 524,1700 L 544,2240", "none", x.d, 5) + P("M 206,1460 L 578,1460", "none", x.d, 6);
+      const K = B(), { P } = h(), o = { rise: 1280, len: 2790, ob: [4, 4, 6, 44], ib: [3, 3, 5, 30], cr: 10 };
+      return P(K.pantsD(o), x.f) + P(`M ${(K.bodyX(1320) - 2).toFixed(1)},1320 L ${(784 - K.bodyX(1320) + 2).toFixed(1)},1320`, "none", x.d, 6)
+        + twin(P("M 296,1700 Q 300,2300 270,2780", "none", x.d, 5));
     },
     pencil(x) {
-      const { P } = h();
-      return P("M 206,1420 L 578,1420 L 592,1600 L 562,1860 L 222,1860 L 192,1600 Z", x.f) + P("M 206,1460 L 578,1460", "none", x.d, 7) + P("M 430,1860 L 430,1760", "none", h().OL, 6);
+      const K = B(), { P, OL } = h(), sk = { rise: 1262, len: 2160, hip: 10, shape: "pencil", curve: 8 };
+      return P(K.skirtD(sk), x.f) + K.waistband(1262, 36, x.d) + P("M 430,2168 L 430,2060", "none", OL, 6) + P("M 300,1310 L 306,1420 M 484,1310 L 478,1420", "none", x.d, 5);
     },
     leather_skirt(x) {
-      const { P } = h();
-      return P("M 204,1420 L 580,1420 L 604,1710 L 180,1710 Z", x.f) + P("M 204,1460 L 580,1460", "none", x.d, 7) + P("M 470,1470 L 476,1690", "none", "#D8D8E0", 6)
-        + sheen("M 250,1500 L 236,1680", 12) + sheen("M 540,1520 L 552,1660", 8);
+      const K = B(), { P } = h(), sk = { rise: 1282, len: 1740, hip: 10, hem: 190, curve: 12 };
+      return P(K.skirtD(sk), x.f) + K.waistband(1282, 32, x.d) + P("M 470,1320 L 476,1720", "none", "#D8D8E0", 6)
+        + sheen("M 266,1380 L 248,1700", 12) + sheen("M 530,1400 L 546,1660", 8);
     },
     mom_jeans(x) {
-      const { P, OL } = h(), l = h().shade(x.c, 0.3);
-      return P("M 198,1400 L 586,1400 L 566,2150 L 410,2150 L 392,1660 L 374,2150 L 218,2150 Z", x.f)
-        + P("M 214,2120 L 374,2120 L 376,2200 L 212,2200 Z M 410,2120 L 570,2120 L 572,2200 L 408,2200 Z", l, OL, 6)
-        + P("M 200,1450 L 584,1450", "none", x.d, 7) + P("M 250,1404 L 250,1452 M 534,1404 L 534,1452 M 392,1404 L 392,1452", "none", x.d, 6);
+      const K = B(), { P, OL } = h(), o = { rise: 1262, len: 2600, ob: [12, 16, 18, 20], ib: [8, 12, 16, 18], cr: 18 }, l = h().shade(x.c, 0.3);
+      const [a, b] = K.pantX(o, 2556);
+      return P(K.pantsD(o), x.f) + twin(P(`M ${(a - 1).toFixed(1)},2556 L ${(b + 1).toFixed(1)},2556 L ${(b + 1).toFixed(1)},2604 L ${(a - 1).toFixed(1)},2604 Z`, l, OL, 6))
+        + K.waistband(1262, 40, x.d) + P(`M ${(K.bodyX(1262) + 22).toFixed(1)},1262 L ${(K.bodyX(1262) + 22).toFixed(1)},1302 M 392,1262 L 392,1302 M ${(784 - K.bodyX(1262) - 22).toFixed(1)},1262 L ${(784 - K.bodyX(1262) - 22).toFixed(1)},1302`, "none", OL, 5)
+        + P("M 392,1302 L 392,1560", "none", x.d, 5);
     },
     tulle(x) {
-      const { P } = h();
-      let g = P("M 204,1420 L 580,1420 Q 720,1560 700,1800 Q 392,1840 84,1800 Q 64,1560 204,1420 Z", x.f, h().OL, 9, 'fill-opacity="0.75"');
-      g += P("M 204,1440 L 580,1440 Q 670,1560 650,1730 Q 392,1770 134,1730 Q 114,1560 204,1440 Z", x.l, "none", 0, 'opacity="0.7"');
-      let sc = "M 84,1800"; for (let i = 1; i <= 12; i++) sc += ` Q ${84 + 616 * (i - 0.5) / 12},${1840 + 6} ${84 + 616 * i / 12},1800`;
-      g += P(sc, "none", x.d, 6) + P("M 202,1452 L 582,1452", "none", x.d, 9);
-      return g + sparkles([[200, 1640, 14], [560, 1600, 16], [400, 1730, 12]]);
+      const K = B(), { P } = h(), sk = { rise: 1272, len: 1830, hip: 44, hem: 300, curve: 26 };
+      let g = P(K.skirtD(sk), x.f, h().OL, 9, 'fill-opacity="0.75"');
+      g += P(K.skirtD({ rise: 1290, len: 1760, hip: 30, hem: 250, curve: 20 }), x.l, "none", 0, 'opacity="0.7"');
+      const [hx, hy, hm] = K.hemOf(sk);
+      let sc = `M ${hx},${hy}`; for (let i = 1; i <= 12; i++) { const xx = hx + (784 - 2 * hx) * i / 12, xm = hx + (784 - 2 * hx) * (i - 0.5) / 12; sc += ` Q ${xm.toFixed(1)},${hy + 40 + (hm - hy) * Math.sin(Math.PI * (i - 0.5) / 12)} ${xx.toFixed(1)},${(hy + (hm - hy) * Math.sin(Math.PI * i / 12)).toFixed(1)}`; }
+      return g + P(sc, "none", x.d, 6) + K.waistband(1272, 30, x.d) + sparkles([[200, 1640, 14], [580, 1600, 16], [400, 1740, 12]]);
     },
     satin_midi(x) {
-      const { P } = h();
-      return P("M 204,1420 L 580,1420 L 644,1990 Q 392,2020 140,1990 Z", x.f) + P("M 204,1458 L 580,1458", "none", x.d, 8)
-        + P("M 300,1480 Q 280,1700 250,1990 M 470,1480 Q 500,1700 520,1990", "none", x.d, 5) + sheen("M 380,1500 Q 370,1750 360,1980", 14);
+      const K = B(), { P } = h(), sk = { rise: 1262, len: 2290, hip: 16, hem: 232, curve: 20 };
+      return P(K.skirtD(sk), x.f) + K.waistband(1262, 36, x.d) + P("M 300,1320 Q 280,1800 240,2290 M 480,1320 Q 500,1800 530,2290", "none", x.d, 5) + sheen("M 380,1330 Q 372,1800 360,2280", 14);
     },
     palazzo(x) {
-      const { P } = h();
-      return P("M 196,1410 L 588,1410 L 706,2290 L 404,2290 L 392,1700 L 380,2290 L 78,2290 Z", x.f) + P("M 196,1450 L 588,1450", "none", x.d, 8)
-        + P("M 260,1500 L 200,2280 M 520,1500 L 590,2280", "none", x.d, 5);
+      const K = B(), { P } = h(), o = { rise: 1262, len: 2880, ob: [16, 44, 76, 116], ib: [10, 20, 28, 34], cr: 24 };
+      return P(K.pantsD(o), x.f) + K.waistband(1262, 38, x.d) + twin(P("M 290,1420 L 220,2870", "none", x.d, 5));
     },
 
     // ===== платья =====
     tee_dress(x) {
-      const { P } = h();
-      return P("M 212,1080 L 150,990 Q 156,884 252,862 L 326,838 Q 392,890 458,838 L 532,862 Q 628,884 634,990 L 572,1080 L 612,1780 Q 392,1800 172,1780 Z", x.f)
-        + P(NECK_RIB, "none", x.d, 12) + P("M 178,1720 Q 392,1742 606,1720", "none", x.d, 6) + h().arms("short", x.f, null, x.full);
+      const K = B(), { P } = h(), o = { neck: nk(x, "crew"), e: 12, fit: 0.65, len: 1960, flare: 40, hem: 14 };
+      return P(K.topD(o), x.f) + (x.back ? "" : rib("crew", x.d)) + P(`M ${(K.sideX(1910, o) + 4).toFixed(1)},1910 Q 392,1936 ${(784 - K.sideX(1910, o) - 4).toFixed(1)},1910`, "none", x.d, 6) + K.sleeves(x.f, K.sl("short"));
     },
     floral(x) {
-      const { P } = h();
-      let g = STRAP_L(x.c, 266, 870, 280, 1010) + M(STRAP_L(x.c, 266, 870, 280, 1010));
-      g += P("M 212,1010 Q 392,1050 572,1010 L 586,1300 L 700,1860 Q 392,1900 84,1860 L 198,1300 Z", x.f) + P("M 198,1300 Q 392,1322 586,1300", "none", x.d, 7);
-      return g + h().arms("none", null, null, x.full);
+      const K = B(), { P } = h(), sk = { rise: 1262, len: 2000, hip: 22, hem: 250, curve: 20 };
+      return {
+        low: P(K.skirtD(sk), x.f),
+        up: K.straps(x.c, 290, 996, 298, 862, 7) + P(K.topD({ neck: "straight", e: 6, fit: 0.2, len: 1292, hem: 8 }), x.f),
+      };
     },
     shirt_dress(x) {
-      const { P, OL, C } = h(), b = x.c2 || h().shade(x.c, -0.35);
-      let g = P("M 94,1470 L 142,975 Q 156,884 252,862 L 330,836 L 454,836 L 532,862 Q 628,884 642,975 L 690,1470 L 606,1470 L 664,1870 Q 392,1900 120,1870 L 178,1470 Z", x.f);
-      g += P("M 392,884 L 392,1870", "none", OL, 6);
-      for (const y of [960, 1080, 1200, 1420, 1560, 1700]) g += C(408, y, 8, "#FFFFFF", OL, 4);
-      g += P("M 196,1276 L 588,1276 L 590,1320 L 194,1320 Z", b, OL, 6) + P("M 392,1298 L 360,1380 M 392,1298 L 420,1384", "none", b, 10);
-      g += P("M 330,836 L 290,906 L 384,892 Z", x.f, OL, 7) + P("M 454,836 L 494,906 L 400,892 Z", x.f, OL, 7);
-      return g + h().arms("long", x.f, x.d, x.full);
+      const K = B(), { P, OL } = h(), b = x.c2 || h().shade(x.c, -0.35), o = { neck: nk(x, "crew"), e: 10, fit: 0.4, len: 2010, flare: 50, hem: 12 };
+      let g = P(K.topD(o), x.f);
+      if (!x.back) {
+        g += P("M 392,884 L 392,2018", "none", OL, 6) + buttons(408, [950, 1060, 1170, 1420, 1560, 1700, 1840]);
+        g += P("M 323,836 L 290,902 L 386,890 Z", x.f, OL, 7) + P("M 461,836 L 494,902 L 398,890 Z", x.f, OL, 7);
+      }
+      g += K.waistband(1240, 40, b, 8);
+      if (!x.back) g += P("M 392,1260 L 360,1360 M 392,1260 L 422,1366", "none", b, 10);
+      return g + K.sleeves(x.f, K.sl("long", { e0: 9, e1: 12, cuff: x.f, cuffH: 42 }));
     },
     ruffle(x) {
-      const { P } = h();
-      let g = P("M 212,1080 L 168,976 Q 196,934 300,934 Q 392,994 484,934 Q 588,934 616,976 L 572,1080 L 590,1300 L 680,1800 Q 392,1840 104,1800 L 194,1300 Z", x.f);
-      for (const [y, w] of [[1440, 250], [1620, 290], [1800, 300]]) {
-        let r = `M ${392 - w},${y}`; for (let i = 1; i <= 10; i++) r += ` Q ${392 - w + 2 * w * (i - 0.5) / 10},${y + 34} ${392 - w + 2 * w * i / 10},${y}`;
-        g += P(r, x.l, h().OL, 7);
-      }
-      g += P("M 300,938 Q 392,998 484,938", "none", x.d, 6);
-      return g + h().arms("none", null, null, x.full) + twin(PUFF_L(x.f));
+      const K = B(), { P, OL } = h(), sk = { rise: 1262, len: 2060, hip: 26, hem: 256, curve: 20 };
+      let low = P(K.skirtD(sk), x.f);
+      for (const [y, w] of [[1520, 200], [1760, 236], [2000, 262]]) low += P(`M ${392 - w},${y} ${K.ruffle(392 - w, y, 392 + w, y, 34, 10, 14).replace(/^M \S+ /, "")}`, x.l, OL, 7);
+      const up = P(K.topD({ neck: nk(x, "square"), e: 6, fit: 0.1, len: 1292, hem: 8 }), x.f) + (x.back ? "" : `<g transform="translate(0 8)">${P(K.neckLine("square"), "none", x.d, 6)}</g>`) + K.sleeves(x.f, K.sl("puff", { gather: x.d }));
+      return { low, up };
     },
     ballgown(x) {
-      const { P, OL } = h(), tr = x.c2 || "#FFFFFF";
-      let g = P("M 196,1296 Q 30,1700 -30,2282 Q 392,2330 814,2282 Q 754,1700 588,1296 Z", x.f);
-      for (const [a, b] of [[[300, 1320], [150, 2280]], [[392, 1320], [392, 2310]], [[484, 1320], [634, 2280]], [[240, 1330], [20, 2270]], [[544, 1330], [764, 2270]]]) g += P(`M ${a} Q ${(a[0] + b[0]) / 2 + (a[0] < 392 ? -30 : 30)},${(a[1] + b[1]) / 2} ${b}`, "none", x.d, 6);
-      g += P("M 196,1010 Q 392,1060 588,1010 L 592,1296 Q 392,1330 192,1296 Z", x.f) + P("M 192,1296 Q 392,1330 592,1296", "none", tr, 10);
-      let ru = "M 160,990"; for (let i = 1; i <= 10; i++) ru += ` q ${46.4 * 0.5},40 46.4,6`;
-      g += P(ru + " L 624,1036 Q 392,1080 160,1036 Z", x.l, OL, 7);
-      return g + sparkles([[120, 2000, 22], [640, 1900, 20], [400, 2150, 16], [260, 1700, 14], [560, 1560, 14]]) + h().arms("none", null, null, x.full);
+      const K = B(), { P, OL } = h(), tr = x.c2 || "#FFFFFF", sk = { rise: 1262, len: 2880, hip: 70, hem: 440, curve: 30 };
+      let low = P(K.skirtD(sk), x.f);
+      for (const [a, b] of [[[300, 1320], [140, 2880]], [[392, 1330], [392, 2908]], [[484, 1320], [644, 2880]], [[240, 1330], [10, 2870]], [[544, 1330], [774, 2870]]])
+        low += P(`M ${a} Q ${(a[0] + b[0]) / 2 + (a[0] < 392 ? -30 : a[0] > 392 ? 30 : 0)},${(a[1] + b[1]) / 2} ${b}`, "none", x.d, 6);
+      low += sparkles([[120, 2500, 22], [640, 2300, 20], [400, 2650, 16], [260, 1900, 14], [560, 1700, 14]]);
+      let up = P(K.topD({ neck: "sweet", e: 4, fit: 0, len: 1292, hem: 10 }), x.f) + P(`M ${(K.bodyX(1290) - 4).toFixed(1)},1290 Q 392,1310 ${(784 - K.bodyX(1290) + 4).toFixed(1)},1290`, "none", tr, 10);
+      up += P(`M 166,968 Q 392,1004 618,968 L 624,1030 ${K.ruffle(624, 1030, 160, 1030, 30, 10, 24).replace(/^M \S+ /, "")} Z`, x.l, OL, 7);
+      return { low, up };
     },
     mermaid(x) {
-      const { P } = h();
-      let g = STRAP_L(x.c, 266, 870, 284, 1010) + M(STRAP_L(x.c, 266, 870, 284, 1010));
-      g += P("M 214,1010 Q 392,1046 570,1010 L 594,1300 L 562,1800 Q 640,2080 716,2286 Q 392,2320 68,2286 Q 144,2080 222,1800 L 190,1300 Z", x.f);
-      g += P("M 222,1800 Q 392,1830 562,1800", "none", x.d, 6) + P("M 300,1830 Q 250,2050 200,2280 M 484,1830 Q 534,2050 584,2280 M 392,1840 L 392,2300", "none", x.d, 5);
-      return g + sheen("M 250,1100 Q 240,1400 262,1700", 14) + h().arms("none", null, null, x.full);
+      const K = B(), { P } = h(), F = K.FLOOR;
+      const D = K.sym([[392, 1262], [K.bodyX(1262) - 3, 1262, 1], [K.bodyX(1452) - 10, 1452], [K.bodyX(1700) - 8, 1700], [K.bodyX(1950) - 4, 1950], [250, 2140], [214, 2420], [140, 2740], [96, F + 6, 1], [392, F + 26]]);
+      return {
+        low: P(D, x.f) + P("M 250,2140 Q 392,2170 534,2140", "none", x.d, 6) + P("M 300,2170 Q 250,2500 190,2860 M 484,2170 Q 534,2500 594,2860 M 392,2180 L 392,2890", "none", x.d, 5) + sheen("M 270,1400 Q 262,1700 274,1950", 14),
+        up: K.straps(x.c, 290, 996, 298, 862, 6) + P(K.topD({ neck: "straight", e: 4, fit: 0, len: 1292, hem: 8 }), x.f),
+      };
     },
     princess(x) {
-      const { P, OL } = h(), tr = x.c2 || "#E8B931";
-      let g = P("M 200,1300 Q 40,1720 0,2282 Q 392,2326 784,2282 Q 744,1720 584,1300 Z", x.f);
-      for (let i = 0; i < 5; i++) { const t = (i + 0.5) / 5, x0 = 200 + 384 * t, x1 = 0 + 784 * t; g += P(`M ${x0},1310 L ${x1},2290`, "none", x.l, 22, 'opacity="0.55"'); }
-      let gar = "M 60,1900"; for (let i = 1; i <= 6; i++) gar += ` Q ${60 + 664 * (i - 0.5) / 6},1990 ${60 + 664 * i / 6},1900`;
-      g += P(gar, "none", tr, 9);
-      for (let i = 0; i <= 6; i++) g += h().C(60 + 664 * i / 6, 1900, 12, tr, OL, 4);
-      g += P("M 212,1004 Q 252,962 304,984 Q 352,1004 392,1036 Q 432,1004 480,984 Q 532,962 572,1004 L 584,1300 Q 392,1330 200,1300 Z", x.f) + P("M 200,1300 Q 392,1330 584,1300", "none", tr, 10);
-      return g + h().arms("none", null, null, x.full) + twin(PUFF_L(x.l));
+      const K = B(), { P, OL, C } = h(), tr = x.c2 || "#E8B931", sk = { rise: 1262, len: 2880, hip: 66, hem: 420, curve: 30 };
+      let low = P(K.skirtD(sk), x.f);
+      for (let i = 0; i < 5; i++) { const t = (i + 0.5) / 5; low += P(`M ${(K.bodyX(1300) + (784 - 2 * K.bodyX(1300)) * t).toFixed(1)},1300 L ${(-28 + 840 * t).toFixed(1)},2890`, "none", x.l, 22, 'opacity="0.55"'); }
+      let gar = "M 40,2420"; for (let i = 1; i <= 6; i++) gar += ` Q ${(40 + 704 * (i - 0.5) / 6).toFixed(1)},2520 ${(40 + 704 * i / 6).toFixed(1)},2420`;
+      low += P(gar, "none", tr, 9);
+      for (let i = 0; i <= 6; i++) low += C(40 + 704 * i / 6, 2420, 12, tr, OL, 4);
+      const up = P(K.topD({ neck: "sweet", e: 4, fit: 0, len: 1292, hem: 10 }), x.f) + P(`M ${(K.bodyX(1290) - 4).toFixed(1)},1290 Q 392,1310 ${(784 - K.bodyX(1290) + 4).toFixed(1)},1290`, "none", tr, 10)
+        + K.sleeves(x.l, K.sl("puff", { gather: h().shade(x.l, -0.15) }));
+      return { low, up };
     },
     cocktail(x) {
-      const { P, OL } = h();
-      let g = P("M 330,850 L 262,1010 M 454,850 L 522,1010", "none", OL, 14) + P("M 330,850 L 262,1010 M 454,850 L 522,1010", "none", x.c, 7);
-      g += P("M 230,1010 Q 392,1060 554,1010 L 582,1300 L 650,1730 Q 392,1770 134,1730 L 202,1300 Z", x.f) + P("M 202,1300 Q 392,1322 582,1300", "none", x.d, 7);
-      return g + sparkles([[280, 1150, 16], [500, 1450, 20], [330, 1620, 14]]) + h().arms("none", null, null, x.full);
+      const K = B(), { P, OL } = h(), sk = { rise: 1262, len: 1990, hip: 24, hem: 244, curve: 18 };
+      return {
+        low: P(K.skirtD(sk), x.f) + sparkles([[300, 1500, 20], [480, 1700, 16], [340, 1880, 14]]),
+        up: P("M 323,842 L 270,1000 M 461,842 L 514,1000", "none", OL, 15) + P("M 323,842 L 270,1000 M 461,842 L 514,1000", "none", x.c, 8)
+          + P(K.topD({ neck: "sweet", e: 4, fit: 0, len: 1292, hem: 8 }), x.f) + h().sparkle(290, 1120, 16),
+      };
     },
 
     // ===== обувь (левая, правая — зеркально) =====
-    kedy(x) { const { P, OL } = h(); return twin(h().sneakerL(x.c, "#FFFFFF", "#FFFFFF") + P("M 226,2240 Q 190,2248 188,2272 L 252,2272 Q 252,2240 226,2240 Z", "#FFFFFF", OL, 6)); },
+    kedy(x) { const { P, OL } = h(); return twin(B().sneakerL(x.c, "#FFFFFF", "#FFFFFF") + P("M 262,2820 Q 264,2784 316,2780 Q 368,2784 370,2820 Z", "#FFFFFF", OL, 6)); },
     flipflops(x) {
-      const { P, OL, SKIN } = h();
-      return twin(P("M 196,2292 L 330,2292 L 328,2270 L 200,2270 Z", x.c, OL, 7) + P("M 316,2236 L 318,2270 L 222,2270 Q 206,2266 214,2252 Q 232,2240 270,2234 Z", SKIN, OL, 7)
-        + P("M 236,2262 L 262,2240 M 236,2262 L 300,2246", "none", x.d, 8));
+      const K = B(), { P, OL } = h();
+      return twin(K.soleL(x.c, 2846, K.FLOOR) + K.footL("flat") + P("M 318,2846 L 312,2808 M 312,2808 L 276,2780 M 312,2808 L 350,2780", "none", OL, 13) + P("M 318,2846 L 312,2808 M 312,2808 L 276,2780 M 312,2808 L 350,2780", "none", x.d, 7));
     },
-    sneakers(x) {
-      const { P, OL } = h(), acc = x.c === "#FFFFFF" ? "#FF8CC4" : "#FFFFFF";
-      return twin(P("M 386,2292 L 384,2210 L 262,2204 Q 228,2206 222,2236 Q 186,2244 184,2272 L 186,2292 Z", x.c) + P("M 186,2264 L 386,2264 L 386,2292 L 186,2292 Z", "#FFFFFF", OL, 7)
-        + P("M 240,2250 Q 290,2240 340,2222", "none", acc, 9) + P("M 252,2226 L 282,2220", "none", OL, 5));
+    sneakers(x) { const acc = x.c === "#FFFFFF" ? "#FF8CC4" : "#FFFFFF"; return twin(B().sneakerL(x.c, "#FFFFFF", h().OL, { chunky: 1, stripe: acc })); },
+    rainboots(x) { return twin(B().bootL(x.c, 2300, { e: 16, sole: x.d }) + sheen("M 268,2360 L 270,2640", 10)); },
+    pumps(x) { return twin(B().heelL(x.c)); },
+    ankle_boots(x) { const { P } = h(); return twin(B().bootL(x.c, 2560, { e: 10 }) + P("M 274,2590 L 370,2590", "none", x.d, 6)); },
+    flats(x) { return twin(B().flatL(x.c, { bow: x.d })); },
+    sandals(x) {   // босоножки на каблуке: ремешки по пальцам и на щиколотке, тонкая подошва
+      const K = B(), { P, OL } = h(), st = "M 270,2806 Q 312,2828 352,2804 M 284,2724 Q 320,2742 354,2724 M 318,2742 L 314,2810";
+      return twin(P("M 348,2806 L 358,2886", "none", OL, 17) + P("M 348,2806 L 358,2886", "none", x.c, 8) + K.footL("heel")
+        + P("M 268,2842 Q 300,2866 344,2838", "none", OL, 17) + P("M 268,2842 Q 300,2866 344,2838", "none", x.c, 8)
+        + P(st, "none", OL, 15) + P(st, "none", x.c, 8));
     },
-    rainboots(x) {
-      const { P, OL } = h();
-      return twin(P("M 222,1960 L 362,1960 L 368,2250 L 390,2262 L 392,2292 L 192,2292 Q 186,2260 220,2248 Z", x.c) + P("M 216,1960 L 368,1960 L 366,2000 L 218,2000 Z", x.d, OL, 7)
-        + P("M 192,2272 L 392,2272", "none", x.d, 10) + sheen("M 250,2030 L 250,2200", 10));
-    },
-    pumps(x) { return twin(h().heelL(x.c)); },
-    ankle_boots(x) {
-      const { P, OL } = h();
-      return twin(P("M 320,2256 L 338,2256 L 340,2300 L 318,2300 Z", x.d, OL, 6) + P("M 254,2140 L 334,2140 L 336,2262 L 196,2292 Q 186,2272 210,2256 Q 240,2246 254,2226 Z", x.c) + P("M 256,2160 L 332,2160", "none", x.d, 6));
-    },
-    flats(x) {
-      const { P, OL, C, SKIN } = h();
-      return twin(P("M 269,2226 L 315,2226 L 322,2252 Q 290,2262 250,2258 Q 236,2252 250,2240 Z", SKIN)
-        + P("M 196,2290 Q 188,2264 222,2256 L 252,2250 Q 290,2266 322,2250 L 326,2290 Z", x.c) + P("M 198,2280 L 326,2280", "none", x.d, 6)
-        + P("M 238,2252 L 222,2238 L 222,2266 Z M 238,2252 L 254,2238 L 254,2266 Z", x.d, OL, 4) + C(238, 2252, 6, x.d, OL, 3));
-    },
-    sandals(x) {
-      const { P, OL, SKIN } = h();
-      return twin(P("M 318,2258 L 330,2302", "none", OL, 14) + P("M 318,2258 L 330,2302", "none", x.c, 6) + P("M 270,2224 Q 252,2250 220,2262 Q 196,2270 200,2288 L 264,2290 Q 300,2280 324,2254 L 322,2224 Z", SKIN)
-        + P("M 200,2290 L 264,2292 Q 300,2282 326,2256", "none", x.c, 9) + P("M 228,2262 L 270,2246 M 272,2228 L 318,2232", "none", x.c, 9));
-    },
-    glass(x) {
-      const { C } = h();
-      return twin(h().heelL(x.c, h().P("M 230,2262 Q 262,2244 296,2230", "none", "#FFFFFF", 7, 'opacity="0.9"') + h().sparkle(248, 2236, 11)));
-    },
-    stilettos(x) { return twin(h().heelL(x.c, rhinestones([[236, 2266], [262, 2262], [288, 2252], [308, 2238]]))); },
-    otk(x) {
-      const { P, OL } = h();
-      return twin(P("M 320,2256 L 330,2300", "none", OL, 14) + P("M 236,1780 L 350,1780 L 334,2250 Q 300,2282 264,2292 L 198,2290 Q 194,2266 220,2258 Q 250,2246 246,2200 Z", x.c) + sheen("M 270,1820 L 268,2160", 10));
-    },
+    glass(x) { return twin(B().heelL(x.c, h().P("M 278,2832 Q 306,2812 336,2800", "none", "#FFFFFF", 7, 'opacity="0.9"') + h().sparkle(286, 2806, 12))); },
+    stilettos(x) { return twin(B().heelL(x.c, rhinestones([[278, 2836], [300, 2846], [324, 2842], [342, 2822]]))); },
+    otk(x) { return twin(B().bootL(x.c, 1990, { e: 10 }) + sheen("M 266,2050 L 268,2560", 10)); },
 
     // ===== сумки (в правой руке или на плече) =====
     backpack(x) {
-      const { P, OL, C } = h();
-      return P("M 620,1520 Q 640,1480 660,1520", "none", OL, 9) + P("M 572,1540 Q 572,1508 604,1508 L 676,1508 Q 708,1508 708,1540 L 712,1720 Q 712,1744 688,1744 L 592,1744 Q 568,1744 568,1720 Z", x.c)
-        + P("M 588,1610 L 692,1610 L 692,1716 L 588,1716 Z", x.d, OL, 6) + P("M 600,1560 L 680,1560", "none", OL, 5) + C(640, 1660, 7, "#FFFFFF", OL, 3);
+      const { P, OL, C } = h(), [hx, hy] = HANDR;
+      return P(`M ${hx - 24},${hy + 6} Q ${hx},${hy - 40} ${hx + 24},${hy + 6}`, "none", OL, 10)
+        + P(`M ${hx - 68},${hy + 30} Q ${hx - 68},${hy} ${hx - 36},${hy} L ${hx + 36},${hy} Q ${hx + 68},${hy} ${hx + 68},${hy + 30} L ${hx + 72},${hy + 220} Q ${hx + 72},${hy + 244} ${hx + 48},${hy + 244} L ${hx - 48},${hy + 244} Q ${hx - 72},${hy + 244} ${hx - 72},${hy + 220} Z`, x.c)
+        + P(`M ${hx - 52},${hy + 110} L ${hx + 52},${hy + 110} L ${hx + 52},${hy + 214} L ${hx - 52},${hy + 214} Z`, x.d, OL, 6) + P(`M ${hx - 40},${hy + 56} L ${hx + 40},${hy + 56}`, "none", OL, 5) + C(hx, hy + 160, 7, "#FFFFFF", OL, 3);
     },
     tote(x) {
       const { P, OL } = h();
-      return P("M 600,880 L 652,1280 M 650,900 L 762,1280", "none", OL, 12) + P("M 600,880 L 652,1280 M 650,900 L 762,1280", "none", x.c, 6)
-        + P("M 630,1270 L 784,1270 L 800,1500 L 614,1500 Z", x.c) + P("M 660,1340 Q 706,1390 754,1340", "none", x.d, 6);
+      return P("M 540,886 L 590,1330 M 578,900 L 724,1330", "none", OL, 12) + P("M 540,886 L 590,1330 M 578,900 L 724,1330", "none", x.c, 6)
+        + P("M 568,1320 L 746,1320 L 762,1560 L 552,1560 Z", x.c) + P("M 604,1390 Q 656,1440 708,1390", "none", x.d, 6);
     },
     crossbody(x) {
       const { P, OL, C } = h();
-      return P("M 262,872 L 640,1340", "none", OL, 13) + P("M 262,872 L 640,1340", "none", x.c, 7)
-        + P("M 586,1330 L 718,1330 L 722,1446 Q 652,1460 582,1446 Z", x.c) + P("M 586,1330 L 718,1330 L 714,1386 Q 652,1400 590,1386 Z", x.d, OL, 6) + C(652, 1392, 8, "#E8B931", OL, 3);
+      return P("M 300,866 L 600,1400", "none", OL, 13) + P("M 300,866 L 600,1400", "none", x.c, 7)
+        + P("M 560,1390 L 692,1390 L 696,1506 Q 626,1520 556,1506 Z", x.c) + P("M 560,1390 L 692,1390 L 688,1446 Q 626,1460 564,1446 Z", x.d, OL, 6) + C(626, 1452, 8, "#E8B931", OL, 3);
     },
     baguette(x) {
-      const { P, OL, C } = h();
-      return P("M 600,1540 Q 640,1460 690,1540", "none", OL, 9) + P("M 560,1548 Q 640,1530 724,1548 L 716,1626 Q 640,1640 568,1626 Z", x.c)
-        + P("M 560,1548 Q 640,1530 724,1548 L 704,1590 Q 640,1600 580,1590 Z", x.d, OL, 6) + C(642, 1594, 9, "#E8B931", OL, 3);
+      const { P, OL, C } = h(), [hx, hy] = HANDR;
+      return P(`M ${hx - 30},${hy + 40} Q ${hx},${hy - 30} ${hx + 30},${hy + 40}`, "none", OL, 9) + P(`M ${hx - 78},${hy + 46} Q ${hx},${hy + 28} ${hx + 78},${hy + 46} L ${hx + 70},${hy + 124} Q ${hx},${hy + 138} ${hx - 70},${hy + 124} Z`, x.c)
+        + P(`M ${hx - 78},${hy + 46} Q ${hx},${hy + 28} ${hx + 78},${hy + 46} L ${hx + 58},${hy + 88} Q ${hx},${hy + 98} ${hx - 58},${hy + 88} Z`, x.d, OL, 6) + C(hx, hy + 92, 9, "#E8B931", OL, 3);
     },
     clutch(x) {
-      const { P, OL } = h();
-      return P("M 578,1478 L 734,1478 L 728,1566 Q 656,1578 584,1566 Z", x.c) + P("M 578,1478 L 734,1478 L 656,1530 Z", x.d, OL, 6)
-        + rhinestones([[600, 1550], [628, 1556], [656, 1558], [684, 1556], [712, 1550]]) + h().sparkle(718, 1490, 12);
+      const { P, OL } = h(), [hx, hy] = HANDR;
+      return P(`M ${hx - 80},${hy - 20} L ${hx + 76},${hy - 20} L ${hx + 70},${hy + 68} Q ${hx},${hy + 80} ${hx - 74},${hy + 68} Z`, x.c) + P(`M ${hx - 80},${hy - 20} L ${hx + 76},${hy - 20} L ${hx - 2},${hy + 32} Z`, x.d, OL, 6)
+        + rhinestones([[hx - 58, hy + 52], [hx - 30, hy + 58], [hx - 2, hy + 60], [hx + 26, hy + 58], [hx + 54, hy + 52]]) + h().sparkle(hx + 60, hy - 8, 12);
     },
     heart_bag(x) {
-      const { P, OL } = h();
-      return P("M 626,1520 Q 660,1480 694,1520", "none", "#E8B931", 7) + P("M 660,1720 C 540,1640 570,1520 640,1548 Q 660,1556 660,1580 Q 660,1556 680,1548 C 750,1520 780,1640 660,1720 Z", x.c)
-        + sheen("M 610,1590 Q 616,1570 632,1566", 8) + h().sparkle(700, 1600, 12);
+      const { P } = h(), [hx, hy] = HANDR, y0 = hy + 70;
+      return P(`M ${hx - 30},${y0 + 10} Q ${hx},${hy} ${hx + 30},${y0 + 10}`, "none", "#E8B931", 7)
+        + P(`M ${hx},${y0 + 190} C ${hx - 120},${y0 + 110} ${hx - 90},${y0 - 10} ${hx - 20},${y0 + 18} Q ${hx},${y0 + 26} ${hx},${y0 + 50} Q ${hx},${y0 + 26} ${hx + 20},${y0 + 18} C ${hx + 90},${y0 - 10} ${hx + 120},${y0 + 110} ${hx},${y0 + 190} Z`, x.c)
+        + sheen(`M ${hx - 50},${y0 + 60} Q ${hx - 44},${y0 + 40} ${hx - 28},${y0 + 36}`, 8) + h().sparkle(hx + 40, y0 + 70, 12);
+    },
+
+    // ===== наряды с картинки (образы p034+) =====
+    puff_blouse(x) {   // блузка: рукава-фонарики, круглый воротничок и бант-лента; заправлена — кончается у пояса
+      const K = B(), { P, OL } = h(), b = x.c2 || "#2E2733", o = { neck: nk(x, "crew"), e: 10, fit: 0.3, len: 1280, hem: 2 };
+      let g = P(K.topD(o), x.f);
+      if (!x.back) {
+        g += P("M 392,900 L 392,1282", "none", x.d, 5) + buttons(392, [1010, 1110, 1210], x.f);
+        g += twin(P("M 392,880 C 384,914 338,924 312,902 C 298,890 302,862 320,842 Q 350,868 392,880 Z", x.f, OL, 6));
+        g += K.bowAt(392, 890, 0.85, b);
+      }
+      return g + K.sleeves(x.f, K.sl("puff", { gather: x.d, cuff: x.f, cuffH: 28 }));
+    },
+    sun_mini(x) {   // сарафан-мини: лиф-сердечко на тонких бретелях с бантиком, юбка-трапеция с оборкой
+      const K = B(), { P } = h(), sk = { rise: 1262, len: 1880, hip: 26, hem: 266, curve: 22 };
+      const [hx, hy, hm] = K.hemOf(sk);
+      const low = P(K.skirtD(sk), x.f) + P(K.hemArc(sk, -78, 10), "none", x.d, 6) + P(K.ruffle(hx + 6, hy - 4, 784 - hx - 6, hy - 4, 14, 18, hm - hy), "none", x.d, 5);
+      const up = K.straps(x.c, 300, 992, 306, 858, 5) + P(K.topD({ neck: "sweet", e: 4, fit: 0, len: 1292, hem: 8 }), x.f) + (x.back ? "" : K.bowAt(392, 1006, 0.42, "#FFFFFF"));
+      return { low, up };
+    },
+    cami_crop(x) {   // кроп-топ на тонких бретелях: открывает живот
+      const K = B(), { P } = h(), o = { neck: "cami", e: 3, fit: 0, len: 1178, hem: 4 };
+      return K.straps(x.c, 300, 970, 306, 858, 5) + P(K.topD(o), x.f)
+        + (x.back ? "" : K.bowAt(392, 1006, 0.38, x.c2 || x.d)) + P("M 300,1150 Q 392,1162 484,1150", "none", x.d, 5);
+    },
+    baggy_jeans(x) {   // широкие джинсы на низкой посадке: штанины до пола прикрывают обувь
+      const K = B(), { P } = h(), r = 1300, o = { rise: r, len: 2806, ob: [12, 42, 68, 88], ib: [8, 24, 36, 46], cr: 22, hemDip: 6 }, wx = K.bodyX(r);
+      let g = P(K.pantsD(o), x.f) + K.waistband(r, 36, x.d, 5) + P("M 392,1336 L 392,1560", "none", x.d, 5);
+      const [a, b] = K.pantX(o, 2774);
+      g += twin(P(`M ${(wx + 34).toFixed(1)},1340 Q ${(wx + 58).toFixed(1)},1408 ${(wx + 104).toFixed(1)},1410`, "none", x.d, 5)
+        + P(`M ${(wx + 20).toFixed(1)},${r - 4} L ${(wx + 20).toFixed(1)},${r + 40}`, "none", x.d, 9)
+        + P("M 300,1640 Q 288,2200 266,2780", "none", x.l, 6, 'opacity="0.6"')
+        + P(`M ${(a + 2).toFixed(1)},2774 L ${(b - 2).toFixed(1)},2774`, "none", x.d, 5));
+      return g;
+    },
+    offsh_crop(x) {   // топ с открытыми плечами: резинка по рукам, длинные рукава-клёш, открытый живот
+      const K = B(), { P, OL } = h();
+      let g = P(K.topD({ neck: "offsh", e: 4, fit: 0.15, len: 1196, hem: 4 }), x.f);
+      g += K.clipTo("M -200,950 L 1000,950 L 1000,1800 L -200,1800 Z", K.sleeves(x.f, { end: 1486, e0: 10, e1: 64 }));
+      g += P("M 182,934 Q 392,954 602,934 L 604,974 Q 392,994 180,974 Z", x.f, OL, 7);
+      for (let i = 0; i < 14; i++) { const t = (i + 0.5) / 14, xx = 186 + 412 * t, yy = 934 + 40 * t * (1 - t); g += P(`M ${xx.toFixed(1)},${(yy + 10).toFixed(1)} l 0,18`, "none", x.d, 4); }
+      return g;
+    },
+    belt_skirt(x) {   // мини-юбка с ремнём в заклёпках и цепочкой
+      const K = B(), { P, C, E, OL } = h(), sk = { rise: 1282, len: 1792, hip: 14, hem: 206, curve: 14 };
+      let g = P(K.skirtD(sk), x.f) + P("M 300,1340 L 272,1792 M 484,1340 L 512,1792 M 392,1352 L 392,1804", "none", x.d, 5);
+      const by = 1290, a = K.bodyX(by) - 8, a2 = K.bodyX(by + 38) - 8, mt = "#D8D8E0";
+      g += P(K.sym([[392, by], [a, by, 1], [a2, by + 38, 1], [392, by + 38]]), "#1E1A22", OL, 7);
+      for (let xx = a + 30; xx < 784 - a - 24; xx += 34) if (Math.abs(xx - 329) > 34) g += C(xx, by + 19, 6, mt, OL, 3);
+      const bk = `M 306,${by - 8} L 352,${by - 8} L 352,${by + 46} L 306,${by + 46} Z`;
+      g += P(bk, "none", OL, 13) + P(bk, "none", mt, 6);
+      for (let i = 0; i <= 16; i++) {   // цепочка провисает от левого бедра к правому
+        const t = i / 16, xx = (1 - t) * (1 - t) * 276 + 2 * (1 - t) * t * 392 + t * t * 508, yy = (1 - t) * (1 - t) * 1338 + 2 * (1 - t) * t * 1520 + t * t * 1338;
+        g += i % 2 ? E(xx, yy, 9, 5.5, "none", "#C9CED8", 4) : E(xx, yy, 5, 8, "none", "#C9CED8", 4);
+      }
+      return g;
+    },
+    combat(x) {   // грубые ботинки на шнуровке и толстой подошве
+      const K = B(), { P } = h(), top = 2440;
+      let one = K.bootL(x.c, top, { e: 14, chunky: 1, sole: "#1E1A22" });
+      one += P(`M ${(K.bodyX(top) - 14).toFixed(1)},${top + 34} L ${Math.min(389, K.innerX(top) + 14).toFixed(1)},${top + 34}`, "none", x.d, 7);
+      for (let y = top + 70; y < 2760; y += 46) one += P(`M 300,${y} L 340,${y + 22} M 340,${y} L 300,${y + 22}`, "none", x.l, 5);
+      return twin(one + P("M 244,2846 L 386,2846", "none", "#55505A", 5));
+    },
+    lounge_pants(x) {   // широкие домашние брюки на резинке с завязками
+      const K = B(), { P, C, OL } = h(), r = 1278, o = { rise: r, len: 2774, ob: [14, 30, 42, 52], ib: [10, 18, 22, 24], cr: 20, hemDip: 4 }, wx = K.bodyX(r);
+      let g = P(K.pantsD(o), x.f) + K.waistband(r, 46, x.c, 5);
+      for (let xx = wx + 18; xx < 784 - wx - 12; xx += 24) g += P(`M ${xx.toFixed(1)},${r + 10} L ${xx.toFixed(1)},${r + 36}`, "none", x.d, 4);
+      const cord = "M 384,1300 Q 370,1370 380,1440 M 400,1300 Q 414,1370 404,1440";
+      g += P(cord, "none", OL, 12) + P(cord, "none", "#FFFFFF", 6) + C(392, 1300, 8, "#FFFFFF", OL, 4);
+      const [a, b] = K.pantX(o, 2752);
+      return g + twin(P(`M ${(a + 4).toFixed(1)},2752 L ${(b - 4).toFixed(1)},2752`, "none", x.d, 5));
+    },
+    bear_slippers(x) { return twin(B().bearL(x.c)); },
+    slip_maxi(x) {   // атласное платье-комбинация на бретелях, длинное, с высоким разрезом на одной ноге
+      const K = B(), { P } = h(), bx = K.bodyX, hy = 2750, R = (p) => [784 - p[0], p[1]].concat(p.slice(2));
+      const side = [[bx(1262) - 3, 1262, 1], [bx(1452) - 10, 1452], [bx(1700) - 12, 1700], [bx(2000) - 18, 2000], [bx(2300) - 24, 2300], [216, 2560], [208, hy - 10], [214, hy, 1]];
+      const pts = [[392, 1262]].concat(side, [[262, hy + 4, 1], [304, 1900, 1], [336, hy + 8, 1], [392, hy + 12]], side.slice().reverse().map(R));
+      const low = P(K.pth(pts, true), x.f) + P("M 330,1300 Q 340,1700 330,1880 M 470,1300 Q 480,1900 500,2740", "none", x.d, 5)
+        + sheen("M 262,1400 Q 252,1700 262,1900", 14) + sheen("M 530,1500 Q 548,2100 540,2600", 10);
+      const up = K.straps(x.c, 300, 994, 306, 858, 5) + P(K.topD({ neck: "sweet", e: 3, fit: 0, len: 1292, hem: 8 }), x.f) + sheen("M 270,1060 Q 262,1160 272,1260", 10);
+      return { low, up };
+    },
+    hoodie_big(x) {   // худи оверсайз: капюшон, шнурки, карман-кенгуру и маленький логотип
+      const K = B(), { P, OL } = h(), hd = x.d, o = { neck: nk(x, "crew"), e: 24, fit: 1, len: 1572, hem: 8, sh: 12 };
+      let g = P(K.topD(o), x.f) + K.hemBand(o, 58, hd);
+      if (x.back) g += P("M 300,846 Q 290,1040 392,1080 Q 494,1040 484,846 Q 392,880 300,846 Z", hd) + P("M 328,884 Q 392,1020 456,884", "none", h().shade(x.c, -0.3), 6);
+      else {
+        g += P("M 296,842 Q 392,944 488,842 L 461,840 Q 392,898 323,840 Z", hd);
+        for (const [x0, x1] of [[364, 356], [420, 428]]) g += P(`M ${x0},900 L ${x1},1030`, "none", OL, 12) + P(`M ${x0},900 L ${x1},1030`, "none", "#FFFFFF", 6);
+        g += P("M 280,1330 L 504,1330 L 540,1476 L 244,1476 Z", hd, OL, 7) + print("logo", 446, 1004);
+      }
+      return g + K.sleeves(x.f, { end: 1532, e0: 20, e1: 26, cuff: hd, cuffH: 54 });
+    },
+    crop_cardigan(x) {   // укороченный кардиган с бантиком поверх белого топа
+      const K = B(), { P, OL } = h(), inner = x.c2 || "#FFFFFF", o = { neck: nk(x, "v"), e: 12, fit: 0.55, len: 1226, hem: 4 };
+      let g = "";
+      if (!x.back) g += P(K.topD({ neck: "scoop", e: 6, fit: 0.2, len: 1280, hem: 4 }), inner);   // белый топ под кардиганом: виден в вырезе и ниже края
+      g += P(K.topD(o), x.f);
+      if (!x.back) g += P(K.neckLine("v"), "none", x.d, 14) + P(K.neckLine("v"), "none", OL, 5) + buttons(392, [1080, 1150], "#FFFFFF") + K.bowAt(392, 1010, 0.62, x.d);
+      return g + K.hemBand(o, 34, x.d) + K.sleeves(x.f, { end: 1520, e0: 14, e1: 14, cuff: x.d, cuffH: 42 });
+    },
+    tube_top(x) {   // топ-бандо без бретелей: открывает плечи и живот
+      const K = B(), { P } = h(), o = { neck: "straight", e: 2, fit: 0, len: 1164, hem: 2 };
+      let g = P(K.topD(o), x.f);
+      for (const y of [1030, 1070, 1110]) g += P(`M ${(K.bodyX(y) + 4).toFixed(1)},${y} Q 392,${y + 8} ${(784 - K.bodyX(y) - 4).toFixed(1)},${y}`, "none", x.d, 4);
+      return g;
+    },
+    cargo(x) {   // широкие брюки-карго: накладные карманы, цепочка и звёзды
+      const K = B(), { P, E, OL } = h(), r = 1296, o = { rise: r, len: 2806, ob: [14, 38, 58, 72], ib: [10, 22, 30, 36], cr: 22, hemDip: 6 };
+      let g = P(K.pantsD(o), x.f) + K.waistband(r, 38, x.d, 5) + P("M 392,1334 L 392,1560", "none", x.d, 5);
+      const [a, b] = K.pantX(o, 2774);
+      g += twin(P("M 204,1820 L 290,1820 L 294,2010 Q 250,2026 202,2010 Z", x.f, OL, 6) + P("M 202,1820 L 292,1820 L 292,1862 L 202,1862 Z", x.d, OL, 6)
+        + P(`M ${(a + 2).toFixed(1)},2774 L ${(b - 2).toFixed(1)},2774`, "none", x.d, 5));
+      g += star(522, 2330, 34, "#E8E4EE") + star(552, 2446, 20, "#E8E4EE");
+      for (let i = 0; i <= 12; i++) {   // цепочка на левом бедре
+        const t = i / 12, xx = (1 - t) * (1 - t) * 248 + 2 * (1 - t) * t * 296 + t * t * 362, yy = (1 - t) * (1 - t) * 1350 + 2 * (1 - t) * t * 1780 + t * t * 1356;
+        g += i % 2 ? E(xx, yy, 9, 5.5, "none", "#C9CED8", 4) : E(xx, yy, 5, 8, "none", "#C9CED8", 4);
+      }
+      return g;
+    },
+    turtleneck(x) {   // объёмный свитер с высоким горлом и косами
+      const K = B(), { P, OL } = h(), o = { neck: nk(x, "crew"), e: 20, fit: 0.9, len: 1400, hem: 8, sh: 8 };
+      let g = P(K.topD(o), x.f);
+      for (const xx of [282, 338, 446, 502]) g += P(`M ${xx},960 q 14,26 0,52 t 0,52 t 0,52 t 0,52 t 0,52 t 0,52 t 0,52`, "none", x.d, 6);
+      g += K.hemBand(o, 54, x.d);
+      g += P(x.back ? "M 318,752 Q 392,740 466,752 L 474,880 Q 392,890 310,880 Z" : "M 318,752 Q 392,770 466,752 L 474,880 Q 392,902 310,880 Z", x.f, OL, 7);
+      for (const xx of [336, 360, 384, 408, 432, 456]) g += P(`M ${xx},770 L ${(xx + (xx - 392) * 0.06).toFixed(1)},880`, "none", x.d, 4);
+      return g + K.sleeves(x.f, { end: 1524, e0: 18, e1: 24, cuff: x.d, cuffH: 56 });
+    },
+    mini_tights(x) {   // юбка-мини и тёмные колготки
+      const K = B(), { P } = h(), sk = { rise: 1268, len: 1770, hip: 14, hem: 200, curve: 14 };
+      return K.tights(x.c2 || "#2E2733", 0.88) + P(K.skirtD(sk), x.f) + K.waistband(1268, 32, x.d) + P("M 300,1330 L 278,1770 M 484,1330 L 506,1770", "none", x.d, 5);
+    },
+    bear_boots(x) {   // пушистые угги с мордочкой мишки
+      const K = B(), { P, C, E, OL } = h(), top = 2420, d = x.d;
+      let one = C(258, 2756, 17, x.c, OL, 6) + C(380, 2756, 17, x.c, OL, 6) + C(258, 2756, 8, "#F7C9C2", "none", 0) + C(380, 2756, 8, "#F7C9C2", "none", 0);
+      one += K.bootL(x.c, top, { e: 24, sole: d });
+      const a = K.bodyX(top) - 32, b = Math.min(394, K.innerX(top) + 32);
+      one += P(`M ${a.toFixed(1)},${top + 80} L ${a.toFixed(1)},${top + 10} ${K.ruffle(a, top + 10, b, top + 10, -20, 5, 0).replace(/^M \S+ /, "")} L ${b.toFixed(1)},${top + 80} Q ${((a + b) / 2).toFixed(1)},${top + 96} ${a.toFixed(1)},${top + 80} Z`, x.c, OL, 7);
+      for (const [xx, yy] of [[280, 2560], [340, 2600], [300, 2660], [356, 2700]]) one += P(`M ${xx},${yy} q 8,-10 16,0`, "none", d, 4);
+      one += C(298, 2792, 6.5, OL, "none", 0) + C(338, 2792, 6.5, OL, "none", 0) + E(318, 2816, 17, 12, "#FFF6EE", d, 4) + E(318, 2810, 6, 4.5, OL, "none", 0)
+        + E(276, 2820, 9, 5, "#FFB3C7", "none", 0, 'opacity="0.8"') + E(360, 2820, 9, 5, "#FFB3C7", "none", 0, 'opacity="0.8"');
+      return twin(one);
+    },
+    sneakers_socks(x) {   // массивные кроссовки и гольфы до колена
+      const K = B();
+      return twin(K.sockL(x.c2 || "#FFFFFF", 2236, { e: 6 }) + K.sneakerL(x.c, "#FFFFFF", h().OL, { chunky: 1 }));
+    },
+    maryjane_socks(x) {   // туфли «мэри джейн» с бантиком и гольфы с бантиками
+      const K = B(), sc = x.c2 || "#FFFFFF";
+      return twin(K.footL("flat", sc) + K.sockL(sc, 2240, { e: 6, bow: sc }) + K.flatL(x.c, { strap: 1, bow: x.c, foot: false }));
+    },
+    warmers_sneakers(x) {   // кроссовки и пушистые гетры гармошкой
+      const K = B();
+      return twin(K.sneakerL(x.c, "#FFFFFF", h().OL, { chunky: 1 }) + K.warmerL(x.c2 || "#FFF1D6", 2300));
     },
 
     // ===== голова =====
@@ -550,6 +715,18 @@
     silk_scarf: { slot: "neck", n: "шёлковый платок", g: "m" }, necklace: { slot: "neck", n: "колье", g: "n" }, pearls3: { slot: "neck", n: "жемчужное ожерелье в три нити", g: "n" },
     plain: { slot: "eyes", n: "очки", g: "p" }, sunglasses: { slot: "eyes", n: "солнечные очки", g: "p" }, cateye: { slot: "eyes", n: "очки «кошачий глаз»", g: "p" },
     heart_glasses: { slot: "eyes", n: "очки-сердечки", g: "p" },
+    // наряды с картинки (образы)
+    puff_blouse: { slot: "top", n: "блузка с воротничком", g: "f" }, cami_crop: { slot: "top", n: "кроп-топ на бретелях", g: "m", open: 1 },
+    offsh_crop: { slot: "top", n: "топ с открытыми плечами", g: "m", open: 1 }, hoodie_big: { slot: "top", n: "худи оверсайз", g: "n" },
+    crop_cardigan: { slot: "top", n: "укороченный кардиган с бантиком", g: "m" }, tube_top: { slot: "top", n: "топ-бандо", g: "m", open: 1 },
+    turtleneck: { slot: "top", n: "свитер с высоким горлом", g: "m" },
+    baggy_jeans: { slot: "bottom", n: "широкие джинсы", g: "p", under: 1 }, belt_skirt: { slot: "bottom", n: "мини-юбка с ремнём", g: "f", bare: 1 },
+    lounge_pants: { slot: "bottom", n: "брюки на завязках", g: "p", under: 1 }, cargo: { slot: "bottom", n: "брюки-карго со звёздами", g: "p", under: 1 },
+    mini_tights: { slot: "bottom", n: "юбка-мини с колготками", g: "f", bare: 1 },
+    sun_mini: { slot: "dress", n: "сарафан-мини", g: "m", open: 1 }, slip_maxi: { slot: "dress", n: "атласное платье с разрезом", g: "n", open: 1 },
+    combat: { slot: "shoes", n: "ботинки на шнуровке", g: "p" }, bear_slippers: { slot: "shoes", n: "тапочки-мишки", g: "p" }, bear_boots: { slot: "shoes", n: "угги-мишки", g: "p" },
+    sneakers_socks: { slot: "shoes", n: "кроссовки с гольфами", g: "p" }, maryjane_socks: { slot: "shoes", n: "туфли с бантиками и гольфы", g: "p" },
+    warmers_sneakers: { slot: "shoes", n: "кроссовки с гетрами", g: "p" },
   };
 
   // ---------------- что лежит в сундуках ----------------
@@ -647,6 +824,21 @@
       ["floral", ["turquoise/white/flowers"]], ["sandals", ["white"]], ["sunglasses", ["white"]], ["tote", ["cream"]],      // p021–p024 Мальдивы
       ["princess", ["rose/gold"]], ["tiara", ["gold/pink"]], ["glass", [{ c: "crystal", name: "Хрустальные туфельки принцессы" }]], ["heart_bag", ["pink"]],              // p025–p028 принцесса
       ["ballgown", ["sapphire/silver"]], ["crown2", ["silver"]], ["necklace", ["silver/crystal"]], ["stilettos", ["silver"]], ["diamonds", ["crystal"]],   // p029–p033 королева бала
+      // 12.12: образы с картинки — по 50 💎
+      ["puff_blouse", ["white/black"]], ["pleated", ["black"]], ["sneakers_socks", ["white/white"]],                       // p034–p036 школьная звезда
+      ["sun_mini", ["cream/pink/ditsy"]], ["maryjane_socks", ["white/white"]],                                             // p037–p038 цветочный сарафан
+      ["cami_crop", ["white"]], ["baggy_jeans", ["denim_l"]], ["sneakers", ["white"]],                                      // p039–p041 летний вайб
+      ["offsh_crop", ["black"]], ["belt_skirt", ["black"]], ["combat", ["black"]],                                          // p042–p044 рок-принцесса
+      ["sweatshirt", [{ c: "cream", print: "cat" }]], ["lounge_pants", ["grey/black/check"]], ["bear_slippers", ["cream"]],  // p045–p047 уютный котик
+      ["slip_maxi", ["pearl"]], ["sandals", ["white"]],                                                                    // p048–p049 шёлковый вечер
+      ["hoodie_big", ["navy"]], ["shorts", ["denim_d"]], ["sneakers_socks", ["cream/white"]],                               // p050–p052 оверсайз
+      ["crop_cardigan", ["rose/white"]], ["pleated", ["white"]], ["warmers_sneakers", ["white/cream"]],                     // p053–p055 зефирка
+      ["tube_top", ["black"]], ["cargo", ["black"]], ["sneakers", ["black"]],                                               // p056–p058 стрит-стайл
+      ["turtleneck", ["cream"]], ["mini_tights", ["graphite/black"]], ["bear_boots", ["cream"]],                            // p059–p061 плюшевая зима
+      // образы за ❤️ (по 5000)
+      ["crop_cardigan", ["mint/white"]], ["baggy_jeans", ["denim"]], ["warmers_sneakers", [{ c: "white", c2: "mint", name: "Кроссовки с мятными гетрами" }]],   // p062–p064 мятная прогулка
+      ["sweatshirt", [{ c: "lilac", print: "cat" }]], ["lounge_pants", ["pink/white/check"]], ["bear_slippers", ["rose"]],                                   // p065–p067 пижамная вечеринка
+      ["sun_mini", ["sky/white/ditsy"]], ["maryjane_socks", ["pink/white"]], ["big_bow", ["pink"]],                                                         // p068–p070 весенний пикник
     ],
   };
   const TIER = {
@@ -676,6 +868,19 @@
   }
   // готовые образы: покупаются целиком, сразу надеваются
   const LOOKS = [
+    { id: "school", name: "Школьная звезда", note: "блузка с бантом, плиссе и гольфы", price: 50, items: ["p034", "p035", "p036"], fresh: 1 },
+    { id: "sundress", name: "Цветочный сарафан", note: "сарафан в цветочек и туфельки с бантиками", price: 50, items: ["p037", "p038"], fresh: 1 },
+    { id: "casual", name: "Летний вайб", note: "кроп-топ и широкие джинсы", price: 50, items: ["p039", "p040", "p041"], fresh: 1 },
+    { id: "rock", name: "Рок-принцесса", note: "открытые плечи, ремень с цепью и грубые ботинки", price: 50, items: ["p042", "p043", "p044"], fresh: 1 },
+    { id: "cozy", name: "Уютный котик", note: "свитшот с котиком и тапочки-мишки", price: 50, items: ["p045", "p046", "p047"], fresh: 1 },
+    { id: "satin", name: "Шёлковый вечер", note: "атласное платье с разрезом и босоножки", price: 50, items: ["p048", "p049"], fresh: 1 },
+    { id: "oversize", name: "Оверсайз", note: "худи, шорты и гольфы", price: 50, items: ["p050", "p051", "p052"], fresh: 1 },
+    { id: "zefir", name: "Зефирка", note: "кардиган с бантиком, плиссе и гетры", price: 50, items: ["p053", "p054", "p055"], fresh: 1 },
+    { id: "street", name: "Стрит-стайл", note: "бандо и карго со звёздами", price: 50, items: ["p056", "p057", "p058"], fresh: 1 },
+    { id: "plush", name: "Плюшевая зима", note: "свитер с горлом и угги-мишки", price: 50, items: ["p059", "p060", "p061"], fresh: 1 },
+    { id: "mintwalk", name: "Мятная прогулка", note: "кардиган, широкие джинсы и гетры", price: 5000, cur: "likes", items: ["p062", "p063", "p064"], fresh: 1 },
+    { id: "pajama", name: "Пижамная вечеринка", note: "клетчатые брюки и тапочки-мишки", price: 5000, cur: "likes", items: ["p065", "p066", "p067"], fresh: 1 },
+    { id: "picnic", name: "Весенний пикник", note: "голубой сарафан, гольфы и бант", price: 5000, cur: "likes", items: ["p068", "p069", "p070"], fresh: 1 },
     { id: "wedding", name: "Гостья на свадьбе", note: "к свадьбе бывшего — во всеоружии", price: 90, items: ["p001", "p002", "p003", "p004"] },
     { id: "party", name: "Звезда вечеринки", note: "пайетки, кожа и ботфорты", price: 90, items: ["p005", "p006", "p007", "p008"] },
     { id: "paris", name: "Парижанка", note: "тельняшка, берет и балетки", price: 70, items: ["p009", "p010", "p011", "p012"] },
@@ -693,35 +898,51 @@
     if (it.pat) { const p = pattern(it.pat, it.c, it.c2 || "#FFFFFF"); x.f = p.fill; x.defs = p.defs; }
     return x;
   }
+  // part: "low" — юбка платья (рисуется до рук), "up" — лиф и рукава; без part — целиком
   function art(it, ctx) {
     const f = ART[it.kind]; if (!f) return "";
-    const x = prep(it, ctx);
-    try { return x.defs + f(x); } catch (e) { console.error("item art", it.id, e); return ""; }
+    const x = prep(it, ctx), part = ctx && ctx.part;
+    try {
+      const r = f(x);
+      if (typeof r === "string") return part === "low" ? "" : x.defs + r;   // верх, низ, обувь, сумки — целиком
+      return x.defs + (part === "low" ? r.low || "" : part === "up" ? r.up || "" : (r.low || "") + (r.up || ""));
+    } catch (e) { console.error("item art", it.id, e); return ""; }
   }
   const info = (it) => { const K = KIND[it.kind] || {}; return { open: !!K.open, slot: K.slot }; };
   const bare = (it) => !!(KIND[it.kind] || {}).bare;
   const under = (it) => !!(KIND[it.kind] || {}).under;
   const hidesNest = (it) => !!(KIND[it.kind] || {}).hides;
 
-  // картинка вещи для карточки: вещь на светлом манекене, рамка по месту на теле
-  const BOX = { top: "20 760 744 780", bottom: "70 1370 644 940", dress: "-60 770 904 1560", shoes: "180 2130 212 186", bag: "540 1440 300 340",
+  // картинка вещи для карточки: вещь на фигуре Клавы (без головы), рамка по месту на теле
+  const BOX = { top: "40 790 704 790", bottom: "40 1220 704 1700", dress: "-60 800 904 2120", shoes: "196 2520 392 384", bag: "480 1230 380 760",
     head: "60 -150 664 560", ears: "64 400 120 230", neck: "250 760 284 240", eyes: "120 360 544 200" };
-  const KIND_BOX = { tote: "560 840 280 700", crossbody: "220 840 540 640", rainboots: "150 1930 290 380", otk: "150 1750 290 560", scarf: "220 760 344 520" };
+  const KIND_BOX = {
+    shorts: "120 1230 544 560", mini_skirt: "120 1230 544 600", leather_skirt: "120 1230 544 580", tulle: "60 1230 664 680", pleated: "100 1230 584 760",
+    tee_dress: "40 800 704 1260", floral: "60 800 664 1290", shirt_dress: "40 800 704 1300", ruffle: "60 800 664 1340", cocktail: "60 800 664 1270",
+    rainboots: "180 2260 424 650", otk: "176 1950 432 960", ankle_boots: "190 2500 404 410",
+    tote: "500 860 300 720", crossbody: "280 840 460 700", backpack: "550 1560 220 330", baguette: "556 1560 204 220", clutch: "556 1540 204 200", heart_bag: "520 1560 276 340",
+    scarf: "220 760 344 520",
+    cami_crop: "90 790 604 560", offsh_crop: "60 790 664 760", tube_top: "110 860 564 420", puff_blouse: "60 790 664 560",
+    belt_skirt: "120 1230 544 620", mini_tights: "40 1220 704 1700", sun_mini: "40 800 704 1210", slip_maxi: "-20 800 824 2040",
+    combat: "176 2400 432 500", bear_boots: "170 2380 444 530", bear_slippers: "200 2640 384 260",
+    sneakers_socks: "150 2190 484 710", maryjane_socks: "150 2190 484 710", warmers_sneakers: "160 2270 464 630",
+  };
   function ghost(slot) {
-    const { P, E, C } = h(), sk = "#FBE8EE", ln = "#EAC9D7";
+    const K = B(), { P, E } = h(), sk = "#FBE8EE", ln = "#EAC9D7";
     if (slot === "head" || slot === "eyes") return P("M 54,430 C 62,198 214,38 392,38 C 570,38 722,198 730,430 L 700,520 L 84,520 Z", "#F7D3E4", ln, 6) + E(392, 455, 262, 270, sk, ln, 6) + E(122, 470, 40, 58, sk, ln, 6) + E(662, 470, 40, 58, sk, ln, 6);
     if (slot === "ears") return E(122, 470, 40, 58, sk, ln, 6) + E(392, 455, 262, 270, sk, ln, 6);
-    if (slot === "neck") return P("M 108,1320 L 142,975 Q 156,884 252,862 L 330,836 L 454,836 L 532,862 Q 628,884 642,975 L 676,1320 Z", sk, ln, 6) + `<rect x="322" y="660" width="140" height="210" fill="${sk}" stroke="${ln}" stroke-width="6"/>`;
-    if (slot === "bag") return C(640, 1496, 40, sk, ln, 6);
+    if (slot === "neck") return P(K.TORSO_D, sk, ln, 6);
+    if (slot === "top") return K.P(K.TORSO_D, h().SKIN) + K.armsSkin();
+    if (slot === "dress" || slot === "bottom" || slot === "shoes") return K.skin();
+    if (slot === "bag") return K.armsSkin();
     return "";
   }
   function thumb(id) {
     const it = BY[id]; if (!it) return "";
-    const box = KIND_BOX[it.kind] || BOX[it.slot], H = h();
-    let base = ghost(it.slot);
-    if (it.slot === "top" || it.slot === "dress") base += H.P(H.TORSO_FULL, H.SKIN);
-    if (it.slot === "dress" || (it.slot === "bottom" && bare(it))) base += H.LEGS(1300);
-    return `<svg viewBox="${box}" xmlns="http://www.w3.org/2000/svg">${base}${art(it, { full: false })}</svg>`;
+    const box = KIND_BOX[it.kind] || BOX[it.slot];
+    let g = ghost(it.slot);
+    g += it.slot === "dress" ? art(it, { part: "low" }) + B().armsSkin() + art(it, { part: "up" }) : art(it, {});
+    return `<svg viewBox="${box}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
   }
 
   window.KlavaItems = { ALL, byId: (id) => BY[id], CHESTS, TIER, LOOKS, KIND, art, info, bare, under, hidesNest, thumb, slots: ["top", "bottom", "dress", "shoes", "bag", "head", "ears", "neck", "eyes"] };

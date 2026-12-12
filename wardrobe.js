@@ -200,12 +200,13 @@
 
   // ---------------- 👑 образы ----------------
   function drawLooks() {
-    let h = `<div class="wr-scroll"><div class="wr-hint">Готовый образ целиком — без сундуков и случайностей. Покупается навсегда, вещи остаются в гардеробе.</div><div class="wr-looks">`;
+    let h = `<div class="wr-scroll"><div class="wr-hint">Готовый образ целиком — без сундуков и случайностей. Нажми на образ — примерь на Клаву, понравится — купи. Покупается навсегда, вещи остаются в гардеробе.</div><div class="wr-looks">`;
     for (const L of KI.LOOKS) {
-      const mine = (S().looks || []).includes(L.id);
-      h += `<div class="wr-look${mine ? " mine" : ""}"><div class="wr-look-k">${A.klavaSVG(api.opts({ full: true, wear: api.lookWear(L.id), mood: "happy" }))}</div>
+      const mine = (S().looks || []).includes(L.id), lk = L.cur === "likes";
+      h += `<div class="wr-look${mine ? " mine" : ""}">${L.fresh && !mine ? `<span class="wr-new">новинка</span>` : ""}
+        <div class="wr-look-k" data-w="${mine ? "wearLook" : "look"}" data-v="${L.id}">${A.klavaSVG(api.opts({ full: true, wear: api.lookWear(L.id), mood: "happy" }))}${mine ? "" : `<span class="wr-try">👀 примерить</span>`}</div>
         <b>${L.name}</b><div class="sub">${L.note}</div>
-        ${mine ? `<button class="btn mini" data-w="wearLook" data-v="${L.id}">Надеть</button>` : `<button class="btn mini gl" data-w="look" data-v="${L.id}">${L.price} 💎</button>`}</div>`;
+        ${mine ? `<button class="btn mini" data-w="wearLook" data-v="${L.id}">Надеть</button>` : `<button class="btn mini${lk ? " lk" : " gl"}" data-w="look" data-v="${L.id}">${fmt(L.price)} ${lk ? "❤️" : "💎"}</button>`}</div>`;
     }
     $("wrBody").innerHTML = h + `</div></div>`;
   }

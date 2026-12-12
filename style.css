@@ -474,12 +474,17 @@ body.gs-on .scene * { animation-play-state: paused; }           /* во врем
   font-weight: 700; font-size: 10.5px; display: flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; }
 .sl-bag button i { font-style: normal; font-size: 20px; line-height: 1.2; }
 .sl-bag button.on { background: var(--pink); color: #fff; transform: translateY(-2px); box-shadow: 0 3px 0 var(--dark); }
-/* высота постоянная — чтобы панель инструментов не прыгала при смене кисточки */
-.sl-opts { flex: 0 0 auto; height: 122px; background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 8px;
-  display: flex; flex-direction: column; justify-content: center; gap: 7px; }
-.sl-pal { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; }
-.sl-pal button { width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid var(--dark); padding: 0; transition: transform .15s; }
-.sl-pal button.on { transform: scale(1.14); box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px var(--pink); }
+/* высота постоянная — чтобы панель инструментов не прыгала при смене кисточки; содержимое по центру,
+   а если на узком экране не влезло — листается внутри (auto-отступы не прячут верх, в отличие от justify-content: center) */
+.sl-opts { flex: 0 0 auto; height: 148px; background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 7px 8px;
+  display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.sl-opts > :first-child { margin-top: auto; }
+.sl-opts > :last-child { margin-bottom: auto; }
+/* палитра: 27 цветов — три ряда по 9 */
+.sl-pal { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px 2px; justify-items: center; flex: 0 0 auto; }
+.sl-opts .sl-st button { padding-top: 5px; padding-bottom: 5px; }
+.sl-pal button { width: 29px; height: 29px; border-radius: 50%; border: 2px solid var(--dark); padding: 0; transition: transform .15s; }
+.sl-pal button.on { position: relative; z-index: 1; transform: scale(1.12); box-shadow: 0 0 0 2px #fff, 0 0 0 4.5px var(--pink); }
 .sl-st { display: flex; gap: 6px; }
 .sl-st.wrap { flex-wrap: wrap; }
 .sl-st.wrap button { flex: 1 1 22%; font-size: 11.5px; padding: 6px 2px; }
@@ -654,9 +659,12 @@ body.gs-on .scene * { animation-play-state: paused; }           /* во врем
 .wr-more i { font-style: normal; font-size: 30px; }
 /* образы */
 .wr-looks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.wr-look { background: #fff; border: 2.5px solid var(--dark); border-radius: 18px; padding: 6px 6px 8px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.wr-look { position: relative; background: #fff; border: 2.5px solid var(--dark); border-radius: 18px; padding: 6px 6px 8px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .wr-look.mine { background: #FFF4FA; border-color: var(--pink); }
-.wr-look-k { height: 200px; width: 100%; display: flex; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #FFFFFF, #FFE6F2); border-radius: 12px; padding-top: 4px; }
+.wr-look-k { position: relative; height: 232px; width: 100%; display: flex; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #FFFFFF, #FFE6F2); border-radius: 12px; padding-top: 4px; cursor: pointer; }
+.wr-new { position: absolute; z-index: 2; top: -7px; left: -5px; background: var(--pink); color: #fff; font: 900 10px/1 "Mont", sans-serif; padding: 4px 7px 3px; border-radius: 9px; border: 2px solid var(--dark); transform: rotate(-6deg); text-transform: uppercase; letter-spacing: .3px; }
+.wr-try { position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,.92); border: 1.5px solid var(--dark); border-radius: 10px; font-size: 10.5px; font-weight: 800; padding: 2px 7px; white-space: nowrap; pointer-events: none; }
+.wr-look .btn.mini.lk { background: #FFE3EE; }
 .wr-look-k svg { height: 100%; width: auto; }
 .wr-look b { font-family: "Mont"; font-weight: 900; font-size: 14px; line-height: 1.15; }
 .wr-look .sub { font-size: 11px; color: var(--ink2); min-height: 28px; line-height: 1.25; }
@@ -899,7 +907,7 @@ body.gs-on .scene * { animation-play-state: paused; }           /* во врем
 .bt-tabs button i { font-style: normal; }
 .bt-tabs button.on { background: var(--pink); border-color: var(--pink); color: #fff; }
 .bt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.bt-grid.g-bEyes, .bt-grid.g-bEars, .bt-grid.g-brow, .bt-grid.g-lash { grid-template-columns: repeat(2, 1fr); }
+.bt-grid.g-bEyes, .bt-grid.g-bEars, .bt-grid.g-brow, .bt-grid.g-lash, .bt-grid.g-bTeeth { grid-template-columns: repeat(2, 1fr); }
 .bt { position: relative; border: 2px solid var(--line); background: #FFF8FB; border-radius: 14px; padding: 4px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; color: var(--dark); min-width: 0; }
 .bt.on { border-color: var(--pink); background: #FFE7F2; box-shadow: 0 0 0 2px #FFC9E2; }
 .bt.vip { border-color: #F2C14E; background: linear-gradient(160deg, #FFFBEA, #FFEAF4); }
@@ -1129,3 +1137,43 @@ body.gs-on .scene * { animation-play-state: paused; }           /* во врем
 .ml-name:focus { border-color: var(--pink); box-shadow: 0 0 0 3px #FFD3E7; }
 .ml-p { font-size: 14px; line-height: 1.45; text-align: center; margin: 8px 4px 2px; }
 .wr-tools .wr-save { background: var(--pink); color: #fff; }
+
+/* ================= Салон: кисть — виды кисти, толщина, приближение лица (salon.js) ================= */
+.sl-cv { position: absolute; inset: 0; }
+.sl-face.mv { cursor: grab; }
+/* поверх лица по краям: слева толщина, справа ＋ − ✋ и «всё лицо» */
+.sl-face .sl-ctl { position: absolute; top: 50%; z-index: 2; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; padding: 3px;
+  background: rgba(255, 255, 255, .92); border: 2px solid var(--dark); border-radius: 18px; box-shadow: 0 2px 0 rgba(46, 37, 48, .25); cursor: default; }
+.sl-face .sl-ctl[hidden] { display: none; }
+.sl-face .sl-szs { left: 5px; }
+.sl-face .sl-zm { right: 5px; }
+.sl-ctl button { width: 32px; height: 32px; border: 0; border-radius: 13px; background: none; padding: 0; display: grid; place-items: center;
+  font-weight: 800; font-size: 22px; line-height: 1; color: var(--dark); }
+.sl-ctl button.on { background: var(--pink); color: #fff; }
+.sl-ctl button.off { opacity: .3; }
+.sl-ctl button:active { transform: scale(.9); }
+.sl-szs button.on { background: #FFE0EF; box-shadow: inset 0 0 0 2px var(--pink); }
+.sl-szs i { display: block; border-radius: 50%; border: 1.5px solid var(--dark); }
+.sl-face .sl-ctl svg { position: static; width: 18px; height: 18px; }
+.sl-zm button[data-v="move"] { font-size: 17px; }
+/* подсказка над лицом: появляется и тает */
+.sl-hint { position: absolute; top: 8px; left: 50%; z-index: 3; width: max-content; max-width: 86%; padding: 5px 11px; border-radius: 999px; background: rgba(46, 37, 48, .86); color: #fff;
+  font-size: 12px; font-weight: 700; line-height: 1.25; text-align: center; pointer-events: none; opacity: 0; transform: translate(-50%, -6px); transition: opacity .25s, transform .25s; }
+.sl-hint.on { opacity: 1; transform: translate(-50%, 0); }
+/* виды кисти: на каждой кнопке — пробный мазок этой кистью текущим цветом, на «коже» */
+.sl-br { display: flex; gap: 4px; flex: 0 0 auto; }
+.sl-br button { flex: 1 1 0; min-width: 0; height: 30px; border: 2px solid var(--dark); border-radius: 10px; background: #FFEBDF; padding: 0; overflow: hidden; }
+.sl-br button svg { width: 100%; height: 100%; display: block; }
+.sl-br button.on { border-color: var(--pink); background: #FFE0EF; box-shadow: 0 0 0 2px var(--pink); }
+/* невысокий экран — лицо ниже, кнопки поверх него компактнее */
+@media (max-height: 720px) {
+  .sl-ctl button { width: 28px; height: 28px; font-size: 19px; border-radius: 11px; }
+  .sl-zm button[data-v="move"] { font-size: 15px; }
+  .sl-face .sl-ctl svg { width: 16px; height: 16px; }
+}
+/* подсказка под 27 цветами — плотнее, чтобы две строки влезали без прокрутки */
+.sl-opts .sl-tip { line-height: 1.2; }
+/* совсем маленький экран: шесть толщин в два столбика, чтобы влезли в окно лица */
+@media (max-height: 600px) {
+  .sl-face .sl-szs { display: grid; grid-template-columns: repeat(2, 28px); }
+}

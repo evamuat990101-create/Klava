@@ -1272,7 +1272,7 @@
 
   // ---------------- бумажные фигурки ----------------
   let klava = null, kFront = null, kBack = null, kKey = "", kShadow = null, bouquet = null;
-  const KH = 2.15, KW = KH * 1004 / 2520;
+  const KH = 2.15, KW = KH * 1004 / 3110;   // картинка Клавы в полный рост: 1004 × 3110 (body.js)
   const imgCache = {};
   async function dataUrl(src) {
     if (imgCache[src]) return imgCache[src];
@@ -1306,26 +1306,28 @@
     const C = (x, y, r, f, w) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${OL}" stroke-width="${w || 7}"/>`;
     const A = "#A9DDB9", AD = "#86C79B", AL = "#DDF5E4";
     const daisy = (x, y, r) => { let g = ""; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, px = (x + Math.cos(a) * r * 0.62).toFixed(1), py = (y + Math.sin(a) * r * 0.62).toFixed(1); g += `<ellipse cx="${px}" cy="${py}" rx="${(r * 0.42).toFixed(1)}" ry="${(r * 0.2).toFixed(1)}" transform="rotate(${(a * 180 / Math.PI).toFixed(1)} ${px} ${py})" fill="#FFFFFF" stroke="${OL}" stroke-width="4"/>`; } return g + C(x, y, r * 0.3, "#FFD34D", 4); };
+    // по фигуре body.js: шея ≈850, талия 1252, бёдра 1452, подол фартука — середина бедра
     if (back) {
-      let g = P("M 222,1150 L 562,1150 L 562,1198 L 222,1198 Z", AD, OL, 8);
-      g += P("M 392,1174 C 330,1110 290,1130 300,1176 C 306,1214 350,1212 392,1174 Z", A) + P("M 392,1174 C 454,1110 494,1130 484,1176 C 478,1214 434,1212 392,1174 Z", A);
-      g += P("M 384,1182 L 354,1268 L 374,1262 L 386,1282 Z", A) + P("M 400,1182 L 430,1268 L 410,1262 L 398,1282 Z", A) + C(392, 1174, 16, AD);
+      let g = P("M 256,1232 L 528,1232 L 528,1278 L 256,1278 Z", AD, OL, 8);
+      g += P("M 392,1255 C 330,1191 290,1211 300,1257 C 306,1295 350,1293 392,1255 Z", A) + P("M 392,1255 C 454,1191 494,1211 484,1257 C 478,1295 434,1293 392,1255 Z", A);
+      g += P("M 384,1263 L 354,1349 L 374,1343 L 386,1363 Z", A) + P("M 400,1263 L 430,1349 L 410,1343 L 398,1363 Z", A) + C(392, 1255, 16, AD);
       return g;
     }
     let g = "";
-    for (const [a, b] of [[[328, 972], [340, 860]], [[456, 972], [444, 860]]]) g += P(`M ${a[0]},${a[1]} L ${b[0]},${b[1]}`, "none", OL, 24) + P(`M ${a[0]},${a[1]} L ${b[0]},${b[1]}`, "none", A, 12);
-    g += P("M 310,966 Q 392,952 474,966 L 482,1146 L 548,1160 Q 560,1172 560,1196 L 572,1690 Q 574,1768 500,1772 L 284,1772 Q 210,1768 212,1690 L 224,1196 Q 224,1172 236,1160 L 302,1146 Z", A);
-    g += P("M 226,1150 L 558,1150 L 560,1200 L 224,1200 Z", AD, OL, 8);
-    g += P("M 226,1172 L 190,1186 M 558,1172 L 594,1186", "none", OL, 20) + P("M 226,1172 L 190,1186 M 558,1172 L 594,1186", "none", AD, 10);
-    for (const x of [290, 494]) g += P(`M ${x},1226 Q ${x + (x < 392 ? -10 : 10)},1480 ${x + (x < 392 ? -16 : 16)},1740`, "none", AD, 7);
-    g += P("M 300,1320 L 484,1320 L 480,1470 Q 478,1498 450,1500 L 334,1500 Q 306,1498 304,1470 Z", AL, OL, 8);
-    g += P("M 318,1340 L 466,1340", "none", AD, 5, 'stroke-dasharray="12 12"');
-    g += daisy(392, 1420, 44) + daisy(350, 1046, 26) + P("M 380,1040 q 30,-26 60,0", "none", AD, 6);
-    g += P("M 330,990 Q 392,980 454,990", "none", "#FFFFFF", 8, 'opacity="0.55"');
+    for (const [a, b] of [[[326, 1004], [338, 856]], [[458, 1004], [446, 856]]]) g += P(`M ${a[0]},${a[1]} L ${b[0]},${b[1]}`, "none", OL, 24) + P(`M ${a[0]},${a[1]} L ${b[0]},${b[1]}`, "none", A, 12);
+    g += P("M 312,1000 Q 392,986 472,1000 L 480,1236 L 304,1236 Z", A);
+    g += P("M 258,1278 L 526,1278 Q 556,1330 566,1452 L 584,1860 Q 586,1904 540,1906 L 244,1906 Q 198,1904 200,1860 L 218,1452 Q 228,1330 258,1278 Z", A);
+    g += P("M 256,1232 L 528,1232 L 530,1280 L 254,1280 Z", AD, OL, 8);
+    g += P("M 256,1256 L 222,1270 M 528,1256 L 562,1270", "none", OL, 20) + P("M 256,1256 L 222,1270 M 528,1256 L 562,1270", "none", AD, 10);
+    for (const x of [278, 506]) g += P(`M ${x},1310 Q ${x + (x < 392 ? -12 : 12)},1600 ${x + (x < 392 ? -20 : 20)},1880`, "none", AD, 7);
+    g += P("M 300,1460 L 484,1460 L 480,1610 Q 478,1638 450,1640 L 334,1640 Q 306,1638 304,1610 Z", AL, OL, 8);
+    g += P("M 318,1480 L 466,1480", "none", AD, 5, 'stroke-dasharray="12 12"');
+    g += daisy(392, 1560, 44) + daisy(350, 1090, 26) + P("M 380,1084 q 30,-26 60,0", "none", AD, 6);
+    g += P("M 330,1022 Q 392,1012 454,1022", "none", "#FFFFFF", 8, 'opacity="0.55"');
     return g;
   }
   function klavaOpts() {
-    const o = { full: true, view: "-110 -190 1004 2520", mood: "normal", aura: 0 };
+    const o = { full: true, view: "-110 -190 1004 3110", mood: "normal", aura: 0 };
     if (F.look !== "own") Object.assign(o, { wear: UNIFORM, head: null, overBody: apron(false), overBack: apron(true) });
     return api.opts(o);
   }
@@ -1337,14 +1339,14 @@
       const pl = new T.Mesh(geo, mat); pl.rotation.x = -0.32; pl.name = "paper"; klava.add(pl);
       kShadow = addShadow(scene, 0, 0, 0.55); kShadow.scale.set(1, 0.6, 1);
       bouquet = new T.Mesh(new T.PlaneGeometry(0.62, 0.78), paperMat(null));
-      bouquet.geometry.translate(0, 0.39, 0); bouquet.position.set(0.32, 0.72, 0.12); bouquet.rotation.x = -0.32; bouquet.visible = false; klava.add(bouquet);
+      bouquet.geometry.translate(0, 0.39, 0); bouquet.position.set(0.32, 0.8, 0.12); bouquet.rotation.x = -0.32; bouquet.visible = false; klava.add(bouquet);
       klava.position.set(SPAWN.x, 0, SPAWN.z);
     }
     const o = klavaOpts(), key = JSON.stringify(o);
     if (key === kKey) return;
     kKey = key;
     const A = window.KlavaArt;
-    const [cf, cb] = await Promise.all([svgCanvas(A.klavaSVG(o), 512, 1285), svgCanvas(A.klavaBackSVG(o), 512, 1285)]);
+    const [cf, cb] = await Promise.all([svgCanvas(A.klavaSVG(o), 512, 1586), svgCanvas(A.klavaBackSVG(o), 512, 1586)]);
     if (kFront) kFront.dispose(); if (kBack) kBack.dispose();
     kFront = tex(cf); kBack = tex(cb);
     const pl = klava.getObjectByName("paper"); pl.material.map = facing.back ? kBack : kFront; pl.material.needsUpdate = true;
@@ -1663,7 +1665,7 @@
     klava.position.set(K.x, 0, K.z);
     kShadow.position.set(K.x, 0.025, K.z);
     bouquet.visible = !!F.carry;
-    if (F.carry) { bouquet.material.map = bouquetTex(F.carry.t); bouquet.position.x = 0.36 * Math.sign(facing.sx || 1); bouquet.position.z = facing.back ? -0.12 : 0.14; bouquet.position.y = 0.7 + bob; }
+    if (F.carry) { bouquet.material.map = bouquetTex(F.carry.t); bouquet.position.x = 0.36 * Math.sign(facing.sx || 1); bouquet.position.z = facing.back ? -0.12 : 0.14; bouquet.position.y = 0.78 + bob; }
     near(dt, moving);
   }
   // что рядом: грядки (сажает и собирает на ходу), стол, тележка, клиенты

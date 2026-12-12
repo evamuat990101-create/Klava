@@ -10,18 +10,46 @@
   const FOOD_H = 12, MOOD_H = 24;          // за сколько часов сытость Жоры / настроение Клавы падают со 100 до 0
   const FEED_COST = 10, HAPPY_BONUS = 30, MAX_PHOTOS = 12;
   const FACE_VIEW = "40 110 704 704";       // крупный план лица в косметичке
+  const FV = { x: 40, y: 110, s: 704 };      // он же числами: приближённая кисть не уводит дальше этой рамки
+  const ZMAX = 4;                            // кисть: лицо можно приблизить до 4 раз
 
+  // Палитры: в каждой 27 цветов — три ряда по 9, оттенки стоят по порядку, искать глазами легко. Цвета подобраны так,
+  // чтобы соседние заметно отличались. Цветов кожи Клавы (#FFD9C2 и её тени) нет нигде: смуглая кожа их перекрашивает.
   const PAL = {
-    // помада: нюд, роза, ягода, красная, коралл, розовая, слива, персик, вишня
-    lips: ["#C98A86", "#D9667A", "#A8325A", "#C8243C", "#F07264", "#F48FB1", "#7D3C6B", "#F2A07B", "#8E1F35"],
-    // тени: шампань, розовое золото, мальва, шоколад, сирень, персик, дымчатые, изумруд, небо, золото
-    shadow: ["#E8C9A0", "#E3A291", "#B98AA6", "#9C6B52", "#B79CF0", "#F5B38A", "#6E6478", "#3FAE8C", "#7CB8E8", "#E0B84F"],
-    liner: ["#1E1418", "#5C3B2A", "#2B4BA8", "#7A3BB0", "#1FA67A", "#E8B931", "#FF5FA2", "#FFFFFF"],
-    lashes: ["#1E1418", "#5C3B2A", "#2B4BA8", "#7A3BB0", "#FF5FA2", "#1FA67A"],
-    blush: ["#FF9E80", "#F47C94", "#FF8FB3", "#D9577A", "#FF7F6E", "#D7A0E8"],
-    glow: ["#FFFFFF", "#FFF1D6", "#FFE0A8", "#FFD6E6", "#E6DCFF"],   // хайлайтер: жемчуг, шампань, золото, розовый, лунный
-    brows: ["#4A2E22", "#5C3B2A", "#8A4B2E", "#C9A26B", "#1E1418", "#FF5FA2", "#9A8A94"],
-    paint: ["#FF5FA2", "#E84F5E", "#FFD84D", "#7FDDB9", "#3CC69B", "#7CC6F2", "#B79CF0", "#FFFFFF", "#3A2730"],
+    // помада — только светлые и пастельные. Столбцы: нюд, персик, коралл, арбуз, розовый, конфетный, мальва, орхидея, лаванда;
+    // сверху вниз — от самого светлого
+    lips: ["#EFC3BC", "#FFC697", "#FFB5AA", "#FEBBC2", "#FED1DD", "#FEB6DD", "#E4BBD2", "#F8C8F9", "#E6D5F6",
+      "#DCA79A", "#FCB798", "#FF9C86", "#FF9BA2", "#FFA5BD", "#FC93C9", "#DAA2BC", "#ED9FE5", "#CAB1F5",
+      "#D49E80", "#FF9D6D", "#FD7968", "#FB778A", "#F57BA7", "#F870C0", "#D48BB7", "#E181DC", "#B892E5"],
+    // тени: шампань, персик, розовое золото, золото, медь, бронза, тауп, какао, эспрессо;
+    // розовые, фуксия, мальва, ягода, слива, сирень, фиалка, фиолет; голубые, кобальт, синий, бирюза, мята, изумруд, серебро, графит
+    shadow: ["#E9C79E", "#F3A97F", "#E3A291", "#E0B84F", "#D07A45", "#A8753F", "#9B8577", "#7A5040", "#4E3229",
+      "#F8B7CE", "#F27DAA", "#D9468F", "#B98AA6", "#9C3F73", "#632A57", "#CDB0F2", "#9C72E0", "#5E3FA6",
+      "#A9DBF7", "#5FA9EA", "#2F5FC4", "#253A78", "#3CC3C0", "#9BE3C4", "#2FA572", "#C5CAD6", "#33303A"],
+    // подводка: тёмные и натуральные; синие, зелёные, золото и медь; яркие, серебро и белая
+    liner: ["#1E1418", "#3B2620", "#6B4430", "#4A4652", "#1F2D6B", "#5A2448", "#7E1F3A", "#1E5A3C", "#9A6A3A",
+      "#2B4BA8", "#3FA0E8", "#19B3B0", "#0F7C78", "#1FA67A", "#8CCB3A", "#6E7A2E", "#E8B931", "#C96A2E",
+      "#FF8A3D", "#FF6F61", "#D62839", "#FF5FA2", "#D61F8A", "#7A3BB0", "#A57BFF", "#C2C7D0", "#FFFFFF"],
+    // тушь: чёрная, коричневые, графит, синяя, слива, бордо; цветные; весёлые — розовые, сиреневые, серебро, белая
+    lashes: ["#1E1418", "#3B2620", "#5C3B2A", "#7E4E30", "#8E3B26", "#4A4652", "#1F2D6B", "#5A2448", "#7E1F3A",
+      "#2B4BA8", "#3FA0E8", "#19B3B0", "#0F7C78", "#1FA67A", "#8CCB3A", "#E8B931", "#C96A2E", "#FF6F61",
+      "#C8243C", "#FF5FA2", "#FF9CC8", "#D61F8A", "#7A3BB0", "#A57BFF", "#C9B0FF", "#C2C7D0", "#FFFFFF"],
+    // румяна. Столбцы: персик, абрикос, коралл, бронза, нюд-роза, розовый, арбуз, ягода, сирень; сверху вниз — ярче
+    blush: ["#FFC1AF", "#FFB576", "#FF9887", "#E3B799", "#F1B9BC", "#FFCDE3", "#FF97AE", "#E1A7C4", "#E6B7EE",
+      "#F9A882", "#FE8653", "#FF7473", "#D1935F", "#DF8A8E", "#FF87C0", "#F86E8E", "#D27A9C", "#D296EE",
+      "#E27A62", "#E9612B", "#F14747", "#BC7A58", "#CA696D", "#F457A6", "#EE4669", "#AD5075", "#BF73DB"],
+    // хайлайтер. Столбцы: жемчуг, шампань, золото, персик, розовое золото, розовый, сирень, голубой, мятный
+    glow: ["#FFFFFF", "#FFF9E2", "#FFF3BB", "#FFEEDE", "#FFE5E1", "#FFDBEF", "#F0E6FE", "#DFF2FF", "#E7FEF3",
+      "#E6E9F3", "#FFEAC6", "#FFE68B", "#FECF9D", "#F8C5BB", "#FFC4DB", "#E1D3FF", "#C9E0FF", "#C9F7E5",
+      "#C9CFE0", "#F1D69D", "#F8BF5A", "#FEB78E", "#EEABA4", "#FEA6D7", "#C8B4FE", "#A1C5FF", "#9CECDC"],
+    // брови: тёмные натуральные; светлые натуральные (рыжие, блонд, седые); яркие
+    brows: ["#1E1418", "#322720", "#4A2E22", "#5C3B2A", "#79584A", "#8A4B2E", "#50444D", "#665C57", "#803225",
+      "#887668", "#926849", "#B07740", "#CA5E2C", "#C9A26B", "#DDC07B", "#EADCC4", "#9A8A94", "#CAC2CF",
+      "#FF5FA2", "#E78CAB", "#CA2D40", "#7E41A8", "#C1A9F2", "#304FA4", "#1EA4A2", "#359F44", "#FFFFFF"],
+    // кисть: тёплые и коричневые; зелёные и синие; сиреневые, розовые, белая, серая, чёрная
+    paint: ["#8E1F45", "#E8384F", "#FF7F6E", "#FF9F43", "#FFC2A0", "#FFD84D", "#E0B84F", "#A0663F", "#5C3B2A",
+      "#FFF07A", "#B8E04A", "#7FDDB9", "#3CC69B", "#1E8F5E", "#34D0E0", "#7CC6F2", "#3A7BEA", "#2B3F8F",
+      "#B79CF0", "#8E5BD6", "#D63AC9", "#FF2E88", "#FF5FA2", "#FFB3CC", "#FFFFFF", "#A79FA8", "#3A2730"],
   };
   const TOOLS = [
     { id: "lips", i: "💄", n: "Помада", tip: "Выбери цвет — или коснись лица" },
@@ -32,12 +60,22 @@
     { id: "blush", i: "🌸", n: "Румяна", tip: "Веснушки остаются — это фирменное" },
     { id: "glow", i: "🌟", n: "Хайлайтер", tip: "Сияние на скулах и носике" },
     { id: "brows", i: "〰️", n: "Брови", tip: "Цвет бровей" },
-    { id: "paint", i: "🖌️", n: "Кисть", tip: "Рисуй пальцем прямо на лице" },
+    { id: "paint", i: "🖌️", n: "Кисть", tip: "Рисуй пальцем · приблизить — ＋ или двумя пальцами" },
     { id: "stickers", i: "⭐", n: "Наклейки", tip: "Коснись — наклейка встанет туда" },
     { id: "wipe", i: "🧽", n: "Смыть", tip: "Что смыть?" },
   ];
   const STICKERS = ["heart", "star", "gem", "butterfly", "flower", "sparkle"];
-  const SIZES = [[10, "Тонкая"], [20, "Средняя"], [34, "Толстая"]];
+  const SIZES = [3, 6, 10, 20, 32, 46];   // толщина кисти в единицах рисунка (лицо шириной около 520)
+  // виды кисти: [b, название, подсказка]. У обычной b нет — как у всех старых мазков (klava.js → paint)
+  const BRUSHES = [
+    ["", "Кисть", "🖌️ Обычная кисть"], ["soft", "Мягкая", "☁️ Мягкая — как аэрограф"], ["neon", "Неон", "💡 Неон — светится"],
+    ["glit", "Блёстки", "✨ Блёстки"], ["dots", "Точки", "⚪ Точки"], ["line", "Контур", "🖍️ Маркер с обводкой"],
+    ["heart", "Сердечки", "💗 Штамп: сердечки"], ["star", "Звёздочки", "⭐ Штамп: звёздочки"],
+  ];
+  const BRUSH_D = "M 7,25 L 12,19 L 18,14 L 25,12 L 31,15 L 36,21 L 42,25 L 49,24 L 54,19 L 59,12";   // пробный мазок на кнопке
+  const FIT_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const ZOOM_BTNS = [["in", "+", "Приблизить"], ["out", "−", "Отдалить"], ["move", "✋", "Двигать лицо"], ["fit", FIT_ICON, "Всё лицо"]]
+    .map(([v, i, n]) => `<button data-sl="zoom" data-v="${v}" aria-label="${n}" title="${n}">${i}</button>`).join("");
   // по каким точкам лица «проходит кисточка» (координаты рисунка Клавы)
   const ZONE = {
     lips: [[318, 618], [392, 640], [466, 618]],
@@ -86,8 +124,13 @@
     <ellipse cx="150" cy="24" rx="112" ry="13" fill="none" stroke="#F7B5D3" stroke-width="3"/></svg>`;
   let api = null, scr = null, full = false, mode = "makeup", opened = 0;
   let tool = "lips", busy = false, ang = 0, raf = 0, undo = [], ov = null, timers = [], stroke = null, drag = null, vel = 0;
-  const sel = { liner: "cat", lashes: "long", paintW: 20, paintC: "#FF5FA2", sticker: "heart" };
+  const sel = { liner: "cat", lashes: "long", paintW: 20, paintC: "#FF5FA2", paintB: "", sticker: "heart" };
+  // кисть: приближение (во сколько раз и какая точка рисунка в середине окна), пальцы на лице, щипок, перетаскивание
+  const zm = { z: 1, x: 392, y: 462 };
+  const ptrs = new Map();   // pointerId → [x, y] на экране
+  let pinch = null, pan = null, moveMode = false, lockPtr = false, zAnim = 0, viewRaf = 0, strokeRaf = 0, hintT = 0;
   const $ = (id) => document.getElementById(id);
+  const f1 = (n) => n.toFixed(1);
   const S = () => api.S();
   const mk = () => { const s = S(); return s.makeup || (s.makeup = {}); };
   const later = (ms, f) => { const t = setTimeout(f, ms); timers.push(t); return t; };
@@ -144,6 +187,9 @@
   function stopAll() {
     timers.forEach(clearTimeout); timers = [];
     SND.loop(null); cancelAnimationFrame(raf); busy = false; stroke = null; drag = null; closeOv();
+    // приближение кисти — только пока рисуешь: вернулась в макияж — лицо снова целиком
+    ptrs.clear(); pinch = null; pan = null; moveMode = false; lockPtr = false; zm.z = 1;
+    [zAnim, viewRaf, strokeRaf].forEach(cancelAnimationFrame); zAnim = viewRaf = strokeRaf = 0; clearTimeout(hintT);
   }
   function back() { if (ov) { closeOv(); return; } close(); }
   function close() {
@@ -175,10 +221,12 @@
     const v = b.dataset.v;
     switch (b.dataset.sl) {
       case "close": back(); break;
-      case "tool": tool = v; SND.sfx("click", { vol: 0.35 }); drawBag(); drawOpts(); break;
-      case "color": if (tool === "paint") { sel.paintC = v; drawOpts(); SND.sfx("click", { vol: 0.35 }); } else apply(tool, v); break;
+      case "tool": setTool(v); break;
+      case "color": if (tool === "paint") { sel.paintC = v; drawOpts(); drawPaintCtl(); SND.sfx("click", { vol: 0.35 }); } else apply(tool, v); break;
       case "style": sel[tool] = v; apply(tool, null); break;
-      case "size": sel.paintW = +v; drawOpts(); SND.sfx("click", { vol: 0.35 }); break;
+      case "size": sel.paintW = +v; drawPaintCtl(); SND.sfx("click", { vol: 0.35 }); break;
+      case "brush": sel.paintB = v; drawOpts(); SND.sfx("click", { vol: 0.35 }); hint((BRUSHES.find((x) => x[0] === v) || BRUSHES[0])[2]); break;
+      case "zoom": zoomBtn(v); break;
       case "gloss": apply("gloss", v === "1"); break;
       case "stk": sel.sticker = v; drawOpts(); SND.sfx("click", { vol: 0.35 }); break;
       case "wipe": wipe(v); break;
@@ -192,25 +240,46 @@
   }
 
   // ---------------- 💄 макияж ----------------
+  // лицо: сама Клава (slCv) и поверх неё, только у кисти, — толщина слева, приближение справа, подсказка сверху
   function drawMakeup() {
-    $("slBody").innerHTML = `<div class="sl-face" id="slFace"></div>
+    $("slBody").innerHTML = `<div class="sl-face" id="slFace"><div class="sl-cv" id="slCv"></div>
+        <div class="sl-ctl sl-szs" id="slSzs" hidden></div><div class="sl-ctl sl-zm" id="slZm" hidden>${ZOOM_BTNS}</div>
+        <div class="sl-hint" id="slHint"></div></div>
       <div class="sl-bag" id="slBag">${TOOLS.map((t) => `<button data-sl="tool" data-v="${t.id}"><i>${t.i}</i>${t.n}</button>`).join("")}</div>
       <div class="sl-opts" id="slOpts"></div>
       <div class="sl-acts"><button class="btn sl-b" data-sl="undo">↶ Назад</button><button class="btn sl-b" data-sl="random">🎲 Случайно</button>
         <button class="btn sl-b go" data-sl="done">✓ Готово</button></div>`;
-    drawFace(); drawBag(); drawOpts();
+    drawFace(); drawBag(); drawOpts(); drawPaintCtl();
     const f = $("slFace");
     f.addEventListener("pointerdown", faceDown);
     f.addEventListener("pointermove", faceMove);
     f.addEventListener("pointerup", faceUp);
     f.addEventListener("pointercancel", faceUp);
+    f.addEventListener("wheel", faceWheel, { passive: false });
+    f.addEventListener("contextmenu", (e) => { if (tool === "paint") e.preventDefault(); });
+    f.addEventListener("gesturestart", (e) => e.preventDefault());   // iPhone: щипок двумя пальцами — наше приближение, а не всей страницы
   }
   // очки снимаем, пока красимся (иначе толстая оправа закрывает глаза) — и свои, и очки из сундука
   function drawFace(m) {
-    const f = $("slFace"); if (!f) return;
-    const o = api.opts({ mood: m || "normal", view: FACE_VIEW, glasses: "lenses" });
+    const f = $("slCv"); if (!f) return;
+    const o = api.opts({ mood: m || "normal", view: faceView(), glasses: "lenses" });
     if (o.wear) delete o.wear.eyes;
     f.innerHTML = A.klavaSVG(o);
+  }
+  const svgEl = () => { const c = $("slCv"); return c && c.querySelector("svg"); };
+  function setTool(v) {
+    const was = tool;
+    tool = v; SND.sfx("click", { vol: 0.35 });
+    if (was !== v && (was === "paint" || v === "paint")) { zm.z = 1; moveMode = false; applyView(); hint(v === "paint" ? TOOLS.find((x) => x.id === "paint").tip : "", 3400); }
+    drawBag(); drawOpts(); drawPaintCtl();
+  }
+  // подсказка поверх лица; ms = 0 — висит, пока не сменится
+  function hint(text, ms) {
+    const h = $("slHint"); if (!h) return;
+    clearTimeout(hintT);
+    if (!text) { h.classList.remove("on"); return; }
+    h.textContent = text; h.classList.add("on");
+    if (ms !== 0) hintT = setTimeout(() => { const x = $("slHint"); if (x) x.classList.remove("on"); }, ms || 2000);
   }
   function drawBag() {
     scr.querySelectorAll('[data-sl="tool"]').forEach((b) => {
@@ -228,8 +297,9 @@
     const t = TOOLS.find((x) => x.id === tool), m = mk(), c = cur(tool);
     const ext = tool === "lashes" && S().pick.lash;   // наращённые ресницы из бьюти-процедур: тушь их только красит, форму не меняет
     let h = "";
-    if (t.st && !ext) h += `<div class="sl-st">${t.st.map(([k, n]) => `<button data-sl="style" data-v="${k}" class="${(m[tool] ? m[tool].s : sel[tool]) === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
-    if (tool === "paint") h += `<div class="sl-st">${SIZES.map(([w, n]) => `<button data-sl="size" data-v="${w}" class="${sel.paintW === w ? "on" : ""}"><span class="sz" style="width:${w / 2 + 4}px;height:${w / 2 + 4}px;background:${sel.paintC}"></span>${n}</button>`).join("")}</div>`;
+    const st = t.st && !ext;
+    if (st) h += `<div class="sl-st">${t.st.map(([k, n]) => `<button data-sl="style" data-v="${k}" class="${(m[tool] ? m[tool].s : sel[tool]) === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
+    if (tool === "paint") h += `<div class="sl-br">${BRUSHES.map(([b, n]) => `<button data-sl="brush" data-v="${b}" class="${sel.paintB === b ? "on" : ""}" aria-label="${n}" title="${n}">${brushPic(b)}</button>`).join("")}</div>`;
     if (PAL[tool]) h += `<div class="sl-pal">${PAL[tool].map((x) => `<button data-sl="color" data-v="${x}" class="${c === x ? "on" : ""}" style="background:${x}"></button>`).join("")}</div>`;
     if (tool === "gloss") h += `<div class="sl-st"><button data-sl="gloss" data-v="1" class="${m.gloss ? "on" : ""}">✨ С блеском</button><button data-sl="gloss" data-v="0" class="${!m.gloss ? "on" : ""}">Без блеска</button></div>`;
     if (tool === "stickers") h += `<div class="sl-stk">${STICKERS.map((k) => `<button data-sl="stk" data-v="${k}" class="${sel.sticker === k ? "on" : ""}"><svg viewBox="-24 -24 48 48">${A.sticker(k, 0, 0, 40, 0)}</svg></button>`).join("")}</div>`;
@@ -238,9 +308,37 @@
       h += list.length ? `<div class="sl-st wrap">${list.map((w) => `<button data-sl="wipe" data-v="${w[0]}">${w[1]}</button>`).join("")}</div>` : "";
     }
     const tip = tool === "wipe" && !Object.keys(m).length ? "Лицо и так чистое ✨"
-      : ext ? "💫 Ресницы наращены — тушь их только красит. Другой вид — в «Бьюти-процедурах» → «Ресницы»" : t.tip;
-    h += `<div class="sl-tip">${tip}</div>`;
+      : ext ? "💫 Ресницы наращены — тушь их только красит. Сменить вид — в «Бьюти-процедурах»" : t.tip;
+    // у подводки, туши и кисти под 27 цветами места на подсказку нет: формы и кисти видны и так, а подсказка кисти — над лицом
+    if (!st && tool !== "paint") h += `<div class="sl-tip">${tip}</div>`;
     $("slOpts").innerHTML = h;
+  }
+  // кнопка вида кисти — пробный мазок этой кистью текущим цветом (рисует klava.js, как и сам мазок)
+  function brushPic(b) {
+    const o = { c: sel.paintC, w: b === "glit" ? 8 : b === "heart" || b === "star" ? 8 : b === "neon" ? 4 : 5.5, d: BRUSH_D };
+    if (b) o.b = b;
+    const P = window.KlavaPaint;
+    return `<svg viewBox="0 0 66 36" aria-hidden="true">${P ? P([o], true) : `<path d="${o.d}" fill="none" stroke="${o.c}" stroke-width="${o.w}" stroke-linecap="round"/>`}</svg>`;
+  }
+  // кисть: слева толщина, справа приближение — поверх лица по краям (там волосы, на них кисть всё равно не рисует)
+  function drawPaintCtl() {
+    const on = tool === "paint", sz = $("slSzs"), zb = $("slZm");
+    if (!sz || !zb) return;
+    sz.hidden = zb.hidden = !on;
+    if (on) sz.innerHTML = SIZES.map((w) => {
+      const d = Math.round(3 + w * 0.42);
+      return `<button data-sl="size" data-v="${w}" class="${sel.paintW === w ? "on" : ""}" aria-label="Толщина ${w}"><i style="width:${d}px;height:${d}px;background:${sel.paintC}"></i></button>`;
+    }).join("");
+    drawZoomCtl();
+  }
+  function drawZoomCtl() {
+    const zb = $("slZm"), f = $("slFace"); if (!zb) return;
+    zb.querySelectorAll("button").forEach((b) => {
+      const v = b.dataset.v;
+      b.classList.toggle("off", v === "in" ? zm.z >= ZMAX - 0.01 : zm.z <= 1.01);
+      b.classList.toggle("on", v === "move" && moveMode);
+    });
+    if (f) f.classList.toggle("mv", moveMode);
   }
   function snap() { undo.push(JSON.stringify(mk())); if (undo.length > 40) undo.shift(); }
   function apply(t, c) {
@@ -263,14 +361,20 @@
     if (!undo.length) { api.toast("Отменять нечего"); return; }
     S().makeup = JSON.parse(undo.pop()); api.save(); drawFace(); drawOpts(); SND.sfx("flip", { vol: 0.5 });
   }
+  // случайный образ — в одной гамме: тёплой (нюд, персик, коралл) или холодной (розовые, мальва, лаванда).
+  // Тени — любые, подводка и тушь чаще тёмные натуральные (первые в палитре), иногда цветные
+  const cols = (pal, list) => pal.filter((x, i) => list.includes(i % 9));
   function randomLook() {
     snap();
-    const m = mk();
-    m.lips = rnd(PAL.lips); m.shadow = rnd(PAL.shadow); m.blush = rnd(PAL.blush);
-    if (Math.random() < 0.6) m.glow = rnd(PAL.glow); else delete m.glow;
+    const m = mk(), warm = Math.random() < 0.5;
+    m.lips = rnd(cols(PAL.lips, warm ? [0, 1, 2, 3] : [4, 5, 6, 7, 8]));
+    m.blush = rnd(cols(PAL.blush, warm ? [0, 1, 2, 3, 4] : [4, 5, 6, 7, 8]));
+    m.shadow = rnd(PAL.shadow);
+    if (Math.random() < 0.6) m.glow = rnd(cols(PAL.glow, warm ? [0, 1, 2, 3, 4] : [0, 5, 6, 7, 8])); else delete m.glow;
     if (Math.random() < 0.5) m.gloss = true; else delete m.gloss;
-    m.liner = { s: rnd(["thin", "cat", "cat", "bold"]), c: rnd(PAL.liner.slice(0, 4)) };
-    m.lashes = { s: S().pick.lash ? (m.lashes && m.lashes.s) || "natural" : rnd(["natural", "long", "doll"]), c: rnd(PAL.lashes) };   // с наращиванием — только цвет
+    m.liner = { s: rnd(["thin", "cat", "cat", "bold"]), c: Math.random() < 0.8 ? rnd(PAL.liner.slice(0, 5)) : rnd(PAL.liner) };
+    m.lashes = { s: S().pick.lash ? (m.lashes && m.lashes.s) || "natural" : rnd(["natural", "long", "doll"]),   // с наращиванием — только цвет
+      c: Math.random() < 0.8 ? rnd(PAL.lashes.slice(0, 4)) : rnd(PAL.lashes) };
     api.save(); drawFace("sparkle"); drawOpts(); later(700, () => drawFace());
     SND.sfx("magic"); sparkles($("slFace"), 8); api.haptic("light");
   }
@@ -280,30 +384,152 @@
     later(1300, () => setMode("turn", { spin: true }));
   }
 
-  // экранные ↔ рисуночные координаты
-  function toSvg(svg, e) {
-    const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
-    const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.round(q.x), Math.round(q.y)];
+  // экранные ↔ рисуночные координаты (getScreenCTM учитывает и приближение: мазок ложится точно под палец)
+  function toSvgXY(svg, x, y) {
+    const p = svg.createSVGPoint(); p.x = x; p.y = y;
+    const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y];
   }
+  const toSvg = (svg, e) => toSvgXY(svg, e.clientX, e.clientY).map(Math.round);
   function toScreen(svg, x, y) {
     const p = svg.createSVGPoint(); p.x = x; p.y = y;
     const q = p.matrixTransform(svg.getScreenCTM()); return [q.x, q.y];
   }
   const dOf = (pts) => "M " + pts.map((p) => p.join(",")).join(" L ") + (pts.length === 1 ? ` L ${pts[0][0]},${pts[0][1] + 0.5}` : "");
 
+  // ---------------- 🔍 приближение (кисть) ----------------
+  // Без приближения видно всё лицо (как раньше). С приближением рамка рисунка — по размеру окна, и дальше рамки
+  // FACE_VIEW её не увести. Приблизить: ＋/− (к середине окна), щипок двумя пальцами (двигать — тоже двумя),
+  // колёсико мыши; двигать одним пальцем — после ✋ (один раз), мышью — правой кнопкой
+  function faceView() {
+    const cv = $("slCv"), r = cv && cv.getBoundingClientRect();
+    if (tool !== "paint" || !r || !r.width || !r.height) return FACE_VIEW;
+    const k = Math.min(r.width, r.height) / FV.s * zm.z, vw = r.width / k, vh = r.height / k;   // k — точек экрана на единицу рисунка
+    const fit = (c, v, a) => v >= FV.s ? a + FV.s / 2 : Math.max(a + v / 2, Math.min(a + FV.s - v / 2, c));
+    zm.x = fit(zm.x, vw, FV.x); zm.y = fit(zm.y, vh, FV.y);
+    return `${f1(zm.x - vw / 2)} ${f1(zm.y - vh / 2)} ${f1(vw)} ${f1(vh)}`;
+  }
+  function applyView() { const svg = svgEl(); if (svg) svg.setAttribute("viewBox", faceView()); drawZoomCtl(); }
+  // приблизить в z раз так, чтобы точка рисунка u осталась под точкой экрана s
+  function zoomAt(z, u, s) {
+    const cv = $("slCv"); if (!cv) return;
+    const r = cv.getBoundingClientRect();
+    zm.z = Math.max(1, Math.min(ZMAX, z));
+    const k = Math.min(r.width, r.height) / FV.s * zm.z;
+    zm.x = u[0] - (s[0] - r.left - r.width / 2) / k;
+    zm.y = u[1] - (s[1] - r.top - r.height / 2) / k;
+    if (zm.z <= 1.01) moveMode = false;
+    applyView();
+  }
+  function zoomBy(f) {   // плавно, к середине окна; f = 0 — всё лицо
+    const cv = $("slCv"); if (!cv) return;
+    const r = cv.getBoundingClientRect(), c = [r.left + r.width / 2, r.top + r.height / 2];
+    const z0 = zm.z, z1 = f ? Math.max(1, Math.min(ZMAX, z0 * f)) : 1, u = [zm.x, zm.y], t0 = performance.now();
+    cancelAnimationFrame(zAnim);
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 200), e = 1 - Math.pow(1 - k, 3);
+      zoomAt(z0 + (z1 - z0) * e, u, c);
+      zAnim = k < 1 ? requestAnimationFrame(step) : 0;
+    };
+    zAnim = requestAnimationFrame(step);
+  }
+  function zoomBtn(v) {
+    SND.sfx("click", { vol: 0.3 });
+    if (v === "in") { if (zm.z >= ZMAX - 0.01) return hint("Ближе некуда 🔍"); zoomBy(1.6); }
+    else if (v === "out") zoomBy(1 / 1.6);
+    else if (v === "fit") zoomBy(0);
+    else if (v === "move") {
+      if (zm.z <= 1.01) return hint("Сначала приблизь лицо: ＋");
+      moveMode = !moveMode; drawZoomCtl();
+      hint(moveMode ? "✋ Двигай лицо пальцем" : "🖌️ Можно рисовать", moveMode ? 0 : 1400);
+    }
+  }
+  function faceWheel(e) {   // мышь и тачпад: колёсико / щипок — приблизить к курсору
+    if (tool !== "paint") return;
+    e.preventDefault();
+    const svg = svgEl(); if (!svg) return;
+    cancelAnimationFrame(zAnim);
+    zoomAt(zm.z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.004)), toSvgXY(svg, e.clientX, e.clientY), [e.clientX, e.clientY]);
+  }
+  function pinchStart() {
+    const [a, b] = [...ptrs.values()], svg = svgEl(); if (!svg) return;
+    cancelAnimationFrame(zAnim); moveMode = false;
+    pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: zm.z, u: toSvgXY(svg, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) };
+    hint("");
+  }
+  function panStart(e) {
+    const r = $("slCv").getBoundingClientRect();
+    cancelAnimationFrame(zAnim);
+    pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: zm.x, cy: zm.y, k: Math.min(r.width, r.height) / FV.s * zm.z };
+  }
+  // щипок и перетаскивание перерисовывают рамку раз в кадр
+  const gestureSoon = () => { if (!viewRaf) viewRaf = requestAnimationFrame(gestureFrame); };
+  function gestureFrame() {
+    viewRaf = 0;
+    if (pinch && ptrs.size >= 2) {
+      const [a, b] = [...ptrs.values()];
+      zoomAt(pinch.z * (Math.hypot(a[0] - b[0], a[1] - b[1]) || 1) / pinch.d, pinch.u, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+    } else if (pan && ptrs.has(pan.id)) {
+      const [x, y] = ptrs.get(pan.id);
+      zm.x = pan.cx - (x - pan.x) / pan.k; zm.y = pan.cy - (y - pan.y) / pan.k;
+      applyView();
+    }
+  }
+
+  // мазок: пока ведёшь пальцем, он рисуется внутри овала лица тем же рисунком, что и после сохранения (klava.js → paint)
+  function strokeStart(e, svg) {
+    snap();
+    const host = svg.querySelector('g[clip-path^="url(#fc"]') || svg;
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    host.appendChild(el);
+    stroke = { id: e.pointerId, pts: [toSvg(svg, e)], el, c: sel.paintC, w: sel.paintW, b: sel.paintB };
+    strokeDraw();
+    SND.sfx("brush", { vol: 0.3, rate: 1.1 });
+  }
+  const strokeObj = (s) => { const o = { c: s.c, w: s.w, d: dOf(s.pts) }; if (s.b) o.b = s.b; return o; };
+  function strokeDraw() {
+    const o = strokeObj(stroke), P = window.KlavaPaint;
+    stroke.el.innerHTML = P ? P([o], true) : `<path d="${o.d}" fill="none" stroke="${o.c}" stroke-width="${o.w}" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>`;
+  }
+  function strokeMove(e) {
+    const svg = svgEl(); if (!svg) return;
+    const [x, y] = toSvg(svg, e), [lx, ly] = stroke.pts[stroke.pts.length - 1];
+    // приблизила — точки чаще, мелкие детали получаются плавными
+    if (Math.hypot(x - lx, y - ly) < Math.max(2, 6 / zm.z) || stroke.pts.length >= 160) return;
+    stroke.pts.push([x, y]);
+    if (!strokeRaf) strokeRaf = requestAnimationFrame(() => { strokeRaf = 0; if (stroke) strokeDraw(); });
+  }
+  function strokeEnd() {
+    const s = stroke; stroke = null;
+    cancelAnimationFrame(strokeRaf); strokeRaf = 0;
+    const m = mk(); m.paint = m.paint || [];
+    m.paint.push(strokeObj(s));
+    if (m.paint.length > 60) m.paint.shift();
+    api.save(); drawFace();
+  }
+  function strokeCancel() {   // второй палец — это щипок, а не мазок: убрать начатое, и в «Назад» его тоже нет
+    if (!stroke) return;
+    stroke.el.remove(); stroke = null; undo.pop();
+    cancelAnimationFrame(strokeRaf); strokeRaf = 0;
+  }
+
   function faceDown(e) {
-    const svg = e.currentTarget.querySelector("svg"); if (!svg) return;
-    const [x, y] = toSvg(svg, e);
+    if (e.target.closest(".sl-ctl")) return;   // кнопки поверх лица
+    const svg = svgEl(); if (!svg) return;
     if (tool === "paint") {
-      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (er) { }
-      snap();
-      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      for (const [k, val] of [["fill", "none"], ["stroke", sel.paintC], ["stroke-width", sel.paintW], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["opacity", "0.88"]]) p.setAttribute(k, val);
-      stroke = { pts: [[x, y]], el: p };
-      p.setAttribute("d", dOf(stroke.pts)); svg.appendChild(p);
-      SND.sfx("brush", { vol: 0.3, rate: 1.1 });
+      try { $("slFace").setPointerCapture(e.pointerId); } catch (er) { }
+      if (e.isPrimary && ptrs.size) {   // новое касание, а прошлое так и «не отпустилось» (потерялся pointerup) — начать с чистого листа
+        if (stroke) strokeEnd();
+        ptrs.clear(); pinch = null; pan = null; lockPtr = false;
+      }
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (ptrs.size >= 2) { strokeCancel(); pan = null; if (!pinch) pinchStart(); return; }
+      if (lockPtr) return;
+      if (moveMode || e.button === 1 || e.button === 2) { if (zm.z > 1.01) panStart(e); return; }
+      if (e.button) return;
+      strokeStart(e, svg);
       return;
     }
+    const [x, y] = toSvg(svg, e);
     if (tool === "stickers") {
       const m = mk(); snap(); m.stickers = m.stickers || [];
       m.stickers.push({ k: sel.sticker, x, y, s: 62, r: Math.round(Math.random() * 36 - 18) });
@@ -317,23 +543,27 @@
     if (PAL[tool]) apply(tool, cur(tool) || PAL[tool][0]);
   }
   function faceMove(e) {
-    if (!stroke) return;
-    const svg = $("slFace").querySelector("svg"); if (!svg) return;
-    const [x, y] = toSvg(svg, e), [lx, ly] = stroke.pts[stroke.pts.length - 1];
-    if (Math.hypot(x - lx, y - ly) < 6 || stroke.pts.length > 160) return;
-    stroke.pts.push([x, y]); stroke.el.setAttribute("d", dOf(stroke.pts));
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch || pan) { gestureSoon(); return; }
+    if (stroke && stroke.id === e.pointerId) strokeMove(e);
   }
-  function faceUp() {
-    if (!stroke) return;
-    const m = mk(); m.paint = m.paint || [];
-    m.paint.push({ c: sel.paintC, w: sel.paintW, d: dOf(stroke.pts) });
-    if (m.paint.length > 60) m.paint.shift();
-    stroke = null; api.save(); drawFace();
+  function faceUp(e) {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    if (pinch) { if (ptrs.size < 2) { pinch = null; lockPtr = ptrs.size > 0; } return; }   // оставшийся палец не рисует, пока не отпустишь
+    if (lockPtr) { lockPtr = ptrs.size > 0; return; }
+    if (pan) {
+      pan = null;
+      if (moveMode) { moveMode = false; drawZoomCtl(); hint("🖌️ Можно рисовать", 1200); }   // ✋ — на одно перетаскивание
+      return;
+    }
+    if (stroke && stroke.id === e.pointerId) strokeEnd();
   }
 
   // кисточка пробегает по зоне + звук
   function brush(t) {
-    const f = $("slFace"), svg = f && f.querySelector("svg");
+    const svg = svgEl();
     if (svg && ZONE[t]) {
       const icon = (TOOLS.find((x) => x.id === t) || {}).i || "🖌️";
       const pts = ZONE[t].map(([x, y]) => toScreen(svg, x, y));
@@ -584,6 +814,9 @@
     scr.querySelector(".sl-in").appendChild(ov);
   }
   function closeOv() { if (ov) { ov.remove(); ov = null; } }
+
+  // окно поменяло размер (повернули телефон, Телеграм развернулся на весь экран) — рамка приближённой кисти подстраивается
+  window.addEventListener("resize", () => { if (scr && !scr.hidden && mode === "makeup" && tool === "paint") applyView(); });
 
   window.KlavaSalon = { open, close, need, init: (a) => { api = a; }, isOpen: () => !!scr && !scr.hidden };
 })();
