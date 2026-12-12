@@ -1566,11 +1566,16 @@
         S.glitter += g.g + b.gl; S.likes += b.h; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r, b: hasB ? 1 : 0 });
         SND.sfx("kaching"); confetti(40); toast(`+${fmt(g.g)} 💎${hasB ? ` и 🎁 ${bonusLine(b)}` : ""}`);
       }
-    } else if (g.k === "a") {   // подарок от автора игры (/gift в боте)
+    } else if (g.k === "a" || g.k === "a2") {   // подарок от автора игры (/gift в боте); "a2" — с монетками для «Цветочного»
       const h = Math.max(0, Math.min(1e6, Math.floor(Number(g.h) || 0))), gl = Math.max(0, Math.min(1e5, Math.floor(Number(g.g) || 0)));
+      const co = g.k === "a2" ? Math.max(0, Math.min(1e6, Math.floor(Number(g.c) || 0))) : 0;
       S.likes += h; S.glitter += gl;
+      if (co) {   // «Цветочный» ещё не открывали — остров появится сразу с подаренными монетками (+30 стартовых)
+        if (!S.fl || typeof S.fl !== "object") S.fl = KF ? KF.fix(null) : { coins: 30 };
+        S.fl.coins = Math.max(0, Math.floor(Number(S.fl.coins) || 0)) + co;
+      }
       SND.sfx("tada"); confetti(50);
-      toast(`🎁 Подарок: ${[h ? "+" + fmt(h) + " ❤️" : "", gl ? "+" + fmt(gl) + " 💎" : ""].filter(Boolean).join(" ")}`);
+      toast(`🎁 Подарок: ${[h ? "+" + fmt(h) + " ❤️" : "", gl ? "+" + fmt(gl) + " 💎" : "", co ? "+" + fmt(co) + " 🪙 в «Цветочный»" : ""].filter(Boolean).join(" ")}`);
     } else return;
     if (!S.claimed.includes(id)) S.claimed.push(id);
     S.claimed = S.claimed.slice(-500); S.pays = S.pays.slice(-100);
