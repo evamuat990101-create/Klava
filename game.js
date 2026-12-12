@@ -243,6 +243,15 @@
     eyes: "Перепутала очки — это были мои, для чтения. Всё плывёт!",
   };
 
+  // «Мои образы» (обновление 12.12): игрок сохраняет, что сейчас на Клаве, и потом надевает это в одно касание.
+  // Образ — { id, n: название, t: когда сохранён, p: выбор из S.pick (только то, что не как у новой Клавы; oc — цвет наряда),
+  // m: макияж, w: вещи из сундуков }. Всё лежит в сохранении игрока, поэтому образов не больше ML_MAX и не больше ML_SIZE
+  // символов вместе (рисунки кистью в макияже бывают большими, а у копии у бота есть предел размера).
+  const ML_MAX = 30, ML_SIZE = 60000;
+  const mlCache = new Map();   // готовые картинки образов (mlThumb)
+  let mlIO = null;              // следит, какие плитки образов видно на экране (mlLazy)
+  const mlName = (v) => Array.from(String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f-\u009f<>]/g, "").replace(/\s+/g, " ").trim()).slice(0, 24).join("").trim();
+
   // ---------------- состояние ----------------
   const fresh = () => ({
     likes: 300, glitter: 0, stars: 0,
@@ -257,6 +266,7 @@
     // «Персонажи»: { герой: { lv — ступень от −5 до +5, n — куплено шагов и сундуков (только растёт), own — вещи, wear — что надето } }
     chars: {}, heroSeen: false,
     items: [], wear: {}, looks: [], chestN: { s: 0, g: 0, d: 0 }, wrSeen: false, gamesSeen: 0,   // вещи из сундуков и образов, что надето
+    myLooks: [], mlSeen: false,   // «Мои образы»: сохранённые игроком; заглядывала ли во вкладку (точка «новое»)
     // глава 2: уровни зон, текущий ремонт, с какого момента копятся ❤️ (0 — салон ещё не открывали), накоплено, выданные звёзды
     ch2: { lv: { walls: 0, mirror: 0, chair: 0, light: 0, sofa: 0, decor: 0 }, job: null, at: 0, bank: 0, stars: 0, seen: false },
     pays: [], claimed: [], savedAt: 0,   // покупки за звёзды, забранные подарки, время сохранения (для облака)
@@ -373,6 +383,16 @@
       if (!st.items.includes(st.wear[k]) || (it && it.slot !== k)) delete st.wear[k];
     }
     if (st.wear.dress) { delete st.wear.top; delete st.wear.bottom; }
+    // «Мои образы»: только целые записи, без повторов id; доступно ли то, что в образе, проверяется, когда его надевают (fitLook)
+    const mlIds = new Set();
+    st.myLooks = (Array.isArray(st.myLooks) ? st.myLooks : []).filter((L) => L && typeof L === "object" && typeof L.id === "string" && L.id
+      && !mlIds.has(L.id) && mlIds.add(L.id) && L.p && typeof L.p === "object" && !Array.isArray(L.p)).slice(-ML_MAX);
+    for (const L of st.myLooks) {
+      L.n = mlName(L.n) || "Образ";
+      if (!L.m || typeof L.m !== "object" || Array.isArray(L.m)) L.m = {};
+      if (!L.w || typeof L.w !== "object" || Array.isArray(L.w)) L.w = {};
+      L.t = Number(L.t) || 0;
+    }
     st.chestN = Object.assign({ s: 0, g: 0, d: 0 }, st.chestN || {});
     // глава 2: уровни 0…5; ремонт оставляем, только если он про следующий уровень этой зоны
     const c2 = st.ch2 && typeof st.ch2 === "object" ? st.ch2 : {}, lv2 = {};
@@ -836,7 +856,11 @@
     let h = !(WR && KI) ? "" : `<button class="wr-entry" data-act="wardrobe"><div class="wr-entry-ch">${WR.chestSVG("g", false)}</div>
       <div class="wr-entry-t"><b>Сундуки и гардероб</b><span>${got ? `Собрано ${got} из 300 вещей` : "300 новых вещей в трёх сундуках"} · образы за 💎</span></div>
       <i>${S.wrSeen ? "Открыть" : "NEW"}</i></button>`;
+    const nl = S.myLooks.length;   // «Мои образы» — отдельной широкой кнопкой над разделами: так её видно сразу
+    h += `<button class="ml-tab ${wtab === "mine" ? "on" : ""}" data-act="wtab" data-v="mine"><i>💾</i><span><b>Мои образы</b><small>${nl
+      ? `сохранено: ${nl}` : "сохраняй образы и надевай в одно касание"}</small></span>${S.mlSeen ? "" : `<em class="new">НОВОЕ</em>`}</button>`;
     h += `<div class="subtabs">${WTABS.map(([k, i, n]) => `<button class="${wtab === k ? "on" : ""}" data-act="wtab" data-v="${k}"><i>${i}</i>${n}</button>`).join("")}</div>`;
+    if (wtab === "mine") return h + panelMine();
     if (wtab === "scenes") return h + panelScenes();
     if (wtab === "zhora") return h + panelZhora();
     const w = wow();
@@ -1395,7 +1419,9 @@
 
   function drawPanel() {
     const f = { proc: panelProc, wardrobe: panelWardrobe, heroes: panelHeroes, games: panelGames, earn: panelEarn, top: panelTop, about: panelAbout }[tab];
+    if (tab === "wardrobe" && wtab === "mine" && !S.mlSeen) { S.mlSeen = true; save(); markWardrobe(); }   // «Мои образы» — уже не новое
     $("panel").innerHTML = f();
+    mlLazy();   // картинки «Моих образов» — когда плитка видна
     if (tab === "earn") updateEarn();
     if (tab === "games" && (S.gamesSeen || 0) < GAMES_V) { S.gamesSeen = GAMES_V; save(); markWardrobe(); }
     if (tab === "heroes" && !S.heroSeen) { S.heroSeen = true; save(); markWardrobe(); }
@@ -1405,7 +1431,7 @@
   // сначала сохраняем, потом рисуем: ошибка в рисовании не должна съесть награду или покупку
   // точка «новое» на вкладке «Гардероб», пока игрок не заглянул в сундуки
   function markWardrobe() {
-    const b = document.querySelector('.tabs button[data-tab="wardrobe"]'); if (b) b.classList.toggle("dot", !S.wrSeen && !!WR);
+    const b = document.querySelector('.tabs button[data-tab="wardrobe"]'); if (b) b.classList.toggle("dot", (!S.wrSeen && !!WR) || !S.mlSeen);   // и «Мои образы», пока не заглянула
     const g = document.querySelector('.tabs button[data-tab="games"]'); if (g) g.classList.toggle("dot", (S.gamesSeen || 0) < GAMES_V);   // новые игры
     const h = document.querySelector('.tabs button[data-tab="heroes"]'); if (h) h.classList.toggle("dot", !S.heroSeen && !!KC);   // новая вкладка «Герои»
     const fb = document.querySelector('.tabs button[data-tab="flowers"]'); if (fb) fb.classList.toggle("dot", !S.fl && !!KF);
@@ -1811,6 +1837,201 @@
   function undress() { S.wear = {}; save(); drawKlava(); }
   // старый гардероб: без вещей из сундуков, которые закрыли бы примеряемое
   function wearWithout(slots) { const w = Object.assign({}, S.wear); for (const k of slots) delete w[k]; return wearOf(w); }
+
+  // ---------------- «Мои образы» ----------------
+  // Игрок сохраняет то, что сейчас на Клаве: одежду и её цвет, вещи из сундуков, аксессуары, причёску и цвет волос, нос, очки,
+  // макияж и бьюти-процедуры. Потом надевает образ в одно касание — и всё становится как было. Фон и Жора в образ не входят.
+  // Уровни, ★ и покупки образ не трогает: надеть можно только то, что у игрока есть (fitLook).
+  const ML_ACC = ["head", "ears", "neck"];
+  let mlFresh = "";   // только что сохранённый образ — его плитка мигнёт
+  // что сейчас на Клаве — в том виде, в каком образ лежит в сохранении (что как у новой Клавы — не пишем, чтобы было короче)
+  function curLook(st) {
+    st = st || S;
+    const D = fresh().pick, p = {};
+    for (const k in D) {
+      if (k === "outfitColor") continue;
+      if (k === "acc") {
+        const a = {};
+        for (const s of ML_ACC) if (st.pick.acc && st.pick.acc[s]) a[s] = st.pick.acc[s];
+        if (Object.keys(a).length) p.acc = a;
+        continue;
+      }
+      const v = st.pick[k];
+      if (v !== undefined && v !== D[k]) p[k] = v;
+    }
+    const oc = st.pick.outfitColor && st.pick.outfitColor[st.pick.outfit];
+    if (oc) p.oc = oc;
+    return { p, m: JSON.parse(JSON.stringify(st.makeup || {})), w: Object.assign({}, st.wear || {}) };
+  }
+  // для сравнения образов: ключи по алфавиту; в макияже и вещах пустое ("", [], {}, null, false) — всё равно что ничего
+  function canon(v, drop) {
+    if (Array.isArray(v)) return v.map((x) => canon(x, drop));
+    if (!v || typeof v !== "object") return v;
+    const o = {};
+    for (const k of Object.keys(v).sort()) {
+      const x = canon(v[k], drop);
+      if (drop && (x === "" || x === null || x === undefined || x === false || (typeof x === "object" && !Object.keys(x).length))) continue;
+      o[k] = x;
+    }
+    return o;
+  }
+  const mlSig = (L) => JSON.stringify([canon(L.p || {}, false), canon(L.m || {}, true), canon(L.w || {}, true)]);
+  // образ → какой станет Клава сейчас. Всё из образа было на Клаве, когда его сохраняли, а уровни и покупки только растут,
+  // поэтому уровни не проверяем (иначе лишнее «недоступно» из-за старых сохранений): только что такое есть в игре
+  // и что купленное (цвета, наряды, аксессуары и бьюти за 💎/❤️, вещи из сундуков) — своё. Чего нет — остаётся как сейчас;
+  // miss — сколько такого нашлось
+  function fitLook(L, st) {
+    const P = L.p || {}, D = fresh().pick, pick = JSON.parse(JSON.stringify(st.pick));
+    let miss = 0;
+    const val = (k) => (Object.prototype.hasOwnProperty.call(P, k) ? P[k] : D[k]);
+    const put = (k, ok) => { const v = val(k); if (ok(v)) pick[k] = v; else if (v !== pick[k]) miss++; };
+    put("hairStyle", (v) => HAIR_STYLES.some((x) => x.id === v));
+    put("hairColor", (v) => v === D.hairColor || HAIR_COLORS.some((c) => c.c === v && (!c.price || st.ownedColors.includes(c.id))));
+    put("nose", (v) => NOSES.some((x) => x.id === v));
+    put("glasses", (v) => GLASSES.some((x) => x.id === v));
+    put("glassesColor", (v) => FRAME_COLORS.includes(v));
+    put("gap", (v) => typeof v === "boolean");
+    put("outfit", (v) => OUTFITS.some((o) => o.id === v && (!o.price || st.ownedOutfits.includes(v))));
+    if (pick.outfit === val("outfit")) {   // цвет наряда — как в образе; в образе нет цвета — родной цвет наряда
+      const o = OUTFITS.find((x) => x.id === pick.outfit);
+      pick.outfitColor = Object.assign({}, pick.outfitColor);
+      if (!P.oc) delete pick.outfitColor[pick.outfit];
+      else if (o && o.colors && (CLOTH_COLORS.includes(P.oc) || P.oc === o.def)) pick.outfitColor[o.id] = P.oc;
+      else miss++;
+    }
+    const A0 = P.acc && typeof P.acc === "object" ? P.acc : {};
+    pick.acc = Object.assign({}, pick.acc);
+    for (const s of ML_ACC) {
+      const kind = A0[s];
+      if (!kind) { delete pick.acc[s]; continue; }
+      const a = ACCESSORIES.find((x) => x.slot === s && x.kind === kind);
+      if (a && (a.course ? st.course : !a.price || st.ownedAcc.includes(accKey(a)))) pick.acc[s] = kind;
+      else miss++;
+    }
+    for (const a in BEAUTY) {   // бьюти: бесплатное или купленное (раздел может быть ещё закрыт — купленное всё равно своё)
+      const B = BEAUTY[a];
+      put(B.key, (v) => B.list.some((x) => x.id === v && (!x.price || st.ownedBeauty.includes(a + ":" + x.id))));
+    }
+    const wear = {}, W = L.w || {};
+    for (const s of Object.keys(W)) {
+      const id = W[s], it = KI && KI.byId(id);
+      if (typeof id === "string" && st.items.includes(id) && (!KI || (it && it.slot === s))) wear[s] = id; else miss++;
+    }
+    if (wear.dress) { delete wear.top; delete wear.bottom; }
+    const makeup = L.m && typeof L.m === "object" && !Array.isArray(L.m) ? JSON.parse(JSON.stringify(L.m)) : {};
+    return { pick, makeup, wear, miss };
+  }
+  // Клава в образе — для картинки: уровни, ★ и кепка режиссёра — свои, остальное — из образа
+  function mlPic(L, extra) {
+    try {
+      const r = fitLook(L, S), st = { pick: r.pick, lv: S.lv, stars: S.stars, course: S.course, makeup: r.makeup, wear: r.wear };
+      return A.klavaSVG(optsOf(st, Object.assign({ full: true, mood: "normal" }, extra || {})));
+    } catch (e) { console.warn("my look", e); return ""; }
+  }
+  // Картинка Клавы в полный рост — около 70 КБ разметки, а образов до 30: в сетке рисуем только те, что видно на экране
+  // (и чуть ниже), а готовые картинки помним, пока игра открыта — иначе на слабом телефоне вкладка открывалась бы долго
+  function mlThumb(L) {
+    const r = fitLook(L, S), k = mlSig(curLook({ pick: r.pick, makeup: r.makeup, wear: r.wear })) + JSON.stringify([S.lv, S.stars, !!S.course]);
+    let svg = mlCache.get(k);
+    if (svg === undefined) {
+      svg = mlPic(L);
+      if (mlCache.size >= 40) mlCache.delete(mlCache.keys().next().value);
+      mlCache.set(k, svg);
+    }
+    return svg;
+  }
+  function mlFill(el) { const L = mlFind(el.dataset.ml); el.removeAttribute("data-ml"); if (L) el.innerHTML = mlThumb(L); }
+  function mlLazy() {
+    if (mlIO) { mlIO.disconnect(); mlIO = null; }
+    const els = document.querySelectorAll("#panel .ml-k[data-ml]");
+    if (!els.length) return;
+    if (!("IntersectionObserver" in window)) { els.forEach(mlFill); return; }
+    mlIO = new IntersectionObserver((ents, obs) => {
+      for (const e of ents) if (e.isIntersecting) { obs.unobserve(e.target); mlFill(e.target); }
+    }, { rootMargin: "300px 0px" });
+    els.forEach((el) => mlIO.observe(el));
+  }
+  const mlFind = (id) => S.myLooks.find((x) => x.id === id);
+  const mlDate = (t) => { try { return t ? new Date(t).toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) : ""; } catch (e) { return ""; } };
+  function mlNext() {   // «Образ 1», «Образ 2»… — следующий номер после самого большого
+    let n = S.myLooks.length;
+    for (const L of S.myLooks) { const m = /^Образ (\d{1,4})$/.exec(L.n); if (m) n = Math.max(n, +m[1]); }
+    return "Образ " + (n + 1);
+  }
+  // сохранить то, что сейчас на Клаве (кнопка во вкладке «Мои образы» и в «Моих вещах» гардероба — where "wr")
+  function saveMyLook(where) {
+    const cur = curLook(), sig = mlSig(cur), same = S.myLooks.find((L) => mlSig(L) === sig);
+    if (same) { toast(`Этот образ уже сохранён — «${same.n}» ✓`); haptic("light"); return null; }
+    if (S.myLooks.length >= ML_MAX) { toast(`Уже ${ML_MAX} образов — удали какой-нибудь, чтобы сохранить новый`); haptic("error"); return null; }
+    const L = Object.assign({ id: "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n: mlNext(), t: Date.now() }, cur);
+    if (JSON.stringify(S.myLooks).length + JSON.stringify(L).length > ML_SIZE) {
+      toast("Не хватает места — удали какой-нибудь образ. Больше всего места занимают рисунки кистью"); haptic("error"); return null;
+    }
+    S.myLooks.push(L); mlFresh = L.id;
+    save();
+    SND.sfx("magic", { vol: 0.6 }); haptic("success"); confetti(24); setMood("sparkle", 1500);
+    toast(where === "wr" ? `💾 Сохранено: «${L.n}». Все образы — в «Гардеробе» → «Мои образы»` : `💾 Сохранено: «${L.n}»`);
+    if (tab === "wardrobe") drawPanel();
+    return L;
+  }
+  function wearMyLook(id) {
+    const L = mlFind(id); if (!L) { closeModal(); return; }
+    const r = fitLook(L, S);
+    S.pick = r.pick; S.makeup = r.makeup; S.wear = r.wear;
+    closeModal();
+    setMood("sparkle", 2000); SND.sfx("magic"); haptic("success"); confetti(30);
+    toast(r.miss ? `👗 «${L.n}» на Клаве. Кое-что из образа сейчас недоступно — оставили как было` : `👗 «${L.n}» — теперь на Клаве`);
+    redraw();
+  }
+  function panelMine() {
+    const sig = mlSig(curLook()), same = S.myLooks.find((L) => mlSig(L) === sig), n = S.myLooks.length;
+    let h = `<div class="hint">Собери образ и сохрани его — потом надевай в одно касание. В образ входят одежда и её цвет, вещи из сундуков, аксессуары, причёска и цвет волос, нос, очки, макияж и бьюти-процедуры. Фон и Жора не меняются.</div>`;
+    h += same ? `<div class="ml-saved">✓ То, что сейчас на Клаве, уже сохранено — «${esc(same.n)}»</div>`
+      : n >= ML_MAX ? `<div class="ml-saved full">Сохранено ${ML_MAX} образов — это максимум. Удали какой-нибудь, чтобы сохранить новый.</div>`
+      : `<button class="btn big ml-save" data-act="mlSave">💾 Сохранить образ</button>`;
+    if (!n) return h + `<div class="ml-empty">Здесь будут твои образы 💖<br>Переодень Клаву, сделай причёску и макияж — и нажми «Сохранить образ».</div>`;
+    h += `<div class="ml-count">Сохранено ${n} из ${ML_MAX}. Нажми на образ — посмотреть, переименовать или удалить.</div><div class="ml-grid">`;
+    for (const L of S.myLooks.slice().reverse()) {   // новые — первыми
+      const on = mlSig(L) === sig;
+      h += `<div class="ml-it${on ? " on" : ""}${L.id === mlFresh ? " fresh" : ""}" data-act="mlOpen" data-v="${esc(L.id)}">
+        <div class="ml-k" data-ml="${esc(L.id)}"></div><b>${esc(L.n)}</b>
+        ${on ? `<span class="tag">✓ надето</span>` : `<button class="btn mini" data-act="mlWear" data-v="${esc(L.id)}">👗 Надеть</button>`}</div>`;
+    }
+    mlFresh = "";
+    return h + `</div>`;
+  }
+  // нажали на образ: «Сейчас → Образ», надеть, переименовать, удалить
+  function mlModal(id) {
+    const L = mlFind(id); if (!L) { closeModal(); return; }
+    const on = mlSig(L) === mlSig(curLook()), r = fitLook(L, S), d = mlDate(L.t), v = esc(L.id);
+    modal(`<div class="pv ml-pv"><div class="pv-t">${esc(L.n)}</div>
+      ${on ? `<div class="ml-one">${mlPic(L, { mood: "happy" })}</div><div class="ml-now">✓ Этот образ сейчас на Клаве</div>`
+        : `<div class="pv-k"><div class="pv-c"><div class="pv-l">Сейчас</div>${A.klavaSVG(optsOf(S, { full: true }))}</div><div class="pv-a">→</div>
+          <div class="pv-c after"><div class="pv-l">Образ</div>${mlPic(L, { mood: "happy" })}</div></div>`}
+      ${r.miss ? `<div class="ml-note">Кое-что из этого образа сейчас недоступно — это останется как сейчас.</div>` : ""}
+      ${d ? `<div class="ml-when">Сохранён ${d}</div>` : ""}
+      ${on ? "" : `<button class="btn big" data-act="mlWear" data-v="${v}">👗 Надеть этот образ</button>`}
+      <div class="ml-acts"><button class="btn" data-act="mlRename" data-v="${v}">✏️ Название</button><button class="btn" data-act="mlDel" data-v="${v}">🗑 Удалить</button></div>
+      <button class="btn link" data-act="close">Закрыть</button></div>`, "full");
+  }
+  function mlRenameModal(id) {
+    const L = mlFind(id); if (!L) { closeModal(); return; }
+    modal(`<div class="pv ml-pv"><div class="pv-t">НАЗВАНИЕ ОБРАЗА</div>
+      <input id="mlName" class="ml-name" maxlength="24" value="${esc(L.n)}" autocomplete="off" enterkeyhint="done">
+      <div class="ml-note">Например: «На свадьбу бывшего», «Для Стаса» или «Мальдивы» 🌴</div>
+      <button class="btn big" data-act="mlNameOk" data-v="${esc(L.id)}">Сохранить название</button>
+      <button class="btn link" data-act="mlOpen" data-v="${esc(L.id)}">Назад</button></div>`);
+    const inp = $("mlName");
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); act("mlNameOk", L.id); } });
+    try { inp.focus(); inp.setSelectionRange(0, inp.value.length); } catch (e) { }
+  }
+  function mlDelModal(id) {
+    const L = mlFind(id); if (!L) { closeModal(); return; }
+    modal(`<div class="pv ml-pv"><div class="pv-t">УДАЛИТЬ ОБРАЗ?</div><div class="ml-one sm">${mlPic(L)}</div>
+      <p class="ml-p">«${esc(L.n)}» пропадёт из «Моих образов». Вещи, причёски и все покупки останутся твоими — удалится только это сохранённое сочетание.</p>
+      <button class="btn big dark" data-act="mlDelOk" data-v="${esc(L.id)}">🗑 Удалить</button>
+      <button class="btn link" data-act="mlOpen" data-v="${esc(L.id)}">Не надо</button></div>`);
+  }
 
   function previewBuy(o) {
     pendingBuy = o.run; pendingYay = o.yay !== false;
@@ -2275,7 +2496,29 @@
       }
       case "play": SND.sfx("whoosh"); KG.open(v); break;
       case "goGames": closeModal(); tab = "games"; drawPanel(); break;
-      case "wtab": wtab = v; drawPanel(); break;
+      case "wtab": wtab = v; SND.sfx("click", { vol: 0.3 }); drawPanel(); break;
+      // «Мои образы»
+      case "mlSave": saveMyLook(); break;
+      case "mlOpen": SND.sfx("click", { vol: 0.3 }); mlModal(v); break;
+      case "mlWear": wearMyLook(v); break;
+      case "mlRename": mlRenameModal(v); break;
+      case "mlNameOk": {
+        const L = mlFind(v), inp = $("mlName");
+        if (!L || !inp) { closeModal(); break; }
+        const n = mlName(inp.value);
+        if (!n) { toast("Напиши название"); haptic("error"); break; }
+        L.n = n; save(); if (tab === "wardrobe") drawPanel();
+        toast("✏️ Название сохранено"); mlModal(v); break;
+      }
+      case "mlDel": mlDelModal(v); break;
+      case "mlDelOk": {
+        const i = S.myLooks.findIndex((x) => x.id === v);
+        if (i < 0) { closeModal(); break; }
+        const [L] = S.myLooks.splice(i, 1);
+        save(); closeModal(); SND.sfx("whoosh", { vol: 0.4 }); toast(`🗑 Удалено: «${L.n}»`);
+        if (tab === "wardrobe") drawPanel();
+        break;
+      }
       case "topReload": loadTop(true); drawPanel(); break;
       case "topLook": SND.sfx("whoosh", { vol: 0.35 }); openLook(v, true); break;
       case "lookGo": SND.sfx("flip", { vol: 0.4 }); openLook(v); break;
@@ -2391,7 +2634,7 @@
   });
   if (WR) WR.init({
     S: () => S, toast, haptic, confetti, tg: () => TG,
-    opts: (extra) => optsOf(S, extra), openChest, wear: wearItem, undress, buyLook, wearLook, lookWear,
+    opts: (extra) => optsOf(S, extra), openChest, wear: wearItem, undress, buyLook, wearLook, lookWear, saveLook: () => saveMyLook("wr"),
     onClose: () => { SND.sfx("whoosh", { vol: 0.4 }); redraw(); if (KF && KF.isOpen()) KF.resume(); },   // гардероб открывали из «Цветочного» — вернуться туда
   });
   if (KF) KF.init({

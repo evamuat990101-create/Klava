@@ -1,6 +1,6 @@
 // «Гардероб Клавы» — окно на весь экран (как салон). Три режима:
 //  🎁 Сундуки — серебряный (500 ❤️), золотой (2000 ❤️), бриллиантовый (25 💎): одно открытие — одна новая вещь;
-//  👚 Мои вещи — Клава в полный рост, вещи по разделам, нажал — надела, ещё раз — сняла;
+//  👚 Мои вещи — Клава в полный рост, вещи по разделам, нажал — надела, ещё раз — сняла; «💾 Сохранить образ» — в «Мои образы»;
 //  👑 Образы — готовые наборы за 💎: покупаются целиком и сразу надеваются.
 // Вещи и рисунки — items.js; деньги, сохранение и что с чем не надевается вместе — game.js (api).
 (function () {
@@ -109,6 +109,7 @@
       case "item": toggle(v); break;
       case "undress": api.undress(); SND.sfx("whoosh", { vol: 0.5 }); drawKlava(); markWorn(); break;
       case "random": randomLook(); break;
+      case "saveLook": if (api.saveLook && api.saveLook()) { drawKlava("sparkle"); later(1200, () => drawKlava()); } break;
       case "toChests": setMode("chests"); break;
       case "wearGot": closeOv(); api.wear(v, true); cat = KI.byId(v).slot; setMode("closet"); SND.sfx("magic"); api.haptic("success"); break;
       case "again": closeOv(); openChest(v); break;
@@ -162,10 +163,12 @@
     const mine = owned().map((id) => KI.byId(id)).filter(Boolean);
     const cnt = {}; for (const it of mine) cnt[it.slot] = (cnt[it.slot] || 0) + 1;
     if (cat !== "all" && !cnt[cat]) cat = "all";
+    // «💾 Сохранить образ» — в «Мои образы» (вкладка «Гардероб» на главном экране); тогда счётчик вещей — на кнопке «Всё»
+    const got = mine.filter((x) => x.t !== "p").length, sv = !!api.saveLook;
     $("wrBody").innerHTML = `<div class="wr-stage" id="wrStage"></div>
-      <div class="wr-tools"><button class="btn mini" data-w="undress">🧺 Снять всё</button><span>${mine.filter((x) => x.t !== "p").length} / 300</span>
+      <div class="wr-tools"><button class="btn mini" data-w="undress">🧺 Снять всё</button>${sv ? `<button class="btn mini wr-save" data-w="saveLook">💾 Сохранить образ</button>` : `<span>${got} / 300</span>`}
         <button class="btn mini" data-w="random">🎲 Случайно</button></div>
-      <div class="wr-cats">${CATS.filter(([k]) => k === "all" || cnt[k]).map(([k, i, n]) => `<button class="${cat === k ? "on" : ""}" data-w="cat" data-v="${k}"><i>${i}</i>${n}${k === "all" ? "" : `<small>${cnt[k]}</small>`}</button>`).join("")}</div>
+      <div class="wr-cats">${CATS.filter(([k]) => k === "all" || cnt[k]).map(([k, i, n]) => `<button class="${cat === k ? "on" : ""}" data-w="cat" data-v="${k}"><i>${i}</i>${n}${k === "all" ? (sv ? `<small>${got}/300</small>` : "") : `<small>${cnt[k]}</small>`}</button>`).join("")}</div>
       <div class="wr-grid" id="wrGrid"></div>`;
     drawKlava();
     const list = mine.filter((it) => cat === "all" || it.slot === cat).reverse();   // новые — первыми
