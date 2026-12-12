@@ -1607,142 +1607,181 @@
   const clip = (x, y, ang, col) => `<g transform="translate(${x} ${y}) rotate(${ang})">${P("M -44,-12 Q -46,0 -44,12 L 44,12 Q 47,0 44,-12 Z", col, OL, 5)}${P("M -34,-2 L 34,-2", "none", shade(col, -0.2), 4)}${P("M -30,-7 L 10,-7", "none", "#FFFFFF", 4, 'opacity="0.8"')}${C(32, -5, 3.5, "#FFFFFF", "none", 0)}</g>`;
   // <<< причёски с фото: помощники
 
+  // ---------------- причёски с фото (12.12, вечер) ----------------
+  // Настоящие волосы с картинки, которую прислал автор: вырезаны из неё, почищены и подогнаны под голову Клавы
+  // (лицо у Клавы круглее и лоб короче — волосы разведены по ширине её лица, чёлка кончается над бровями).
+  // Сборка картинок: kod/hair_photo/build.py. Картинка серая: светлота — тени и блики, цвет даёт фильтр-градиент
+  // (контур → тень → свой цвет → светлее → блик). За головой — тёмный силуэт тех же волос (_b): закрывает просветы
+  // между прядями, у ушей и над лбом. Заколки и резинки — отдельной картинкой (_a), их не перекрашиваем.
+  // box — где картинка лежит в единицах рисунка Клавы. Пучок и высокий хвост с кепкой, беретом и шляпкой не прячем:
+  // они выглядывают из-за головного убора (шапка рисуется поверх волос).
+  // нарисованный пучок — для вида со спины (360°)
+  function messyBunBack(c, d, l) {
+    const ring = [[392, -178], [458, -172], [520, -138], [552, -84], [556, -24], [532, 28], [478, 62], [404, 74], [328, 66], [266, 32], [234, -22], [240, -88], [276, -142], [334, -172]];
+    let g = P(bumpy(ring, 0.13), c, OL, 8);
+    g += P(smoothOpen([[300, -40], [338, -122], [436, -138], [496, -76], [468, -4], [382, 12], [340, -44], [384, -92], [436, -70]]), "none", d, 7);
+    g += P(smoothOpen([[270, 18], [340, 50], [440, 50], [512, 14]]), "none", d, 6) + P(smoothOpen([[316, -150], [392, -166], [462, -150]]), "none", l, 15, 'opacity="0.8"');
+    for (const [pts, w] of [[[[286, -130], [246, -168], [250, -214], [290, -218], [306, -190]], 10], [[[500, -146], [544, -196], [590, -190], [598, -150]], 9], [[[546, -30], [600, -34], [618, -76], [598, -98]], 8]])
+      g += taper(crPts(pts, 5), w + 9, 4, OL) + taper(crPts(pts, 5), w, 2, c);
+    return g;
+  }
+
+  const PHOTO = {
+    silk: { box: [-79.5, 133.4, 957.7, 1063.8] },
+    mermaid: { box: [-96.0, 102.6, 976.0, 1085.3] },
+    lob: { box: [-93.6, 111.5, 946.9, 987.1] },
+    softwave: { box: [-96.0, 117.6, 963.5, 959.5] },
+    wavebang: { box: [-96.0, 115.2, 976.0, 940.1] },
+    volume: { box: [-96.0, 105.2, 976.0, 1001.2] },
+    dollbob: { box: [-95.7, 89.1, 975.8, 856.5] },
+    twobraids: { box: [-48.6, 105.2, 864.8, 1095.7] },
+    clipbraids: { box: [-81.3, 134.4, 948.7, 952.5], acc: 1 },
+    pigties: { box: [-50.6, 123.5, 891.4, 820.0], acc: 1 },
+    messybun: { box: [-26.0, -97.7, 815.6, 1072.2] },
+    hipony: { box: [45.7, -34.5, 834.3, 1146.7] },
+  };
+  const photoSrc = (n, s) => `assets/hp_${n}${s || ""}.webp`;
+  // картинки причёски — в память при первом показе: при перерисовке Клава не мигает без волос
+  const photoPre = {};
+  function photoLoad(n) {
+    if (photoPre[n] || typeof Image === "undefined") return;
+    photoPre[n] = ["", "_b", "_a"].map((s) => {
+      if (s === "_a" && !PHOTO[n].acc) return null;
+      const im = new Image(); im.src = photoSrc(n, s);
+      if (im.decode) im.decode().catch(() => {});
+      return im;
+    });
+  }
+  const photoRect = (n) => { const [x, y, w, h] = PHOTO[n].box; return `x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"`; };
+  function mixHex(a, b, t) {
+    const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), c = (k) => Math.round(((p >> k) & 255) * (1 - t) + ((q >> k) & 255) * t);
+    return "#" + ((1 << 24) + (c(16) << 16) + (c(8) << 8) + c(0)).toString(16).slice(1).toUpperCase();
+  }
+  const HAIR_INK = "#1E1416";
+  const okHex = (hc) => /^#[0-9A-Fa-f]{6}$/.test(hc || "") ? hc : "#5A3A2E";
+  function photoBack(n, hc) {
+    photoLoad(n);
+    const c = parseInt(mixHex(okHex(hc), HAIR_INK, 0.3).slice(1), 16), v = (x) => (x / 255).toFixed(4), id = "hb" + (++gid);
+    return `<g data-hair="1"><filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="matrix" values="0 0 0 0 ${v(c >> 16)} 0 0 0 0 ${v((c >> 8) & 255)} 0 0 0 0 ${v(c & 255)} 0 0 0 1 0"/></filter><image href="${photoSrc(n, "_b")}" ${photoRect(n)} filter="url(#${id})"/></g>`;
+  }
+  function photoFront(n, hc) {
+    photoLoad(n);
+    hc = okHex(hc);
+    const st = [mixHex(hc, HAIR_INK, 0.8), mixHex(hc, HAIR_INK, 0.28), hc, mixHex(hc, "#FFFFFF", 0.32), mixHex(hc, "#FFFFFF", 0.66)];
+    const ch = (k) => st.map((c) => (((parseInt(c.slice(1), 16) >> k) & 255) / 255).toFixed(3)).join(" ");
+    const id = "hp" + (++gid);
+    const f = `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feComponentTransfer><feFuncR type="table" tableValues="${ch(16)}"/><feFuncG type="table" tableValues="${ch(8)}"/><feFuncB type="table" tableValues="${ch(0)}"/></feComponentTransfer></filter>`;
+    return `<g data-hair="1">${f}<image href="${photoSrc(n)}" ${photoRect(n)} filter="url(#${id})"/>${PHOTO[n].acc ? `<image href="${photoSrc(n, "_a")}" ${photoRect(n)}/>` : ""}</g>`;
+  }
+  // попала ли точка (в единицах рисунка) в причёску с фото: смотрим прозрачность картинки (уменьшенной вчетверо)
+  const photoMaps = {};
+  function photoHit(x, y, href) {
+    const m = /hp_([a-z]+?)(_b|_a)?\.webp/.exec(href || "");
+    if (!m || !PHOTO[m[1]]) return false;
+    const n = m[1], i = m[2] === "_b" ? 1 : m[2] === "_a" ? 2 : 0;
+    photoLoad(n);
+    const im = photoPre[n] && photoPre[n][i];
+    if (!im || !im.complete || !im.naturalWidth) return false;
+    const key = n + i;
+    if (!photoMaps[key]) {
+      const w = Math.ceil(im.naturalWidth / 4), h = Math.ceil(im.naturalHeight / 4), c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.drawImage(im, 0, 0, w, h);
+      photoMaps[key] = { w, h, a: g.getImageData(0, 0, w, h).data };
+    }
+    const mp = photoMaps[key], [bx, by, bw, bh] = PHOTO[n].box;
+    const u = Math.floor((x - bx) / bw * mp.w), v = Math.floor((y - by) / bh * mp.h);
+    return u >= 0 && v >= 0 && u < mp.w && v < mp.h && mp.a[(v * mp.w + u) * 4 + 3] > 100;
+  }
+
   const HAIRX = {
     // >>> причёски с фото
-    // ❤️ Небрежный пучок: волосы собраны на макушке, у лица — тонкие вьющиеся прядки
+    // ❤️ Небрежный пучок: высокий пучок, у лица и ушей — тонкие вьющиеся прядки
     messybun: {
-      back: (c, d, l, hid) => {
-        if (hid) return "";   // под кепкой и беретом пучка не видно
-        const ring = [[392, -178], [458, -172], [520, -138], [552, -84], [556, -24], [532, 28], [478, 62], [404, 74], [328, 66], [266, 32], [234, -22], [240, -88], [276, -142], [334, -172]];
-        let g = P(bumpy(ring, 0.13), c, OL, 8);
-        g += P(smoothOpen([[300, -40], [338, -122], [436, -138], [496, -76], [468, -4], [382, 12], [340, -44], [384, -92], [436, -70]]), "none", d, 7);
-        g += P(smoothOpen([[270, 18], [340, 50], [440, 50], [512, 14]]), "none", d, 6) + P(smoothOpen([[316, -150], [392, -166], [462, -150]]), "none", l, 15, 'opacity="0.8"');
-        for (const [pts, w] of [[[[286, -130], [246, -168], [250, -214], [290, -218], [306, -190]], 10], [[[500, -146], [544, -196], [590, -190], [598, -150]], 9], [[[546, -30], [600, -34], [618, -76], [598, -98]], 8]])
-          g += taper(crPts(pts, 5), w + 9, 4, OL) + taper(crPts(pts, 5), w, 2, c);
-        return g;
-      },
-      front: (c, d, l) => {
-        const wisp = strand([[176, 270], [158, 400], [168, 540], [196, 680], [206, 790]], { w0: 36, w1: 14, amp: 12, waves: 2.2, ph: 0.5, tip: 0.3, line: false }, c, d, l)
-          + strand([[150, 380], [130, 500], [140, 620], [150, 700]], { w0: 24, w1: 10, amp: 10, waves: 1.6, ph: 2, tip: 0.3, line: false }, c, d, l);
-        return both(wisp) + capFront(c, d, l, false);
-      },
-      view: (c, d, l, hid) => HAIRX.messybun.back(c, d, l, hid) + capBack(c, d, l, 60),
+      img: true,
+      back: (c) => photoBack("messybun", c),
+      front: (c) => photoFront("messybun", c),
+      view: (c, d, l) => messyBunBack(c, d, l) + capBack(c, d, l, 60),
     },
-    // ❤️ Высокий хвост: хвост на макушке, волнистый, спадает сбоку; у лица прядки
+    // ❤️ Высокий хвост: хвост на макушке спадает на плечо, косая чёлка, у лица прядка
     hipony: {
-      back: (c, d, l) => strand([[520, 60], [650, 70], [742, 190], [760, 400], [730, 620], [706, 840], [722, 1030]], { w0: 150, w1: 46, amp: 22, waves: 2.4, ph: 0.4, hi: [0.04, 0.3] }, c, d, l)
-        + strand([[540, 80], [690, 140], [752, 320], [736, 540], [748, 760]], { w0: 96, w1: 30, amp: 18, waves: 2, ph: 2.2, line: 0.5 }, c, d, l),
-      front: (c, d, l) => {
-        const wisp = strand([[176, 270], [158, 400], [170, 540], [198, 660], [210, 760]], { w0: 36, w1: 14, amp: 12, waves: 2, ph: 0.4, tip: 0.3, line: false }, c, d, l);
-        return both(wisp) + capFront(c, d, l, false) + scrunchie(540, 74, 38, "#FFB3D1");
-      },
+      img: true,
+      back: (c) => photoBack("hipony", c),
+      front: (c) => photoFront("hipony", c),
       view: (c, d, l) => capBack(c, d, l, 120) + strand([[392, 130], [400, 330], [380, 560], [400, 780], [392, 960]], { w0: 130, w1: 44, amp: 20, waves: 2, ph: 1, hi: [0.05, 0.3] }, c, d, l) + scrunchie(392, 130, 40, "#FFB3D1"),
     },
     // ❤️ Прямые с чёлкой: ниже плеч, густая ровная чёлка до бровей
     lob: {
-      long: true,
-      back: (c, d, l) => backLocks(c, d, l, { len: 1010, spread: 6 }),
-      front: (c, d, l) => both(strand([[106, 396], [96, 640], [110, 840], [128, 1010]], { w0: 96, w1: 64, tip: 0.14, hi: [0.08, 0.4] }, c, d, l)
-          + strand([[142, 470], [150, 660], [174, 850], [192, 990]], { w0: 70, w1: 46, tip: 0.16 }, c, d, l)
-          + strand([[128, 420], [152, 560], [190, 700], [224, 840], [240, 960]], { w0: 58, w1: 40, tip: 0.16 }, c, d, l))
-        + capHair(c, d, l, { bang: BANG_FULL, dip: 26 }) + shineRing(l, 0.75),
-      view: (c, d, l) => downView(c, d, l, { len: 1010 }),
+      img: true, long: true,
+      back: (c) => photoBack("lob", c),
+      front: (c) => photoFront("lob", c),
+      view: (c, d, l) => downView(c, d, l, { len: 1100 }),
     },
-    // ❤️ Мягкие волны: прямой пробор, волны от скул до груди
+    // ❤️ Мягкие волны: прямой пробор, волны от скул ниже плеч
     softwave: {
-      long: true,
-      back: (c, d, l) => backLocks(c, d, l, { len: 1120, amp: 18, waves: 1.8, spread: 10 }),
-      front: (c, d, l) => both(strand([[106, 396], [92, 640], [104, 860], [126, 1120]], { w0: 100, w1: 60, amp: 20, waves: 1.9, ph: 0.3, hi: [0.06, 0.32] }, c, d, l)
-          + strand([[142, 470], [148, 680], [170, 880], [190, 1080]], { w0: 72, w1: 44, amp: 18, waves: 1.9, ph: 1.4 }, c, d, l)
-          + strand([[128, 420], [154, 560], [196, 700], [232, 850], [246, 1020]], { w0: 60, w1: 38, amp: 16, waves: 1.8, ph: 2.6 }, c, d, l))
-        + capHair(c, d, l, {}) + shineRing(l, 0.75),
-      view: (c, d, l) => downView(c, d, l, { len: 1120, amp: 18, waves: 1.8 }),
+      img: true, long: true,
+      back: (c) => photoBack("softwave", c),
+      front: (c) => photoFront("softwave", c),
+      view: (c, d, l) => downView(c, d, l, { len: 1080, amp: 18, waves: 1.8 }),
     },
-    // ❤️ Две косы: прямой пробор, косы лежат на плечах, резинки
+    // ❤️ Две косы: прямой пробор, косы лежат на плечах, у лица прядки
     twobraids: {
-      front: (c, d, l) => {
-        const one = strand([[106, 396], [108, 560], [126, 640]], { w0: 100, w1: 70, tip: 0, line: false }, c, d, l)
-          + braidL([[124, 600], [150, 740], [178, 880], [196, 1020], [204, 1120]], 92, 58, 11, c, d, l) + braidEnd(204, 1130, 92, c, d, l, "#FF8CC4");
-        return both(one) + capHair(c, d, l, { w: 66, yb: 520 }) + shineRing(l, 0.75);
-      },
+      img: true,
+      back: (c) => photoBack("twobraids", c),
+      front: (c) => photoFront("twobraids", c),
       view: (c, d, l) => capBack(c, d, l, 120) + P("M 392,60 L 392,640", "none", d, 7)
         + both(braidL([[150, 560], [120, 640], [96, 720]], 80, 70, 3, c, d, l)),
     },
-    // ❤️ Косички и заколки: лёгкая чёлка, тонкие косички у лица, розовые заколки
+    // ❤️ Косички и заколки: две пышные косы, лёгкая чёлка, розовые заколки
     clipbraids: {
-      long: true,
-      back: (c, d, l) => backLocks(c, d, l, { len: 920, amp: 6, waves: 1.4 }),
-      front: (c, d, l) => both(strand([[104, 440], [96, 620], [110, 790], [128, 920]], { w0: 96, w1: 60, amp: 8, waves: 1.4, hi: [0.08, 0.4] }, c, d, l)
-          + strand([[142, 470], [150, 640], [172, 800], [188, 900]], { w0: 70, w1: 44, amp: 6, waves: 1.4, ph: 1.5 }, c, d, l)
-          + braidL([[142, 400], [156, 540], [188, 680], [218, 820], [232, 940]], 52, 36, 13, c, d, l) + braidEnd(234, 948, 86, c, d, l, "#FF8CC4"))
-        + capHair(c, d, l, { bang: BANG_WISPY, dip: 56 }) + clip(196, 258, -58, "#FF8CC4") + clip(236, 238, -50, "#FFB3D1") + shineRing(l, 0.7),
-      view: (c, d, l) => downView(c, d, l, { len: 920, amp: 6, waves: 1.4 }),
+      img: true, long: true,
+      back: (c) => photoBack("clipbraids", c),
+      front: (c) => photoFront("clipbraids", c),
+      view: (c, d, l) => capBack(c, d, l, 120) + P("M 392,60 L 392,640", "none", d, 7)
+        + both(braidL([[150, 560], [120, 700], [104, 840], [112, 980]], 96, 70, 4, c, d, l)),
     },
-    // ❤️ Волны с чёлкой: лёгкая чёлка, волны ниже плеч
+    // ❤️ Волны с чёлкой: прозрачная чёлка, волосы ниже плеч
     wavebang: {
-      long: true,
-      back: (c, d, l) => backLocks(c, d, l, { len: 1000, amp: 16, waves: 1.8, spread: 8 }),
-      front: (c, d, l) => both(strand([[106, 396], [92, 640], [104, 840], [124, 1000]], { w0: 100, w1: 60, amp: 18, waves: 1.8, ph: 0.2, hi: [0.06, 0.32] }, c, d, l)
-          + strand([[142, 470], [150, 660], [172, 840], [188, 970]], { w0: 72, w1: 44, amp: 16, waves: 1.8, ph: 1.6 }, c, d, l)
-          + strand([[128, 420], [154, 560], [194, 700], [226, 830], [238, 940]], { w0: 58, w1: 36, amp: 14, waves: 1.7, ph: 2.8 }, c, d, l))
-        + capHair(c, d, l, { bang: BANG_WISPY, dip: 56 }) + shineRing(l, 0.75),
-      view: (c, d, l) => downView(c, d, l, { len: 1000, amp: 16, waves: 1.8 }),
+      img: true, long: true,
+      back: (c) => photoBack("wavebang", c),
+      front: (c) => photoFront("wavebang", c),
+      view: (c, d, l) => downView(c, d, l, { len: 1060, amp: 16, waves: 1.8 }),
     },
-    // ❤️ Пышные локоны: боковой пробор, много объёма и крупные волны
+    // ❤️ Пышные локоны: прямой пробор, много объёма и волны
     volume: {
-      long: true,
-      back: (c, d, l) => backLocks(c, d, l, { len: 1200, amp: 26, waves: 2.4, spread: 26 }),
-      front: (c, d, l) => both(strand([[86, 450], [56, 640], [62, 860], [90, 1080], [104, 1190]], { w0: 110, w1: 64, amp: 26, waves: 2.5, ph: 0.1, hi: [0.05, 0.3] }, c, d, l)
-          + strand([[110, 460], [112, 660], [140, 880], [166, 1100], [176, 1170]], { w0: 90, w1: 54, amp: 24, waves: 2.5, ph: 1.3 }, c, d, l)
-          + strand([[142, 480], [158, 680], [192, 880], [212, 1080]], { w0: 70, w1: 44, amp: 22, waves: 2.4, ph: 2.5 }, c, d, l)
-          + strand([[128, 420], [154, 560], [198, 700], [240, 850], [256, 1000]], { w0: 60, w1: 38, amp: 18, waves: 2.2, ph: 3.6 }, c, d, l))
-        + capHair(c, d, l, { vol: 18 }) + shineRing(l, 0.75),
-      view: (c, d, l) => downView(c, d, l, { len: 1200, amp: 26, waves: 2.4 }),
+      img: true, long: true,
+      back: (c) => photoBack("volume", c),
+      front: (c) => photoFront("volume", c),
+      view: (c, d, l) => downView(c, d, l, { len: 1110, amp: 26, waves: 2.4 }),
     },
-    // ❤️ Хвостики с резинками: короткие волосы, лёгкая чёлка, два низких хвостика
+    // ❤️ Хвостики с резинками: короткие хвостики под ушами, бордовые резинки
     pigties: {
-      front: (c, d, l) => {
-        const one = strand([[106, 396], [98, 560], [112, 650]], { w0: 96, w1: 76, tip: 0.3, line: false }, c, d, l)
-          + strand([[112, 640], [90, 730], [92, 820], [112, 890]], { w0: 84, w1: 30, amp: 12, waves: 1.6, ph: 0.3, hi: [0.05, 0.35] }, c, d, l)
-          + strand([[124, 646], [128, 740], [150, 830], [172, 890]], { w0: 66, w1: 24, amp: 10, waves: 1.6, ph: 1.8 }, c, d, l)
-          + strand([[100, 646], [72, 720], [62, 800], [76, 860]], { w0: 60, w1: 22, amp: 10, waves: 1.4, ph: 3 }, c, d, l)
-          + bowR(118, 636, 0.8, "#FF8CC4");
-        return both(one) + capHair(c, d, l, { bang: BANG_WISPY, dip: 56, w: 64, yb: 520 }) + shineRing(l, 0.7);
-      },
+      img: true,
+      back: (c) => photoBack("pigties", c),
+      front: (c) => photoFront("pigties", c),
       view: (c, d, l) => capBack(c, d, l, 120) + P("M 392,60 L 392,640", "none", d, 7)
         + both(strand([[150, 600], [96, 700], [92, 800], [112, 880]], { w0: 90, w1: 30, amp: 12, waves: 1.6, ph: 0.3 }, c, d, l) + bowR(150, 600, 0.8, "#FF8CC4")),
     },
-    // 💎 Шёлковые до пояса: прямой пробор, гладкие и блестящие
+    // 💎 Шёлковые до пояса: прямой пробор, гладкие прямые волосы
     silk: {
-      long: true,
-      back: (c, d, l) => backLocks(c, d, l, { len: 1300 }),
-      front: (c, d, l) => both(strand([[106, 396], [96, 640], [110, 850], [136, 1050], [152, 1270]], { w0: 96, w1: 58, hi: [0.06, 0.5], hw: 16, ho: 0.8 }, c, d, l)
-          + strand([[142, 470], [150, 680], [178, 880], [204, 1070], [214, 1220]], { w0: 70, w1: 42 }, c, d, l)
-          + strand([[128, 420], [152, 560], [194, 700], [236, 830], [256, 980], [264, 1140]], { w0: 60, w1: 36, hi: [0.2, 0.55], hc: "#FFFFFF", ho: 0.45 }, c, d, l))
-        + capHair(c, d, l, {}) + shineRing(l, 0.95) + P(smoothOpen([[200, 160], [250, 110], [320, 84]]), "none", "#FFFFFF", 7, 'opacity="0.6"')
-        + wowGloss([[548, 96, 20], [86, 700, 14], [700, 980, 12]]),
-      view: (c, d, l) => downView(c, d, l, { len: 1300 }) + sparkle(250, 300, 16),
+      img: true, long: true,
+      back: (c) => photoBack("silk", c),
+      front: (c) => photoFront("silk", c),
+      view: (c, d, l) => downView(c, d, l, { len: 1200 }) + sparkle(250, 300, 16),
     },
-    // 💎 Русалочьи волны: длинные крупные волны с сиянием
+    // 💎 Русалочьи волны: длинные крупные волны
     mermaid: {
-      long: true,
-      back: (c, d, l) => backLocks(c, d, l, { len: 1320, amp: 24, waves: 2.3, spread: 16 }),
-      front: (c, d, l) => both(strand([[106, 396], [90, 640], [100, 860], [126, 1080], [146, 1300]], { w0: 100, w1: 58, amp: 26, waves: 2.3, ph: 0.2, hi: [0.06, 0.3], hw: 16, ho: 0.8 }, c, d, l)
-          + strand([[142, 470], [148, 680], [174, 900], [198, 1100], [208, 1250]], { w0: 74, w1: 42, amp: 24, waves: 2.3, ph: 1.4 }, c, d, l)
-          + strand([[128, 420], [154, 560], [198, 700], [238, 850], [256, 1020], [262, 1170]], { w0: 62, w1: 36, amp: 20, waves: 2.2, ph: 2.7, hi: [0.25, 0.5], hc: "#FFFFFF", ho: 0.45 }, c, d, l))
-        + capHair(c, d, l, {}) + shineRing(l, 0.95) + P(smoothOpen([[200, 160], [250, 110], [320, 84]]), "none", "#FFFFFF", 7, 'opacity="0.6"')
-        + wowGloss([[560, 100, 20], [70, 760, 14], [716, 1040, 13]]),
-      view: (c, d, l) => downView(c, d, l, { len: 1320, amp: 24, waves: 2.3 }) + sparkle(260, 320, 16),
+      img: true, long: true,
+      back: (c) => photoBack("mermaid", c),
+      front: (c) => photoFront("mermaid", c),
+      view: (c, d, l) => downView(c, d, l, { len: 1190, amp: 24, waves: 2.3 }) + sparkle(260, 320, 16),
     },
-    // 💎 Кукольное каре: густая чёлка, кончики внутрь, блеск
+    // 💎 Кукольное каре: каре до плеч, чёлка-шторка
     dollbob: {
-      long: true,
-      back: (c, d, l) => backLocks(c, d, l, { len: 870, spread: -10 }),
-      front: (c, d, l) => both(strand([[106, 396], [90, 600], [100, 740], [138, 836], [186, 866]], { w0: 100, w1: 58, tip: 0.24, hi: [0.06, 0.42] }, c, d, l)
-          + strand([[142, 470], [154, 620], [180, 750], [222, 840]], { w0: 70, w1: 40, tip: 0.26 }, c, d, l))
-        + capHair(c, d, l, { bang: BANG_FULL, dip: 30, vol: 8 }) + shineRing(l, 0.95) + P(smoothOpen([[200, 160], [250, 110], [320, 84]]), "none", "#FFFFFF", 7, 'opacity="0.6"')
-        + wowGloss([[560, 96, 20], [80, 520, 13], [700, 700, 12]]),
-      view: (c, d, l) => downView(c, d, l, { len: 870 }) + sparkle(250, 300, 16),
+      img: true, long: true,
+      back: (c) => photoBack("dollbob", c),
+      front: (c) => photoFront("dollbob", c),
+      view: (c, d, l) => downView(c, d, l, { len: 950 }) + sparkle(250, 300, 16),
     },
     // <<< причёски с фото
     // служебный пучок: волосы убраны на примерках лица и ушей (в магазине его нет)
@@ -1886,7 +1925,7 @@
     g.push(mouthArt(o, m, X.m));
     if (X.fx === "kiss") g.push(`<path d="${heartD(452, 614, 13)}" fill="#FF5C93" stroke="${OL}" stroke-width="3.5"/><path d="${heartD(480, 584, 8)}" fill="#FF8FB3" stroke="${OL}" stroke-width="3"/>`);
     const hides = W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat";   // кепка и шляпа закрывают гнездо
-    if (HX) g.push(HX.front(hc, hd, hl));
+    if (HX) g.push(HX.front(hc, hd, hl, hides));
     else if (o.hairStyle === "nest") { g.push(hairShortFront(hc, hd, hl, true)); if (!hides) g.push(nest(hc, hd)); }
     else if (serial) g.push(hairSerial(hc));
     else if (long) g.push(hairLongFront(hc, hd, hl, false));
@@ -2024,7 +2063,8 @@
   // попала ли точка (в единицах рисунка) в волосы из сериала. Картинка ловит нажатия всем прямоугольником,
   // даже на лице, поэтому смотрим её прозрачность в этой точке (по уменьшенной вчетверо копии). back — тёмный силуэт
   const hitMaps = [];
-  function serialHit(x, y, back) {
+  function serialHit(x, y, back, href) {
+    if (href && href.indexOf("hp_") >= 0) return photoHit(x, y, href);
     const i = back ? 1 : 0, im = SERIAL.pre[i];
     if (!im.complete || !im.naturalWidth) return false;
     if (!hitMaps[i]) {

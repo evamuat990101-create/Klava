@@ -563,12 +563,13 @@
       picL.innerHTML = A.klavaSVG(optL); picR.innerHTML = A.klavaSVG(optR);
       drawInfo();
     }
-    // попали ли пальцем в волосы: у волос свой цвет (и его тень и блик). Волосы из сериала — картинка:
+    // попали ли пальцем в волосы: у волос свой цвет (и его тень и блик). Волосы из сериала и причёски с фото — картинки:
     // она ловит нажатия всем прямоугольником, даже на лице, поэтому проверяем её прозрачность в этой точке
     function hairAt(el, o, svg, p) {
       if (el.closest && el.closest("[data-hair]")) {
         if (String(el.tagName).toLowerCase() !== "image") return true;
-        return !!(A.serialHit && A.serialHit(p.x, p.y, (el.getAttribute("href") || "").includes("back")));
+        const href = el.getAttribute("href") || "";
+        return !!(A.serialHit && A.serialHit(p.x, p.y, href.includes("back"), href));
       }
       const hc = String(o.hairColor || ""), set = [hc, A.shade(hc, -0.2), A.shade(hc, 0.4)].map((c) => String(c).toLowerCase());
       for (let n = el; n && n !== svg && n.getAttribute; n = n.parentNode) {

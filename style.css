@@ -480,7 +480,7 @@ body.gs-on .scene * { animation-play-state: paused; }           /* во врем
   display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; }
 .sl-opts > :first-child { margin-top: auto; }
 .sl-opts > :last-child { margin-bottom: auto; }
-/* палитра: 27 цветов — три ряда по 9 */
+/* палитра: 27 цветов — три ряда по 9 (у помады 36 — четыре ряда) */
 .sl-pal { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px 2px; justify-items: center; flex: 0 0 auto; }
 .sl-opts .sl-st button { padding-top: 5px; padding-bottom: 5px; }
 .sl-pal button { width: 29px; height: 29px; border-radius: 50%; border: 2px solid var(--dark); padding: 0; transition: transform .15s; }
