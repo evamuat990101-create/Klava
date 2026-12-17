@@ -21,7 +21,7 @@
     {"id":"y001","key":"g1_look_black_rebel","tier":1,"sec":"look","slot":"dress","name":"Чёрная бунтарка","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes","bag"],"img":{"f":"assets/glow1c/y001.webp","W":765,"H":2170,"parts":{"shoes":[0,1803,286,367,205,2398,357,459],"low":[250,0,406,681,167,924,451,757],"up":[0,712,570,672,76,877,633,747],"bag":[0,0,247,709,524,861,309,886],"bk":[0,1387,381,413,75,876,635,689],"bku":[384,1387,381,413,75,876,635,689]}},"th":0},
     {"id":"y002","key":"g1_look_white_puff","tier":1,"sec":"look","slot":"dress","name":"Белое платье-зефир","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes","legs"],"img":{"f":"assets/glow1c/y002.webp","W":710,"H":1484,"parts":{"shoes":[385,851,306,340,198,2465,382,425],"low":[0,0,710,848,-5,874,789,942],"up":[0,1270,509,214,98,874,566,238],"bk":[0,851,382,416,77,870,637,694]}},"th":1},
     {"id":"y003","key":"g1_look_black_street","tier":1,"sec":"look","slot":"dress","name":"Чёрный стритстайл","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes"],"img":{"f":"assets/glow1c/y003.webp","W":894,"H":3165,"parts":{"low":[0,0,483,1971,140,705,537,2190],"up":[0,1974,665,672,23,828,739,747],"bk":[0,2649,448,516,23,705,746,860],"bku":[451,2649,443,443,23,826,739,739]}},"th":2},
-    {"id":"y004","key":"g1_look_pink_cardigan","tier":1,"sec":"look","slot":"dress","name":"Розовая милашка","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes","legs"],"img":{"f":"assets/glow1c/y004.webp","W":767,"H":2385,"parts":{"shoes":[0,1504,286,451,214,2311,357,564],"low":[0,0,577,803,83,852,641,892],"up":[0,806,718,695,2,853,798,772],"bk":[289,1504,478,428,2,851,797,713],"bku":[0,1958,478,427,2,853,797,711]}},"th":3},
+    {"id":"y004","key":"g1_look_pink_cardigan","tier":1,"sec":"look","slot":"dress","name":"Розовая милашка","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes","legs"],"img":{"f":"assets/glowh/y004.webp","t":"assets/glowh/y004t.webp","W":3115,"H":818,"parts":{"low":[0,0,470,818,139.6,845.4,504.9,878.7],"bk":[474,0,459,710,146.0,840.1,493.1,762.7],"up":[937,0,672,676,31.1,847.6,721.9,726.2],"bku":[1613,0,672,672,31.1,851.9,721.9,721.9],"shoes":[2289,0,348,573,205.1,2209.7,373.8,615.5],"bkf":[2289,577,470,210,139.6,1498.6,504.9,225.6],"shoesbk":[2763,0,348,573,205.1,2209.7,373.8,615.5]}},"th":3},
     {"id":"y005","key":"g1_look_gothic_gown","tier":1,"sec":"look","slot":"dress","name":"Готическая королева","cur":"glitter","price":30,"covers":["top","bottom","coat"],"img":{"f":"assets/glow1c/y005.webp","W":850,"H":3803,"parts":{"low":[0,0,850,1681,-70,987,944,1868],"up":[0,1684,741,1216,-37,819,823,1351],"bk":[0,3355,453,448,28,818,755,747],"bku":[0,2903,453,449,27,818,755,748]}},"th":4},
     {"id":"y006","key":"g1_look_plaid_hoodie","tier":1,"sec":"look","slot":"dress","name":"Худи и клетка","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes","bag"],"img":{"f":"assets/glow1c/y006.webp","W":764,"H":2580,"parts":{"shoes":[464,1630,300,447,209,2317,375,559],"low":[0,0,369,870,160,714,410,967],"up":[0,873,692,754,23,835,769,838],"bag":[464,2143,269,221,505,1618,336,276],"bk":[0,1630,461,510,23,714,768,850],"bku":[0,2143,461,437,23,836,768,729]}},"th":5},
     {"id":"y007","key":"g1_look_sport_cap","tier":1,"sec":"look","slot":"dress","name":"Спортивный шик","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes","head"],"img":{"f":"assets/glow1c/y007.webp","W":700,"H":3737,"parts":{"low":[0,0,504,1864,115,814,560,2071],"up":[0,1867,700,665,-8,814,778,739],"head":[0,3435,594,302,115.0,-83.0,594.0,302.0],"bk":[0,2535,467,451,-8,813,778,751],"bku":[0,2989,467,443,-8,814,778,738]}},"th":6},
@@ -113,7 +113,7 @@
     {"id":"y093","key":"g2_look_white_bows","tier":2,"sec":"look","slot":"dress","name":"Белое платье и банты","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes"],"img":{"f":"assets/glow2c/y093.webp","W":862,"H":1151,"parts":{"shoes":[544,0,318,518,194,2224,397,647],"low":[0,0,541,732,93,874,601,813],"bk":[0,735,360,416,93,873,600,693]}},"th":9},
     {"id":"y094","key":"g2_look_pink_princess","tier":2,"sec":"look","slot":"dress","name":"Розовая принцесса","cur":"glitter","price":30,"covers":["top","bottom","coat"],"img":{"f":"assets/glow2c/y094.webp","W":826,"H":2089,"parts":{"low":[0,0,826,1201,-56,724,918,1334],"up":[0,1713,490,376,119,867,545,418],"bk":[0,1204,412,506,61,723,686,843],"bku":[493,1713,328,234,118,895,546,390]}},"th":10},
     {"id":"y095","key":"g2_look_bow_pleats","tier":2,"sec":"look","slot":"dress","name":"Блузка и плиссе","cur":"glitter","price":30,"covers":["top","bottom","coat","legs"],"img":{"f":"assets/glow2c/y095.webp","W":830,"H":2063,"parts":{"legs":[554,0,276,885,219,1764,345,1106],"low":[0,0,551,932,90,783,612,1035],"up":[0,935,594,656,62,867,660,729],"bk":[0,1594,397,469,61,783,661,782],"bku":[400,1594,397,403,61,894,661,671]},"foot":"#FEF3F6"},"th":11},
-    {"id":"y096","key":"g2_look_dark_lolita","tier":2,"sec":"look","slot":"dress","name":"Тёмная лолита","cur":"glitter","price":30,"covers":["top","bottom","coat"],"img":{"f":"assets/glow2c/y096.webp","W":810,"H":2829,"parts":{"low":[0,0,810,1210,-63,737,900,1345],"up":[0,1213,713,670,-4,829,792,744],"bk":[0,1886,478,497,-5,737,797,829],"bku":[0,2386,475,443,-4,828,791,738]}},"th":12},
+    {"id":"y096","key":"g2_look_dark_lolita","tier":2,"sec":"look","slot":"dress","name":"Тёмная лолита","cur":"glitter","price":30,"covers":["top","bottom","coat"],"img":{"f":"assets/glowh/y096.webp","t":"assets/glowh/y096t.webp","W":3017,"H":1516,"parts":{"low":[0,0,885,1516,-86.0,805.7,950.7,1628.5],"bkf":[889,0,885,870,-81.7,1498.6,950.7,934.6],"up":[1778,0,676,753,26.8,805.7,726.2,808.9],"bku":[1778,757,676,752,31.1,806.8,726.2,807.8],"bk":[2458,0,555,741,94.4,806.8,596.2,796.0]}},"th":12},
     {"id":"y097","key":"g2_look_cream_cardigan","tier":2,"sec":"look","slot":"dress","name":"Кремовый уют","cur":"glitter","price":30,"covers":["top","bottom","coat","legs"],"img":{"f":"assets/glow2c/y097.webp","W":713,"H":2527,"parts":{"legs":[438,0,275,872,220,1779,344,1090],"low":[0,0,435,957,133,749,483,1063],"up":[0,960,678,662,15,870,753,736],"bk":[0,1625,452,490,15,749,754,816],"bku":[0,2118,452,409,15,883,754,682]},"foot":"#FED4D8"},"th":13},
     {"id":"y098","key":"g2_look_lilac_ruffle","tier":2,"sec":"look","slot":"dress","name":"Сиреневые рюши","cur":"glitter","price":30,"covers":["top","bottom","coat"],"img":{"f":"assets/glow2c/y098.webp","W":820,"H":2281,"parts":{"low":[0,0,741,1110,0,863,823,1233],"up":[0,1113,612,734,52,848,680,815],"bk":[0,1850,408,431,50,847,680,719],"bku":[411,1850,409,431,51,847,681,719]}},"th":14},
     {"id":"y099","key":"g2_look_pink_zip","tier":2,"sec":"look","slot":"dress","name":"Розовый костюм-худи","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes"],"img":{"f":"assets/glow2c/y099.webp","W":793,"H":3070,"parts":{"low":[0,0,485,1933,123,735,539,2148],"up":[0,1936,594,633,62,863,660,703],"bk":[0,2572,395,498,62,735,659,830],"bku":[398,2572,395,421,62,862,659,701]}},"th":15},
@@ -155,7 +155,7 @@
     {"id":"y135","key":"g2_hair_mint_twintails","tier":2,"sec":"hair","slot":"hair","name":"Мятные хвостики","cur":"likes","price":2500,"hair":"y135","dome":{"top":-25.6,"halfW":445.1},"img":{"f":"assets/glow2/y135.webp","W":804,"H":1914,"parts":{"back":[0,0,402,382,-110.0,-72.5,1005.0,955.0],"front":[0,384,804,764,-110.0,-72.5,1005.0,955.0],"bk":[0,1150,804,764,-111.0,-72.5,1005.0,955.0]}},"th":51},
     {"id":"y136","key":"g2_hair_bow_tails","tier":2,"sec":"hair","slot":"hair","name":"Бант с хвостиками","cur":"likes","price":2500,"hair":"y136","dome":{"top":-25.6,"halfW":445.1},"img":{"f":"assets/glow2/y136.webp","W":804,"H":2194,"parts":{"back":[0,0,402,438,-110.0,-72.5,1005.0,1095.0],"front":[0,440,804,876,-110.0,-72.5,1005.0,1095.0],"bk":[0,1318,804,876,-110.0,-72.5,1005.0,1095.0]}},"th":52},
     {"id":"y137","key":"g2_hair_mint_long","tier":2,"sec":"hair","slot":"hair","name":"Мятные пряди с цветами","cur":"likes","price":2500,"hair":"y137","dome":{"top":-54.4,"halfW":324.9},"img":{"f":"assets/glow2/y137.webp","W":804,"H":2984,"parts":{"back":[0,0,402,596,-110.0,-60.0,1005.0,1490.0],"front":[0,598,804,1192,-110.0,-60.0,1005.0,1490.0],"bk":[0,1792,804,1192,-111.0,-60.0,1005.0,1490.0]}},"th":53},
-    {"id":"y138","key":"g3_look_lilac_fairy","tier":3,"sec":"look","slot":"dress","name":"Сиреневая фея","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes"],"img":{"f":"assets/glow3c/y138.webp","W":838,"H":2826,"parts":{"back":[0,2255,838,318,-131,745,1047,398],"shoes":[0,2576,253,250,235,2563,316,312],"low":[0,0,669,1822,21,854,743,2025],"up":[256,2576,332,194,210,868,369,215],"bk":[0,1825,274,427,180,854,457,711]}},"th":0},
+    {"id":"y138","key":"g3_look_lilac_fairy","tier":3,"sec":"look","slot":"dress","name":"Сиреневая фея","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes"],"img":{"f":"assets/glowh/y138.webp","t":"assets/glowh/y138t.webp","W":3553,"H":1969,"parts":{"back":[0,0,927,1969,-104.3,721.9,995.8,2115.1],"low":[931,0,927,1834,-104.3,865.9,995.8,1970.1],"bkf":[1862,0,926,1245,-106.4,1498.6,994.7,1337.4],"wbk":[1862,1249,757,444,-14.1,721.9,813.2,477.0],"up":[1862,1697,307,230,227.6,865.9,329.8,247.1],"bk":[2792,0,757,820,-14.1,721.9,813.2,880.9],"shoes":[2792,824,275,283,244.8,2547.0,295.4,304.0],"shoesbk":[2792,1111,295,161,234.1,2678.1,316.9,172.9]}},"th":0},
     {"id":"y139","key":"g3_look_black_gown","tier":3,"sec":"look","slot":"dress","name":"Чёрное вечернее","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes"],"img":{"f":"assets/glow3c/y139.webp","W":702,"H":2143,"parts":{"shoes":[286,1754,246,104,235,2754,308,130],"low":[0,0,702,1751,33,872,780,1946],"bk":[0,1754,283,389,162,916,471,648]}},"th":1},
     {"id":"y140","key":"g3_look_white_angel","tier":3,"sec":"look","slot":"dress","name":"Белый ангел","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes"],"img":{"f":"assets/glow3c/y140.webp","W":838,"H":1528,"parts":{"back":[0,1210,838,318,-131,745,1047,398],"shoes":[454,0,262,480,229,2284,327,600],"low":[0,0,451,777,143,854,501,863],"bk":[0,780,263,427,174,854,438,711]}},"th":2},
     {"id":"y141","key":"g3_look_lilac_train","tier":3,"sec":"look","slot":"dress","name":"Сиреневый шлейф","cur":"glitter","price":30,"covers":["top","bottom","coat","shoes","legs"],"img":{"f":"assets/glow3c/y141.webp","W":810,"H":2174,"parts":{"back":[0,0,526,814,68,1560,657,1018],"legs":[529,0,281,781,217,1740,351,976],"shoes":[401,1550,257,202,232,2634,321,253],"low":[0,817,593,730,63,850,659,811],"up":[0,1983,328,191,210,871,365,212],"bk":[0,1550,398,430,61,850,663,716]}},"th":3},
@@ -300,13 +300,14 @@
       }
       return MIRROR(draw(r, part, ctx));   // своей спины нет — спереди, отражённая
     }
+    if (ctx.under && part === "low" && P.bkf) return draw(r, "bkf", ctx);   // низ со спины в полный рост — свой, а не перед
     return draw(r, part, ctx);
   }
   // часть образа для места, которое не занято своей вещью: обувь, чулки, сумка, ободок… (если художник вырезал их отдельно)
   function extra(W, slot, ctx) {
     const d = W && W.dress, r = d && BY[d.id];
     if (!r || r.slot === slot || (W[slot] && W[slot] !== d) || !r.img.parts[slot]) return "";
-    return draw(r, slot, ctx);
+    return draw(r, ctx && ctx.under && r.img.parts[slot + "bk"] ? slot + "bk" : slot, ctx);   // under — вид сзади в полный рост: обувь со спины
   }
   // цвет ступни в чулках и гольфах (своих или из образа) — для обуви с открытым подъёмом
   function footOf(W) {
@@ -321,7 +322,13 @@
   // крылья и всё, что за спиной, у надетых вещей
   function backs(W, ctx) {
     let s = "";
-    if (W) for (const k in W) { const r = W[k] && BY[W[k].id]; if (r && r.img.parts.back) s += draw(r, "back", ctx); }
+    if (W) for (const k in W) { const r = W[k] && BY[W[k].id]; if (r && r.img.parts.back && !(ctx && ctx.under && r.img.parts.wbk)) s += draw(r, "back", ctx); }   // under — подложка вида со спины: свои крылья сзади есть (wbk)
+    return s;
+  }
+  // то же со спины: у крупных картинок крылья сзади нарисованы отдельно (wbk), у остальных — отражённые передние
+  function backsBk(W, ctx) {
+    let s = "";
+    if (W) for (const k in W) { const r = W[k] && BY[W[k].id]; if (r) s += r.img.parts.wbk ? draw(r, "wbk", ctx) : r.img.parts.back ? MIRROR(draw(r, "back", ctx)) : ""; }
     return s;
   }
   // причёска-картинка в формате причёсок klava.js (HAIRX): back — за спиной, front — чёлка и пряди у лица, view — со спины.
@@ -339,12 +346,13 @@
   // превью вещи для плиток: клетка общего атласа уровня (одна картинка на уровень — не грузим листы вещей)
   function thumbHTML(id, cls) {
     const r = BY[id], A = r && ATLAS[r.tier]; if (!A || typeof r.th !== "number") return `<div class="glt${cls ? " " + cls : ""}"></div>`;   // клетки нет — пустое место, не чужая вещь
+    if (r.img && r.img.t) return `<div class="glt${cls ? " " + cls : ""}" style="background-image:url(${r.img.t});background-size:100% 100%"></div>`;   // крупная картинка — своё превью
     const c = r.th % A.cols, row = Math.floor(r.th / A.cols);
     const px = A.cols > 1 ? (c / (A.cols - 1)) * 100 : 0, py = A.rows > 1 ? (row / (A.rows - 1)) * 100 : 0;
     return `<div class="glt${cls ? " " + cls : ""}" style="background-image:url(${A.f});background-size:${A.cols * 100}% ${A.rows * 100}%;background-position:${px.toFixed(3)}% ${py.toFixed(3)}%"></div>`;
   }
 
-  window.KlavaGlow = { TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.id]); }, ofTier, hairs, art, extra, covers, footOf, backs, dome, hairX, thumbHTML, preload, all: () => DATA.slice() };
+  window.KlavaGlow = { TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.id]); }, ofTier, hairs, art, extra, covers, footOf, backs, backsBk, dome, hairX, thumbHTML, preload, all: () => DATA.slice() };
 
   // ================= магазин «✨ Сияние» =================
   // Смотреть и примерять можно всё. Покупать — вещи своего уровня Сияния и ниже. Примерка — на КОПИИ сохранения:

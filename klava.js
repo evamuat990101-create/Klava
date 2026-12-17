@@ -1977,7 +1977,7 @@
     const topHid = o.wear && o.wear.head && window.KlavaItems ? window.KlavaItems.hidesNest(o.wear.head) : o.head === "cap" || o.head === "hat";
     curCut = (PHOTO[o.hairStyle] || (HX && HX.glow)) && !o.noHair ? headCut(o, o.wear && o.wear.head && window.KlavaItems ? o.wear.head.kind : o.head === "hat" ? "hat" : "") : "";
     // вещи-картинки «✨ Сияния» (glow.js) — каждая часть на своём слое; gc.dome — макушка причёски (для шапок и бантов)
-    const GL = o.wear && window.KlavaItems && window.KlavaGlow, gc = GL ? { dome: GL.dome(o) } : null;
+    const GL = o.wear && window.KlavaItems && window.KlavaGlow, gc = GL ? { dome: GL.dome(o), under: !!o.backBody } : null;
     if (GL) g.push(GL.backs(o.wear, gc));   // крылья — за волосами
     if (HX) { if (HX.back) g.push(glowCut(HX, HX.back(hc, hd, hl, topHid))); }
     else if (!long) g.push(hairShortBack(hc, hd));
@@ -2010,7 +2010,7 @@
     // свой наряд и вещь из сундука рисуют весь верх (с лифом) после рук — тогда куртку кладём после него, иначе верх закрывает её
     const coatLate = !!(GL && W.coat && !(cloth && cloth.t === "y"));
     const uc = GL && W.coat ? underCoat : (s) => s;   // под курткой — без торчащих рукавов (часть up: рукава; корпус и юбка платья — до рук, их не трогаем)
-    g.push(cloth ? IT.art(cloth, { full, part: "low", noSet: !!bot }) : KB.outfit(o.outfit, o.outfitColor, "low"));
+    g.push(cloth ? IT.art(cloth, { full, part: "low", noSet: !!bot, under: !!o.backBody }) : KB.outfit(o.outfit, o.outfitColor, "low"));
     if (GL && W.coat && !coatLate) g.push(GL.art(W.coat, { part: "low" }));
     g.push(KB.armsSkin());
     g.push(uc(cloth ? IT.art(cloth, { full, part: "up", noSet: !!bot }) : KB.outfit(o.outfit, o.outfitColor, "up")));
@@ -2222,7 +2222,7 @@
     }
     const hides = W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat";
     if (o.hairStyle === "nest" && !hides) g.push(MIRROR(nest(hc, hd)));
-    if (GL) g.push(MIRROR(GL.backs(W, gc)) + (W.hacc ? GL.art(W.hacc, Object.assign({ back: true }, gc)) : ""));   // крылья и банты — сзади видно поверх волос
+    if (GL) g.push((GL.backsBk ? GL.backsBk(W, gc) : MIRROR(GL.backs(W, gc))) + (W.hacc ? GL.art(W.hacc, Object.assign({ back: true }, gc)) : ""));   // крылья и банты — сзади видно поверх волос
     if (W.head && IT) { g.push(GL && W.head.t === "y" ? GL.art(W.head, Object.assign({ back: true }, gc)) : MIRROR(IT.art(W.head, { nest: o.hairStyle === "nest", back: true, fit: headFit(o, W.head.kind) }))); return retone(`<svg viewBox="${o.view || VIEW}" xmlns="http://www.w3.org/2000/svg">${AURA_DEFS}${g.join("")}</svg>`, o.skinTone); }
     if (o.head === "cap") g.push(fitG(P("M 130,330 C 120,60 664,60 654,330 Q 392,300 130,330 Z", "#2B2230", OL, 9)
       + P("M 392,112 L 392,300 M 260,140 Q 300,220 296,316 M 524,140 Q 484,220 488,316", "none", "#3B3242", 6)
