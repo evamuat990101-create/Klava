@@ -333,8 +333,10 @@
   };
   let ankleCover = false;
   const setAnkleCover = (v) => { ankleCover = !!v; };   // klavaSVG включает на время рисования обуви поверх клёша
+  let footCol = "";
+  const setFoot = (c) => { footCol = c || ""; };   // чулки «Сияния»: ступня в подъёме туфли — цвета чулка, а не голая (klavaSVG включает на время обуви)
   function footL(kind, col) {
-    const c = col || SKIN, pts = FOOT[kind === "heel" ? "heel" : "flat"], n = pts.length;
+    const c = col || footCol || SKIN, pts = FOOT[kind === "heel" ? "heel" : "flat"], n = pts.length;
     const d = pthH(pts, vlen(ANK_O, dist(pts[0], pts[1]) / 3), vlen(ANK_I, dist(pts[n - 2], pts[n - 1]) / 3));
     if (ankleCover) return P(d + " Z", c);
     return P(d + " L 351.9,2705 L 285.3,2705 Z", c, "none", 0) + P(d, "none");
@@ -625,7 +627,7 @@
     FLOOR, VIEW_FULL, VIEW_H, WAIST, HIP, CROTCH, KNEE, ANKLE, WRIST, ELBOW, HAND_TIP, T_L, LEG_O, LEG_I,
     P, C, E, MIR, twin, pth, pthH, sym, symLine, lerpX, bodyX, innerX, armO, armI,
     BODY_D, TORSO_D, skin, armsSkin, armSkinL, sleeveL, sleeves, SL, sl, NECKS, BUSTS, topD, topReset, sideX, neckLine, hemBand, strapL, straps, ruffle,
-    pantsD, pantX, skirtD, hemOf, hemArc, waistband, footL, setAnkleCover, sneakerL, heelL, bunnyL, sockL, warmerL, bowAt, soleL, bootL, flatL, bearL, tights, sheen, clipTo, dotsIn, flowerAt,
+    pantsD, pantX, skirtD, hemOf, hemArc, waistband, footL, setAnkleCover, setFoot, sneakerL, heelL, bunnyL, sockL, warmerL, bowAt, soleL, bootL, flatL, bearL, tights, sheen, clipTo, dotsIn, flowerAt,
     outfit, DRESS_OUTFITS, defaultPants, defaultShoes, jeansArt,
   };
 })();

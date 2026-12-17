@@ -1996,10 +1996,12 @@
     // обувь поверх клёша: ступня с верхней линией (иначе кожа сливается с тканью)
     const cover = !!(bot && IT.ankle && IT.ankle(bot) && !IT.under(bot));
     if (KB.setAnkleCover) KB.setAnkleCover(cover);
+    if (KB.setFoot) KB.setFoot(GL && full && GL.footOf ? GL.footOf(W) : "");
     // образ из Сияния с обувью на картинке — своей обуви по умолчанию под ним не рисуем
     const shoes = !full ? "" : W.shoes && IT ? IT.art(W.shoes, { full }) : GL && GL.covers(W, "shoes") ? GL.extra(W, "shoes", gc)
       : KB.defaultShoes(o.stage || 0, isDress || own || (bot && IT.bare(bot)));
     if (KB.setAnkleCover) KB.setAnkleCover(false);
+    if (KB.setFoot) KB.setFoot("");
     if (bot && IT.under(bot)) g.push(shoes);   // широкие брюки в пол закрывают обувь
     g.push(bot ? IT.art(bot, { full }) : isDress || own ? "" : KB.defaultPants(o.stage || 0));
     if (!(bot && IT.under(bot))) g.push(shoes);
