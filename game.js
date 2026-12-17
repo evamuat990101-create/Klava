@@ -74,7 +74,11 @@
   // Ссылка на игру в Телеграме: https://t.me/<имя_бота>/play («play» — короткое имя из /newapp в BotFather)
   const BOT_APP = "https://t.me/klavaijora_bot/play";
   const BOT_CHAT = "https://t.me/klavaijora_bot";   // приглашения идут через чат с ботом: так бот узнаёт, кто кого позвал
-  const REF_BONUS = 100;
+  // за подругу по ссылке (с 18.12.2026): +300 ❤️ и +10 💎. До этого было +100 ❤️ — столько и считаем у старых записей без lk/gl.
+  // В записи подруги — сколько за неё начислено (lk ❤️, gl 💎): по ним сводка в «Бонусах» и слияние копий
+  const REF_BONUS = { h: 300, gl: 10 }, REF_OLD = 100, REF_PRIZE = "+300 ❤️ и +10 💎";
+  const refGot = (f) => ({ h: f && f.lk != null ? Math.max(0, Math.min(1000, Math.floor(Number(f.lk) || 0))) : REF_OLD,
+    gl: f && f.gl != null ? Math.max(0, Math.min(100, Math.floor(Number(f.gl) || 0))) : 0 });
   // Реклама за награду — сеть AdsGram (adsgram.ai). Игрок сам жмёт кнопку во вкладке «Бонусы»;
   // досмотрел ролик до конца — +AD_REWARD 💎. AD_PER_DAY — сколько роликов за игровые сутки (с 04:00 МСК), 0 — без лимита.
   // AD_BLOCK — номер блока «Reward» из кабинета partner.adsgram.ai. Пусто — кнопки нет.
@@ -1435,16 +1439,16 @@
   // ---------------- приглашения ----------------
   const myId = () => TG && TG.initDataUnsafe && TG.initDataUnsafe.user ? TG.initDataUnsafe.user.id : 0;
   // в настоящей игре ссылка ведёт в чат с ботом: подруга жмёт «Старт», бот проверяет, что она новенькая,
-  // и присылает пригласившей кнопку «Забрать +100 ❤️»
+  // и присылает пригласившей кнопку «Забрать +300 ❤️ и +10 💎»
   const refLink = () => LIVE && myId() ? `${BOT_CHAT}?start=ref_${myId().toString(36)}` : `${BOT_APP}?startapp=ref_${S.refCode}`;
   function refCard() {
-    const n = S.refFriends.length;
+    const n = S.refFriends.length, sum = S.refFriends.reduce((a, f) => { const b = refGot(f); a.h += b.h; a.gl += b.gl; return a; }, { h: 0, gl: 0 });
     const who = n ? S.refFriends.slice(-3).map((f) => f.name).join(", ") + (n > 3 ? " и ещё " + (n - 3) : "") : "";
-    return `<div class="card ref"><div class="pn"><b>👭 Пригласи подругу — +${REF_BONUS} ❤️</b>
-        <div class="sub">${LIVE ? "Когда подруга впервые откроет игру по твоей ссылке, бот пришлёт тебе кнопку «Забрать +100 ❤️». Без лимита." : "Сердца придут, когда подруга впервые откроет игру по твоей ссылке. Без лимита."}</div></div>
+    return `<div class="card ref"><div class="pn"><b>👭 Пригласи подругу — ${REF_PRIZE}</b>
+        <div class="sub">${LIVE ? `Когда подруга впервые откроет игру по твоей ссылке, бот пришлёт тебе кнопку «Забрать ${REF_PRIZE}».` : "Подарок придёт, когда подруга впервые откроет игру по твоей ссылке."} За каждую новую подругу, без лимита.</div></div>
       <div class="reflink">${refLink().replace("https://", "")}</div>
       <div class="refbtns"><button class="btn" data-act="refShare">Отправить подругам</button><button class="btn" data-act="refCopy">Копировать</button></div>
-      <div class="sub">${n ? `Пришли по ссылке: <b>${n}</b> · ты получила <b>${fmt(n * REF_BONUS)} ❤️</b><br>${who}` : "Пока никто не пришёл."}</div>
+      <div class="sub">${n ? `Пришли по ссылке: <b>${n}</b> · ты получила <b>${fmt(sum.h)} ❤️${sum.gl ? ` и ${fmt(sum.gl)} 💎` : ""}</b><br>${who}` : "Пока никто не пришёл."}</div>
       ${TEST ? `<button class="btn mini" style="margin-top:8px" data-act="refDemo">Тест: подруга пришла по ссылке</button>` : ""}
     </div>`;
   }
@@ -1466,7 +1470,7 @@
     else copyText(link);
   }
   // Друг открыл игру по ссылке. В прототипе только запоминаем, кто позвал; в настоящей игре сервер
-  // проверит, что игрок новый и это не он сам, начислит пригласившей +100 ❤️ и бот пришлёт ей сообщение.
+  // проверит, что игрок новый и это не он сам, начислит пригласившей +300 ❤️ и +10 💎 и бот пришлёт ей сообщение.
   function checkInvite(param) {
     const m = /^ref_([A-Za-z0-9]+)$/.exec(param || "");
     if (!m || !S || S.refBy || m[1] === S.refCode || !isNewPlayer) return;
@@ -1748,8 +1752,13 @@
   const lookNote = (t, btn) => `<div class="tl-stage tl-empty"><div class="sub">${t}</div>${btn || ""}</div>`;
   // Клава в топе — без мимики: спокойное лицо, как на главном экране между выражениями (только моргает).
   // С улыбкой глазами (expr «smile») щёчки поднимали нижние веки — глаза щурились, а лицо казалось опухшим
+  // Кнопка в углу картинки: «Во весь рост» — Клава целиком, с обувью; «Крупно» — как аватарка (лицо и плечи).
+  // Выбор запоминается: листаешь топ стрелками — все Клавы в том же виде
+  let lookFull = false;
+  try { lookFull = localStorage.getItem("klava_look_full") === "1"; } catch (e) { }
   function lookPic(st) {
-    try { return `<div class="tl-stage">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { mood: "normal", live: true }))}</div></div>`; }
+    try { return `<div class="tl-stage${lookFull ? " full" : ""}">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { mood: "normal", live: true, full: lookFull }))}</div>`
+      + `<button class="tl-zoom" data-act="lookZoom">${lookFull ? "🔍 Крупно" : "👗 Во весь рост"}</button></div>`; }
     catch (e) { console.warn("look", e); return lookNote("Не получилось нарисовать эту Клаву 🙈"); }
   }
   // ключ → { look, l, liked, gone, err, at }: пока игра открыта, ту же Клаву минуту не перезагружаем
@@ -1815,7 +1824,7 @@
       ? `<button class="tl-arr l" data-act="lookGo" data-v="${esc(list[(i + n - 1) % n].k)}" aria-label="Предыдущий игрок">‹</button>`
         + `<button class="tl-arr r" data-act="lookGo" data-v="${esc(list[(i + 1) % n].k)}" aria-label="Следующий игрок">›</button>` : "";
     const sc = +r.s || 0, sheet = lookOn() && $("modal").firstElementChild;
-    sig = r.k + "|" + sig;
+    sig = r.k + "|" + sig + (lookFull ? "|full" : "");
     if (sheet && sig === lookSig && sheet.querySelector(".tl-foot")) { sheet.querySelector(".tl-foot").innerHTML = foot; return; }   // та же Клава — только кнопка
     lookSig = sig;
     const t = GLOW_TIERS[glowTier(sc)];   // ★-игрок: большая корона, имя в рамке и название ступени
@@ -1824,7 +1833,7 @@
       : `<div class="tl-h"><span class="tl-n">${topPlace(i)}</span><b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>`;
     const html = `<div class="tl">
       ${head}
-      <div class="tl-sub">${sc ? `★${sc} · ${starTitle(sc)}` : `вау ${+r.w || 0}%`}</div>${t ? `<div class="tl-tier tg-${t.id}">${t.name}</div>` : ""}
+      <div class="tl-sub">${sc ? `★${sc} · ${starTitle(sc)}` : `вау ${+r.w || 0}%`}${t ? ` <span class="tl-tier tg-${t.id}">${t.name}</span>` : ""}</div>
       <div class="tl-wrap">${pic}${arr}</div>
       <div class="tl-foot">${foot}</div>
       <button class="btn link" data-act="close">Закрыть</button></div>`;
@@ -2076,8 +2085,8 @@
     const id = g.k + ":" + (g.k === "r" ? g.f : g.r);
     if (g.k !== "p" && S.claimed.includes(id)) { toast("Этот подарок уже забран ✅"); return; }   // покупку проверяем ниже: к ней мог не дойти подарок
     if (g.k === "r") {
-      S.refFriends.push({ name: g.n, at: g.t * 1000, id: g.f }); S.likes += REF_BONUS;
-      zhora("Подружка! Подружка!"); SND.sfx("coins"); confetti(30); toast(`${g.n} — по твоей ссылке: +${REF_BONUS} ❤️`);
+      S.refFriends.push({ name: g.n, at: g.t * 1000, id: g.f, lk: REF_BONUS.h, gl: REF_BONUS.gl }); S.likes += REF_BONUS.h; S.glitter += REF_BONUS.gl;
+      zhora("Подружка! Подружка!"); SND.sfx("coins"); confetti(30); toast(`${g.n} — по твоей ссылке: ${REF_PRIZE}`);
     } else if (g.k === "p") {
       // подарок к покупке (bg 💎, bh ❤️) есть только в ссылках бота с 08.12.2026 — к старым покупкам его не добавляем
       const b = { gl: Math.max(0, Math.min(1e5, Math.floor(Number(g.bg) || 0))), h: Math.max(0, Math.min(1e6, Math.floor(Number(g.bh) || 0))) };
@@ -2235,13 +2244,13 @@
     for (const k of ["beautySeen", "beauty2Seen", "beauty3Seen", "heroSeen", "wrSeen", "mlSeen", "seen50", "seen100"]) if (src[k] && !dst[k]) dst[k] = src[k];
     if ((Number(src.gamesSeen) || 0) > (Number(dst.gamesSeen) || 0)) dst.gamesSeen = Number(src.gamesSeen);
     if (isObj(src.mig)) { if (!isObj(dst.mig)) dst.mig = {}; for (const k in src.mig) if (src.mig[k] && !dst.mig[k]) dst.mig[k] = src.mig[k]; }
-    // подруги по ссылке: каждая — +REF_BONUS ❤️ и отметка, что её подарок забран (как в applyGift)
+    // подруги по ссылке: каждая — то, что за неё начислено (refGot: старые — +100 ❤️), и отметка, что её подарок забран (как в applyGift)
     const claimed = arr(dst, "claimed"), claim = (id) => { if (!claimed.includes(id)) { claimed.push(id); got.n++; } };
     const fk = (f) => (f.id != null ? "i" + f.id : "n" + f.name + "|" + f.at);
     const fr = arr(dst, "refFriends"), have = new Set(fr.filter(isObj).map(fk));
     for (const f of Array.isArray(src.refFriends) ? src.refFriends : []) {
       if (!isObj(f) || have.has(fk(f))) continue;
-      have.add(fk(f)); fr.push(Object.assign({}, f)); got.n++; give(0, REF_BONUS);
+      have.add(fk(f)); fr.push(Object.assign({}, f)); got.n++; { const b = refGot(f); give(b.gl, b.h); }
       if (f.id != null) claim("r:" + f.id);
     }
     // покупки за звёзды. Одна покупка бывает записана по-разному: окном оплаты (без номера r) и кнопкой бота (с номером),
@@ -3203,6 +3212,10 @@
       case "topReload": loadTop(true); drawPanel(); break;
       case "topLook": SND.sfx("whoosh", { vol: 0.35 }); openLook(v, true); break;
       case "lookGo": SND.sfx("flip", { vol: 0.4 }); openLook(v); break;
+      case "lookZoom":
+        lookFull = !lookFull; SND.sfx("flip", { vol: 0.4 });
+        try { localStorage.setItem("klava_look_full", lookFull ? "1" : ""); } catch (e) { }
+        drawLook(); break;
       case "lookLike": likeLook(); break;
       case "lookRetry": fetchLook(lookK); drawLook(); break;
       case "topHide": loadTop(true, +v); drawPanel(); break;
@@ -3245,8 +3258,8 @@
       case "refCopy": copyText(refLink()); break;
       case "refDemo": {
         const name = DEMO_FRIENDS[S.refFriends.length % DEMO_FRIENDS.length];
-        S.refFriends.push({ name, at: Date.now() }); S.likes += REF_BONUS;
-        zhora("Подружка! Подружка!"); toast(`${name} пришла по твоей ссылке: +${REF_BONUS} ❤️`); redraw(); break;
+        S.refFriends.push({ name, at: Date.now(), lk: REF_BONUS.h, gl: REF_BONUS.gl }); S.likes += REF_BONUS.h; S.glitter += REF_BONUS.gl;
+        zhora("Подружка! Подружка!"); toast(`${name} пришла по твоей ссылке: ${REF_PRIZE}`); redraw(); break;
       }
       case "reset": if (confirm("Сбросить прототип к «Чучелу»?")) { S = fresh(); closeModal(); tab = "proc"; announced.clear(); drawScene(true); drawZhora(); redraw(); zhora("Клава — чучело!"); } break;
       case "beauty": closeModal(); if (v === "home") openHome(); else SAL.open(v || "makeup"); break;
