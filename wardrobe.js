@@ -2,23 +2,77 @@
 //  🎁 Сундуки — серебряный (500 ❤️), золотой (2000 ❤️), бриллиантовый (25 💎): одно открытие — одна новая вещь;
 //  👚 Мои вещи — Клава в полный рост, вещи по разделам, нажал — надела, ещё раз — сняла; «💾 Сохранить образ» — в «Мои образы»;
 //  👑 Образы — готовые наборы за 💎: покупаются целиком и сразу надеваются.
+// С 16.12 «Мои вещи» и «Образы» живут прямо во вкладке «Гардероб» (game.js), а кнопка «🎁 Сундуки» открывает это окно
+// только с сундуками (open("chests", { solo: true })). Все три режима остаются для «Цветочного» → «👗 Открыть гардероб».
+// Плитки вещей, разделы и карточки образов — общие для окна и вкладки (KlavaWardrobe.ui).
 // Вещи и рисунки — items.js; деньги, сохранение и что с чем не надевается вместе — game.js (api).
 (function () {
   const A = window.KlavaArt, KI = window.KlavaItems;
   const SND = window.KlavaSound || { sfx() { }, voice() { return 0; } };
-  let api = null, scr = null, mode = "chests", cat = "all", busy = false, full = false, timers = [], lastGot = null;
+  let api = null, scr = null, mode = "chests", cat = "all", busy = false, full = false, timers = [], lastGot = null, solo = false;
   const $ = (id) => document.getElementById(id);
   const S = () => api.S();
   const fmt = (n) => n.toLocaleString("ru-RU");
   const later = (ms, f) => { const t = setTimeout(f, ms); timers.push(t); return t; };
-  const CATS = [["all", "✨", "Всё"], ["top", "👚", "Верх"], ["bottom", "👖", "Низ"], ["dress", "👗", "Платья"], ["shoes", "👠", "Обувь"],
-    ["bag", "👜", "Сумки"], ["head", "🎀", "Голова"], ["ears", "💎", "Серьги"], ["neck", "📿", "Шея"], ["eyes", "🕶️", "Очки"]];
   const TIER_LABEL = { s: "обычная", g: "редкая", d: "роскошная", p: "из образа" };
   const owned = () => S().items || [];
   const has = (id) => owned().includes(id);
   const worn = (id) => { const it = KI.byId(id); return !!it && (S().wear || {})[it.slot] === id; };
   const left = (t) => KI.CHESTS[t].filter((id) => !has(id)).length;
   const price = (t) => `${fmt(KI.TIER[t].price)} ${KI.TIER[t].cur === "likes" ? "❤️" : "💎"}`;
+
+  // ---------------- общие куски: «Мои вещи» и «Образы» (это окно и вкладка «Гардероб» в game.js) ----------------
+  // Разделы вещей: [ключ, значок, название]. Ключ — место на теле (slot), кроме «Всё», «Наряды» (старые наряды Клавы —
+  // только во вкладке) и «Сияние» (вещи из магазина «✨ Сияние», номера на «y»: они есть и в своих разделах, со значком ✨)
+  const CATS = [["all", "✨", "Всё"], ["outfits", "🧥", "Наряды"], ["glow", "✨", "Сияние"], ["top", "👚", "Верх"], ["bottom", "👖", "Низ"],
+    ["dress", "👗", "Платья"], ["coat", "🧥", "Верхняя одежда"], ["legs", "🧦", "Чулки и носки"], ["shoes", "👠", "Обувь"], ["bag", "👜", "Сумки"],
+    ["head", "🎩", "Голова"], ["hacc", "🎀", "Для волос"], ["ears", "💎", "Серьги"], ["neck", "📿", "Шея"], ["eyes", "🕶️", "Очки"], ["hand", "🧸", "В руках"]];
+  const isGlow = (id) => typeof id === "string" && id[0] === "y";
+  // «Собрано N из 300» — только вещи из сундуков: без вещей из готовых образов (p…) и из «Сияния» (y…)
+  const chestGot = (ids) => (ids || []).filter((id) => /^[sgd]\d/.test(id)).length;
+  // свои вещи, которые знает каталог (незнакомые номера не показываем, но и не выбрасываем); новые — первыми
+  const mineOf = (ids) => (ids || []).map((id) => KI.byId(id)).filter(Boolean).reverse();
+  function countOf(list) {   // сколько вещей в каждом разделе
+    const n = { all: list.length, glow: 0 };
+    for (const it of list) { n[it.slot] = (n[it.slot] || 0) + 1; if (isGlow(it.id)) n.glow++; }
+    return n;
+  }
+  const inCat = (it, c) => c === "all" || (c === "glow" ? isGlow(it.id) : it.slot === c);
+  // «Ещё 1 вещь ждёт / 3 вещи ждут / 260 вещей ждут в сундуках»
+  const moreText = (n) => `Ещё ${n} ${n % 10 === 1 && n % 100 !== 11 ? "вещь ждёт" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "вещи ждут" : "вещей ждут"} в сундуках`;
+  // рамка плитки: серебро, золото, бриллиант, вещь из образа; у «Сияния» — по уровню (1 розовый, 2 золотой, 3 сиреневый)
+  const tierCls = (it) => (it.t ? "wr-" + it.t : isGlow(it.id) ? "wr-y" + (it.tier || 1) : "");
+  // плитка вещи: attr — что делает нажатие (data-w здесь, data-act во вкладке); pic — картинка сразу,
+  // без неё — пустое место, картинку вставят, когда плитку станет видно (вещей бывают сотни)
+  function tileHTML(it, on, attr, pic, hide) {
+    const y = isGlow(it.id);
+    return `<button class="wr-it ${tierCls(it)}${on ? " on" : ""}" data-c="${it.slot}"${y ? " data-y=\"1\"" : ""} ${attr} data-v="${it.id}"${hide ? " hidden" : ""}>`
+      + `<i class="wr-th${pic ? " ok" : ""}" data-th="i:${it.id}">${pic || ""}</i>${y ? `<em class="wr-yb">✨</em>` : ""}<span>${it.name}</span></button>`;
+  }
+  // «🎲 Случайный»: платье или верх с низом, остальное — как повезёт. Готовый образ из «Сияния» (covers) сам закрывает
+  // верх, низ и ещё что-то — на эти места ничего не добавляем
+  function randomPick(ids) {
+    const by = {}; for (const it of mineOf(ids)) (by[it.slot] = by[it.slot] || []).push(it);
+    const rnd = (a) => a[Math.floor(Math.random() * a.length)], pick = [];
+    if (by.dress && (!by.top || Math.random() < 0.5)) pick.push(rnd(by.dress)); else { if (by.top) pick.push(rnd(by.top)); if (by.bottom) pick.push(rnd(by.bottom)); }
+    const cov = new Set(pick.flatMap((it) => it.covers || []));
+    for (const s of ["coat", "legs", "shoes", "bag", "head", "hacc", "ears", "neck", "eyes", "hand"]) {
+      if (by[s] && !cov.has(s) && Math.random() < (s === "coat" || s === "hand" ? 0.35 : s === "legs" || s === "hacc" ? 0.5 : 0.7)) pick.push(rnd(by[s]));
+    }
+    return pick.map((it) => it.id);
+  }
+  // карточка готового образа; act(что, id) → атрибуты кнопки ("wear" — надеть свой, "buy" — примерить и купить);
+  // attr — ещё атрибуты карточки
+  function lookCard(L, mine, on, act, pic, attr) {
+    const lk = L.cur === "likes";
+    return `<div class="wr-look${mine ? " mine" : ""}${on ? " on" : ""}"${attr ? " " + attr : ""}>${L.fresh && !mine ? `<span class="wr-new">новинка</span>` : ""}
+      <div class="wr-look-k" ${act(mine ? "wear" : "buy", L.id)}>${pic}${mine ? "" : `<span class="wr-try">👀 примерить</span>`}</div>
+      <b>${L.name}</b><div class="sub">${L.note}</div>
+      ${on ? `<span class="tag wr-on">✓ надето</span>` : mine ? `<button class="btn mini" ${act("wear", L.id)}>Надеть</button>`
+        : `<button class="btn mini${lk ? " lk" : " gl"}" ${act("buy", L.id)}>${fmt(L.price)} ${lk ? "❤️" : "💎"}</button>`}</div>`;
+  }
+  // образ сейчас на Клаве: все его вещи надеты
+  const lookOn = (L, wear) => L.items.every((id) => { const it = KI.byId(id); return !!it && (wear || {})[it.slot] === id; });
 
   // ---------------- сундук (SVG) ----------------
   const CH = {
@@ -58,23 +112,27 @@
     full = false;
     try { tg.BackButton.offClick(back); tg.BackButton.hide(); } catch (e) { }
   }
-  function open(m) {
+  // o.solo — только сундуки (кнопка «🎁 Сундуки» во вкладке «Гардероб»): без режимов, а «👗 Надеть» после сундука
+  // закрывает окно и показывает вещь во вкладке (api.wearGot)
+  function open(m, o) {
     if (!scr) {
       scr = document.createElement("div"); scr.id = "wardrobeScreen"; scr.className = "gs wr"; scr.hidden = true;
       document.body.appendChild(scr);
       scr.addEventListener("click", onClick);
     }
     if (scr.hidden) {
+      solo = !!(o && o.solo) && !!api.wearGot;
       scr.hidden = false; document.body.classList.add("gs-on"); tgEnter();
       scr.innerHTML = `<div class="gs-in sl-in">
         <div class="gs-top"><button class="gs-x" data-w="close">✕ Закрыть</button>
-          <div class="sl-title">ГАРДЕРОБ</div><div class="wr-pills"><div class="pill"><span>❤️</span><b id="wrLikes"></b></div><div class="pill"><span>💎</span><b id="wrGl"></b></div></div></div>
-        <div class="sl-modes">${[["chests", "🎁", "Сундуки"], ["closet", "👚", "Мои вещи"], ["looks", "👑", "Образы"]]
-          .map(([k, i, n]) => `<button data-wm="${k}"><i>${i}</i>${n}</button>`).join("")}</div>
+          <div class="sl-title">${solo ? "СУНДУКИ" : "ГАРДЕРОБ"}</div><div class="wr-pills"><div class="pill"><span>❤️</span><b id="wrLikes"></b></div><div class="pill"><span>💎</span><b id="wrGl"></b></div></div></div>
+        ${solo ? "" : `<div class="sl-modes">${[["chests", "🎁", "Сундуки"], ["closet", "👚", "Мои вещи"], ["looks", "👑", "Образы"]]
+          .map(([k, i, n]) => `<button data-wm="${k}"><i>${i}</i>${n}</button>`).join("")}</div>`}
         <div class="sl-body" id="wrBody"></div><div id="wrOv"></div></div>`;
       scr.classList.remove("in"); void scr.offsetWidth; scr.classList.add("in");
       SND.sfx("whoosh");
     }
+    if (solo) m = "chests";
     setMode(m || (owned().length ? mode : "chests"));
   }
   function stopAll() { timers.forEach(clearTimeout); timers = []; busy = false; }
@@ -111,7 +169,10 @@
       case "random": randomLook(); break;
       case "saveLook": if (api.saveLook && api.saveLook()) { drawKlava("sparkle"); later(1200, () => drawKlava()); } break;
       case "toChests": setMode("chests"); break;
-      case "wearGot": closeOv(); api.wear(v, true); cat = KI.byId(v).slot; setMode("closet"); SND.sfx("magic"); api.haptic("success"); break;
+      case "wearGot":
+        closeOv(); SND.sfx("magic"); api.haptic("success");
+        if (solo) { api.wearGot(v); close(); break; }   // из вкладки «Гардероб»: надеть и показать вещь там
+        api.wear(v, true); cat = KI.byId(v).slot; setMode("closet"); break;
       case "again": closeOv(); openChest(v); break;
       case "ovClose": closeOv(); break;
       case "look": api.buyLook(v); break;
@@ -121,7 +182,7 @@
 
   // ---------------- 🎁 сундуки ----------------
   function drawChests() {
-    const n = owned().filter((id) => id[0] !== "p").length;
+    const n = chestGot(owned());
     let h = `<div class="wr-scroll"><div class="wr-hint">Одно открытие — одна случайная новая вещь из этого сундука: повторов нет, у всех оставшихся вещей шанс одинаковый. Чем дороже сундук, тем красивее вещи. Собрано <b>${n} из 300</b>.</div>`;
     for (const t of ["s", "g", "d"]) {
       const T = KI.TIER[t], l = left(t), got = 100 - l;
@@ -147,7 +208,7 @@
       const more = left(t);
       $("wrOv").innerHTML = `<div class="wr-ov"><div class="wr-rev">
         <div class="wr-rays wr-${t}"></div><div class="wr-chest opened">${chestSVG(t, true)}</div>
-        <div class="wr-got wr-${t}"><div class="wr-got-th">${KI.thumb(id)}</div><div class="wr-tier">${KI.TIER[t].short} · ${TIER_LABEL[t]}</div><b>${it.name}</b></div>
+        <div class="wr-got wr-${t}"><div class="wr-got-th">${KI.thumbHTML(id)}</div><div class="wr-tier">${KI.TIER[t].short} · ${TIER_LABEL[t]}</div><b>${it.name}</b></div>
         <div class="wr-acts"><button class="btn big go" data-w="wearGot" data-v="${id}">👗 Надеть</button>
           ${more ? `<button class="btn ${KI.TIER[t].cur === "glitter" ? "gl" : ""}" data-w="again" data-v="${t}">Ещё раз · ${price(t)}</button>` : `<div class="wr-done">Сундук собран целиком! 🎉</div>`}
           <button class="btn link" data-w="ovClose">Потом</button></div></div></div>`;
@@ -160,21 +221,20 @@
 
   // ---------------- 👚 мои вещи ----------------
   function drawCloset() {
-    const mine = owned().map((id) => KI.byId(id)).filter(Boolean);
-    const cnt = {}; for (const it of mine) cnt[it.slot] = (cnt[it.slot] || 0) + 1;
+    const mine = mineOf(owned()), cnt = countOf(mine);
     if (cat !== "all" && !cnt[cat]) cat = "all";
     // «💾 Сохранить образ» — в «Мои образы» (вкладка «Гардероб» на главном экране); тогда счётчик вещей — на кнопке «Всё»
-    const got = mine.filter((x) => x.t !== "p").length, sv = !!api.saveLook;
+    const got = chestGot(owned()), sv = !!api.saveLook;
     $("wrBody").innerHTML = `<div class="wr-stage" id="wrStage"></div>
       <div class="wr-tools"><button class="btn mini" data-w="undress">🧺 Снять всё</button>${sv ? `<button class="btn mini wr-save" data-w="saveLook">💾 Сохранить образ</button>` : `<span>${got} / 300</span>`}
         <button class="btn mini" data-w="random">🎲 Случайно</button></div>
-      <div class="wr-cats">${CATS.filter(([k]) => k === "all" || cnt[k]).map(([k, i, n]) => `<button class="${cat === k ? "on" : ""}" data-w="cat" data-v="${k}"><i>${i}</i>${n}${k === "all" ? (sv ? `<small>${got}/300</small>` : "") : `<small>${cnt[k]}</small>`}</button>`).join("")}</div>
+      <div class="wr-cats">${CATS.filter(([k]) => k === "all" || (k !== "outfits" && cnt[k])).map(([k, i, n]) => `<button class="${cat === k ? "on" : ""}" data-w="cat" data-v="${k}"><i>${i}</i>${n}${k === "all" ? (sv ? `<small>${got}/300</small>` : "") : `<small>${cnt[k]}</small>`}</button>`).join("")}</div>
       <div class="wr-grid" id="wrGrid"></div>`;
     drawKlava();
-    const list = mine.filter((it) => cat === "all" || it.slot === cat).reverse();   // новые — первыми
-    let h = list.map((it) => `<button class="wr-it wr-${it.t}${worn(it.id) ? " on" : ""}" data-w="item" data-v="${it.id}">${KI.thumb(it.id)}<span>${it.name}</span></button>`).join("");
-    const more = 300 - mine.filter((x) => x.t !== "p").length;
-    if (more) h += `<button class="wr-it wr-more" data-w="toChests"><i>🎁</i><span>Ещё ${more} ${more % 10 === 1 && more % 100 !== 11 ? "вещь ждёт" : "вещей ждут"} в сундуках</span></button>`;
+    const list = mine.filter((it) => inCat(it, cat));   // новые — первыми
+    let h = list.map((it) => tileHTML(it, worn(it.id), 'data-w="item"', KI.thumbHTML(it.id))).join("");
+    const more = 300 - got;
+    if (more) h += `<button class="wr-it wr-more" data-w="toChests"><i>🎁</i><span>${moreText(more)}</span></button>`;
     $("wrGrid").innerHTML = h;
   }
   function drawKlava(m) { const st = $("wrStage"); if (st) st.innerHTML = A.klavaSVG(api.opts({ full: true, mood: m || "normal" })); }
@@ -186,13 +246,8 @@
     later(900, () => drawKlava());
   }
   function randomLook() {
-    const mine = owned().map((id) => KI.byId(id)).filter(Boolean);
-    if (!mine.length) { api.toast("Сначала открой сундук 🎁"); return; }
-    const by = {}; for (const it of mine) (by[it.slot] = by[it.slot] || []).push(it.id);
-    const rnd = (a) => a[Math.floor(Math.random() * a.length)];
-    const pick = [];
-    if (by.dress && (!by.top || Math.random() < 0.5)) pick.push(rnd(by.dress)); else { if (by.top) pick.push(rnd(by.top)); if (by.bottom) pick.push(rnd(by.bottom)); }
-    for (const s of ["shoes", "bag", "head", "ears", "neck", "eyes"]) if (by[s] && Math.random() < 0.7) pick.push(rnd(by[s]));
+    const pick = randomPick(owned());
+    if (!pick.length) { api.toast("Сначала открой сундук 🎁"); return; }
     api.undress(); for (const id of pick) api.wear(id, true);
     SND.sfx("magic"); api.haptic("light");
     drawKlava("sparkle"); markWorn(); later(900, () => drawKlava());
@@ -201,15 +256,14 @@
   // ---------------- 👑 образы ----------------
   function drawLooks() {
     let h = `<div class="wr-scroll"><div class="wr-hint">Готовый образ целиком — без сундуков и случайностей. Нажми на образ — примерь на Клаву, понравится — купи. Покупается навсегда, вещи остаются в гардеробе.</div><div class="wr-looks">`;
+    const act = (w, id) => `data-w="${w === "wear" ? "wearLook" : "look"}" data-v="${id}"`;
     for (const L of KI.LOOKS) {
-      const mine = (S().looks || []).includes(L.id), lk = L.cur === "likes";
-      h += `<div class="wr-look${mine ? " mine" : ""}">${L.fresh && !mine ? `<span class="wr-new">новинка</span>` : ""}
-        <div class="wr-look-k" data-w="${mine ? "wearLook" : "look"}" data-v="${L.id}">${A.klavaSVG(api.opts({ full: true, wear: api.lookWear(L.id), mood: "happy" }))}${mine ? "" : `<span class="wr-try">👀 примерить</span>`}</div>
-        <b>${L.name}</b><div class="sub">${L.note}</div>
-        ${mine ? `<button class="btn mini" data-w="wearLook" data-v="${L.id}">Надеть</button>` : `<button class="btn mini${lk ? " lk" : " gl"}" data-w="look" data-v="${L.id}">${fmt(L.price)} ${lk ? "❤️" : "💎"}</button>`}</div>`;
+      const mine = (S().looks || []).includes(L.id);
+      h += lookCard(L, mine, mine && lookOn(L, S().wear), act, A.klavaSVG(api.opts({ full: true, wear: api.lookWear(L.id), mood: "happy" })));
     }
     $("wrBody").innerHTML = h + `</div></div>`;
   }
 
-  window.KlavaWardrobe = { open, close, refresh, chestSVG, init: (a) => { api = a; }, isOpen: () => !!scr && !scr.hidden };
+  window.KlavaWardrobe = { open, close, refresh, chestSVG, init: (a) => { api = a; }, isOpen: () => !!scr && !scr.hidden,
+    ui: { CATS, isGlow, chestGot, mineOf, countOf, inCat, moreText, tileHTML, randomPick, lookCard, lookOn } };
 })();

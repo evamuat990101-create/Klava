@@ -530,7 +530,7 @@
     },
     maryjane_socks(x) {   // туфли «мэри джейн» с бантиком и гольфы с бантиками
       const K = B(), sc = x.c2 || "#FFFFFF";
-      return twin(K.footL("flat", sc) + K.sockL(sc, 2240, { e: 6, bow: sc }) + K.flatL(x.c, { strap: 1, bow: x.c, foot: false }));
+      return twin(K.footL("flat", sc) + K.sockL(sc, 2240, { e: 6, bow: sc, foot: 1 }) + K.flatL(x.c, { strap: 1, bow: x.c, foot: false }));
     },
     warmers_sneakers(x) {   // кроссовки и пушистые гетры гармошкой
       const K = B();
@@ -588,9 +588,9 @@
       const { P, OL, E } = h(), id = "vl" + h().gid();
       const veil = x.back ? "" : `<defs><pattern id="${id}" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M 0,0 L 0,22 M 0,0 L 22,0" stroke="${x.c === "#FFFFFF" ? "#C9C3D3" : x.c}" stroke-width="2.5"/></pattern></defs>`
         + P("M 150,300 Q 392,250 640,300 L 620,560 Q 392,520 170,560 Z", `url(#${id})`, "none", 0, 'opacity="0.8"') + P("M 170,560 Q 392,520 620,560", "none", x.c === "#FFFFFF" ? "#C9C3D3" : x.c, 4);   // вуаль только на лице, со спины её нет
-      return veil
-        + E(470, 170, 120, 40, x.d, OL, 7) + P("M 350,170 L 350,110 Q 470,80 590,110 L 590,170", x.c, OL, 7) + E(470, 110, 120, 30, x.c, OL, 7)
+      const hat = E(470, 170, 120, 40, x.d, OL, 7) + P("M 350,170 L 350,110 Q 470,80 590,110 L 590,170", x.c, OL, 7) + E(470, 110, 120, 30, x.c, OL, 7)
         + P("M 580,120 C 660,40 700,80 680,140 C 650,110 620,110 580,120 Z", x.c2 || "#FF8CC4", OL, 5);
+      return veil + (x.fit ? `<g ${x.fit}>${hat}</g>` : hat);
     },
     star_clips(x) {
       const { P, OL } = h(), st = (cx, cy, r) => { let p = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; p += (i ? " L " : "M ") + (cx + rr * Math.cos(a)).toFixed(1) + "," + (cy + rr * Math.sin(a)).toFixed(1); } return P(p + " Z", x.c, OL, 4); };
@@ -691,7 +691,7 @@
     jeans: { slot: "bottom", n: "джинсы", g: "p" }, joggers: { slot: "bottom", n: "спортивные штаны", g: "p" },
     shorts: { slot: "bottom", n: "шорты", g: "p", bare: 1 }, mini_skirt: { slot: "bottom", n: "юбка-мини", g: "f", bare: 1 },
     leggings: { slot: "bottom", n: "леггинсы", g: "p" }, pleated: { slot: "bottom", n: "юбка-плиссе", g: "f", bare: 1 },
-    flares: { slot: "bottom", n: "брюки клёш", g: "p" }, pencil: { slot: "bottom", n: "юбка-карандаш", g: "f", bare: 1 },
+    flares: { slot: "bottom", n: "брюки клёш", g: "p", ankle: 1 }, pencil: { slot: "bottom", n: "юбка-карандаш", g: "f", bare: 1 },
     leather_skirt: { slot: "bottom", n: "кожаная юбка", g: "f", bare: 1 }, mom_jeans: { slot: "bottom", n: "джинсы-мом", g: "p" },
     tulle: { slot: "bottom", n: "юбка-пачка", g: "f", bare: 1 }, satin_midi: { slot: "bottom", n: "атласная юбка миди", g: "f", bare: 1 },
     palazzo: { slot: "bottom", n: "брюки-палаццо", g: "p", under: 1 },
@@ -894,24 +894,31 @@
   // ---------------- рисование ----------------
   function prep(it, ctx) {
     const H = h();
-    const x = { v: it, c: it.c, c2: it.c2, d: H.shade(it.c, it.c === "#2E2733" ? 0.22 : -0.16), l: H.shade(it.c, 0.4), full: !!(ctx && ctx.full), nest: ctx && ctx.nest, long: ctx && ctx.long, back: !!(ctx && ctx.back), f: it.c, defs: "" };
+    const x = { v: it, c: it.c, c2: it.c2, d: H.shade(it.c, it.c === "#2E2733" ? 0.22 : -0.16), l: H.shade(it.c, 0.4), full: !!(ctx && ctx.full), nest: ctx && ctx.nest, long: ctx && ctx.long, back: !!(ctx && ctx.back), fit: (ctx && ctx.fit) || "", f: it.c, defs: "" };
     if (it.pat) { const p = pattern(it.pat, it.c, it.c2 || "#FFFFFF"); x.f = p.fill; x.defs = p.defs; }
     return x;
   }
+  // «✨ Сияние» (glow.js): вещи-картинки с номерами y001…; рисует и описывает их KlavaGlow
+  const GL = () => window.KlavaGlow;
+  const isG = (it) => !!it && it.t === "y";
   // part: "low" — юбка платья (рисуется до рук), "up" — лиф и рукава; без part — целиком
   function art(it, ctx) {
+    if (isG(it)) return GL() ? GL().art(it, ctx) : "";
     const f = ART[it.kind]; if (!f) return "";
     const x = prep(it, ctx), part = ctx && ctx.part;
     try {
+      if (B().topReset) B().topReset();   // рукава берут плечо только своего верха
       const r = f(x);
-      if (typeof r === "string") return part === "low" ? "" : x.defs + r;   // верх, низ, обувь, сумки — целиком
+      // fit — вещь на голове садится по куполу причёски с фото (klava.js headFit); шляпка с вуалью двигает только шляпку
+      if (typeof r === "string") return part === "low" ? "" : x.defs + (x.fit && it.kind !== "veil_hat" ? `<g ${x.fit}>${r}</g>` : r);   // верх, низ, обувь, сумки — целиком
       return x.defs + (part === "low" ? r.low || "" : part === "up" ? r.up || "" : (r.low || "") + (r.up || ""));
     } catch (e) { console.error("item art", it.id, e); return ""; }
   }
-  const info = (it) => { const K = KIND[it.kind] || {}; return { open: !!K.open, slot: K.slot }; };
-  const bare = (it) => !!(KIND[it.kind] || {}).bare;
-  const under = (it) => !!(KIND[it.kind] || {}).under;
-  const hidesNest = (it) => !!(KIND[it.kind] || {}).hides;
+  const info = (it) => { if (isG(it)) return { open: false, slot: it.slot }; const K = KIND[it.kind] || {}; return { open: !!K.open, slot: K.slot }; };
+  const bare = (it) => (isG(it) ? !!it.bare : !!(KIND[it.kind] || {}).bare);
+  const under = (it) => (isG(it) ? !!it.under : !!(KIND[it.kind] || {}).under);
+  const ankle = (it) => !isG(it) && !!(KIND[it.kind] || {}).ankle;   // штанины ниже щиколотки, обувь рисуется поверх (клёш)
+  const hidesNest = (it) => (isG(it) ? !!it.hides : !!(KIND[it.kind] || {}).hides);
 
   // картинка вещи для карточки: вещь на фигуре Клавы (без головы), рамка по месту на теле
   const BOX = { top: "40 790 704 790", bottom: "40 1220 704 1700", dress: "-60 800 904 2120", shoes: "196 2520 392 384", bag: "480 1230 380 760",
@@ -933,17 +940,23 @@
     if (slot === "ears") return E(122, 470, 40, 58, sk, ln, 6) + E(392, 455, 262, 270, sk, ln, 6);
     if (slot === "neck") return P(K.TORSO_D, sk, ln, 6);
     if (slot === "top") return K.P(K.TORSO_D, h().SKIN) + K.armsSkin();
-    if (slot === "dress" || slot === "bottom" || slot === "shoes") return K.skin();
+    if (slot === "dress" || slot === "bottom") return K.skin();
+    if (slot === "shoes") return K.skin(false, true);
     if (slot === "bag") return K.armsSkin();
     return "";
   }
   function thumb(id) {
+    if (!BY[id] && GL() && GL().has(id)) return GL().thumbHTML(id);   // вещь из Сияния — клетка атласа превью
     const it = BY[id]; if (!it) return "";
     const box = KIND_BOX[it.kind] || BOX[it.slot];
     let g = ghost(it.slot);
     g += it.slot === "dress" ? art(it, { part: "low" }) + B().armsSkin() + art(it, { part: "up" }) : art(it, {});
     return `<svg viewBox="${box}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
   }
+  // картинка вещи для любого места в игре — только через этот помощник: вещи «Сияния» (glow.js) берут свою картинку
+  // из атласа, остальные рисуются на фигуре Клавы (thumb)
+  function thumbHTML(id) { return window.KlavaGlow && window.KlavaGlow.has(id) ? window.KlavaGlow.thumbHTML(id) : thumb(id); }
 
-  window.KlavaItems = { ALL, byId: (id) => BY[id], CHESTS, TIER, LOOKS, KIND, art, info, bare, under, hidesNest, thumb, slots: ["top", "bottom", "dress", "shoes", "bag", "head", "ears", "neck", "eyes"] };
+  window.KlavaItems = { ALL, byId: (id) => BY[id] || (GL() ? GL().byId(id) : undefined), CHESTS, TIER, LOOKS, KIND, art, info, bare, under, ankle, hidesNest, thumb, thumbHTML,
+    slots: ["top", "bottom", "dress", "shoes", "bag", "head", "ears", "neck", "eyes", "legs", "coat", "hand", "hacc"] };
 })();

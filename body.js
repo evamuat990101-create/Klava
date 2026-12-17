@@ -23,7 +23,8 @@
   const clamp01 = (t) => Math.max(0, Math.min(1, t));
 
   // ---------------- контуры ----------------
-  // гладкая линия по точкам (Catmull-Rom); точка с третьим элементом 1 — угол
+  // гладкая линия по точкам (Catmull-Rom); точка с третьим элементом 1 — угол;
+  // четвёртый элемент [tx, ty] — заданная касательная (ручка) в этой точке вместо вычисленной по соседям
   function pth(pts, closed) {
     const n = pts.length; if (n < 2) return "";
     const at = (i) => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
@@ -31,15 +32,32 @@
     const segs = closed ? n : n - 1;
     for (let i = 0; i < segs; i++) {
       const p1 = at(i), p2 = at(i + 1), p0 = at(i - 1), p3 = at(i + 2);
-      const a = p1[2] || (!closed && i === 0) ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-      const b = p2[2] || (!closed && i === segs - 1) ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      const a = p1[3] ? [p1[0] + p1[3][0], p1[1] + p1[3][1]] : p1[2] || (!closed && i === 0) ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const b = p2[3] ? [p2[0] - p2[3][0], p2[1] - p2[3][1]] : p2[2] || (!closed && i === segs - 1) ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
       d += ` C ${f1(a[0])},${f1(a[1])} ${f1(b[0])},${f1(b[1])} ${f1(p2[0])},${f1(p2[1])}`;
     }
     return closed ? d + " Z" : d;
   }
+  // открытая линия по точкам (как pth), но с заданными ручками концов: h0 — ручка первой точки, h1 — последней
+  // (векторы по ходу линии). Так линия продолжает соседний контур без излома — касательные совпадают.
+  function pthH(pts, h0, h1) {
+    const n = pts.length; if (n < 2) return "";
+    const at = (i) => pts[Math.max(0, Math.min(n - 1, i))];
+    let d = `M ${f1(pts[0][0])},${f1(pts[0][1])}`;
+    for (let i = 0; i < n - 1; i++) {
+      const p1 = at(i), p2 = at(i + 1), p0 = at(i - 1), p3 = at(i + 2);
+      const a = i === 0 ? (h0 ? [p1[0] + h0[0], p1[1] + h0[1]] : p1) : p1[3] ? [p1[0] + p1[3][0], p1[1] + p1[3][1]] : p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const b = i === n - 2 ? (h1 ? [p2[0] - h1[0], p2[1] - h1[1]] : p2) : p2[3] ? [p2[0] - p2[3][0], p2[1] - p2[3][1]] : p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += ` C ${f1(a[0])},${f1(a[1])} ${f1(b[0])},${f1(b[1])} ${f1(p2[0])},${f1(p2[1])}`;
+    }
+    return d;
+  }
+  // вектор направления v длиной len
+  const vlen = (v, len) => { const m = Math.hypot(v[0], v[1]) || 1; return [v[0] / m * len, v[1] / m * len]; };
+  const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   // левая половина от верха посередине до низа посередине → замкнутая симметричная фигура
   function sym(left) {
-    const right = left.slice(1, -1).reverse().map(([x, y, c]) => [MX(x), y, c]);
+    const right = left.slice(1, -1).reverse().map(([x, y, c, t]) => (t ? [MX(x), y, c, [t[0], -t[1]]] : [MX(x), y, c]));
     return pth(left.concat(right), true);
   }
   // открытая линия слева направо по левой половине (от края к середине) — для вырезов, подолов, швов
@@ -65,37 +83,78 @@
   const INNER = LEG_I.slice().reverse();
   const bodyX = (y) => lerpX(SIDE, y), innerX = (y) => lerpX(INNER, y);
   const CROTCH = 1616, WAIST = 1252, HIP = 1452, KNEE = 2100, ANKLE = 2660;
-  // фигура целиком (без рук и ступней): шея прячется под лицом
-  const BODY_D = sym([[392, 600, 1], [322, 600, 1]].concat(T_L, LEG_O.slice(0, -1), [[285, 2700, 1], [352, 2700, 1]], LEG_I.slice(1, -1), [[392, CROTCH, 1]]));
-  // торс без ног (миниатюры, Клава по пояс)
-  const TORSO_D = sym([[392, 600, 1], [322, 600, 1]].concat(T_L, [[226, 1600, 1], [392, 1600, 1]]));
-
   // рука (левая): от плеча вниз к запястью — наружный край; от запястья к подмышке — внутренний
   const ARM_O = [[250, 879], [229, 893], [211, 906], [198, 926], [190, 956], [184, 1000], [174, 1100], [164, 1200], [156, 1250], [145, 1320], [130, 1430], [116, 1528]];
   const ARM_I = [[247, 964], [239, 1004], [225, 1074], [209, 1160], [195, 1250], [184, 1330], [169, 1430], [154, 1528]];
+  // плечо: рука отходит от тела в (229, 893). Касательная тела там — как у руки (по ARM_O), а контур руки повторяет
+  // отрезок тела (250, 879)–(229, 893) точно — на плече одна линия без ступенек и двойного контура
+  const SH_T = [(ARM_O[2][0] - ARM_O[0][0]) / 6, (ARM_O[2][1] - ARM_O[0][1]) / 6];
+  const T_SH = T_L.map((p) => (p[0] === ARM_O[1][0] && p[1] === ARM_O[1][1] ? [p[0], p[1], 0, SH_T] : p));
+  // фигура целиком (без рук и ступней): шея прячется под лицом. Низ шеи (322, 828) — угол: прямая шея переходит в линию плеча
+  // без «крючка» (гладкая кривая через эту точку загибалась вниз под шеей)
+  const NECK = [[392, 600, 1], [322, 600, 1], [322, 828, 1]];
+  const BODY_D = sym(NECK.concat(T_SH.slice(1), LEG_O.slice(0, -1), [[285, 2700, 1], [352, 2700, 1]], LEG_I.slice(1, -1), [[392, CROTCH, 1]]));
+  // касательные ноги у щиколотки — как у BODY_D: наружный край вниз к (285, 2700), внутренний вверх от (352, 2700)
+  const ANK_O = [285 - (LEG_O[9][0] + (285 - LEG_O[8][0]) / 6), 2700 - (LEG_O[9][1] + (2700 - LEG_O[8][1]) / 6)];
+  const ANK_I = [LEG_I[1][0] - (LEG_I[2][0] - 352) / 6 - 352, LEG_I[1][1] - (LEG_I[2][1] - 2700) / 6 - 2700];
+  // заплатка кожей на нижний край ноги (между внутренними краями боковых линий): дальше ногу продолжает ступня footL
+  const ANKLE_PATCH = "M 289.3,2695 L 347.5,2695 L 347.5,2700 L 347.5,2712 L 289.5,2712 L 289.5,2700 Z";
+  // торс без ног (миниатюры, Клава по пояс)
+  const TORSO_D = sym(NECK.concat(T_SH.slice(1), [[226, 1600, 1], [392, 1600, 1]]));
+
   const armO = (y) => lerpX(ARM_O, y), armI = (y) => lerpX(ARM_I, y);
   const WRIST = 1528, ELBOW = 1250;
   // кисть: пальцы вниз, большой палец к телу
   const HAND = [[108, 1560], [102, 1600], [104, 1640], [112, 1672], [126, 1689], [141, 1685], [149, 1665], [151, 1642], [159, 1634], [166, 1613], [167, 1587], [162, 1560]];
   const HAND_TIP = [126, 1689];
+  // ручка тела в (250, 879) — для точной копии отрезка плеча
+  const SH_H0 = [(ARM_O[1][0] - T_L[2][0]) / 6, (ARM_O[1][1] - T_L[2][1]) / 6];
   function armSkinL() {
-    const fill = pth(ARM_O.concat(HAND, ARM_I.slice().reverse(), [[262, 930], [256, 890]]), true);
-    const line = pth(ARM_O.concat(HAND, ARM_I.slice().reverse()), false);
-    return P(fill, SKIN, "none", 0) + P(line, "none") + P("M 151,1642 Q 147,1622 153,1606", "none", SKIN_D, 4.5) + P("M 121,1652 L 124,1682 M 135,1655 L 137,1684", "none", SKIN_D, 4);
+    const line = pthH(ARM_O.concat(HAND, ARM_I.slice().reverse()), SH_H0);
+    // заливка — тот же контур, замкнутый внутри плеча (под кожей тела не видно), чтобы край заливки совпадал с линией
+    return P(line + " L 262,930 L 256,890 Z", SKIN, "none", 0) + P(line, "none") + P("M 151,1642 Q 147,1622 153,1606", "none", SKIN_D, 4.5) + P("M 121,1652 L 124,1682 M 135,1655 L 137,1684", "none", SKIN_D, 4);
   }
   const armsSkin = () => twin(armSkinL());
 
   // ---------------- рукава ----------------
   // рукав левой руки до высоты end. e0 — свобода у плеча, e1 — у края; puff — пышность фонарика;
   // cuff — манжета (цвет), cuffH — её высота, gather — резинка (цвет линии), seam — шов у плеча (цвет)
+  // Рукав пришит к верху: контур начинается на линии плеча верха (topD запоминает её в topSh), повторяет её до точки J
+  // и уходит вниз с той же касательной — на плече нет «шишек» и второй линии. J — угол плеча верха SP, а у спущенного
+  // плеча (худи оверсайз, свитер с горлом) — низ проймы P1.
+  // Без плеча у верха (корсаж, открытые плечи) рукав лежит на голом плече и обведён целиком.
   function sleeveL(c, s) {
     const end = s.end, e0 = s.e0 == null ? 8 : s.e0, e1 = s.e1 == null ? e0 : s.e1, puff = s.puff || 0;
     const e = (y) => { const t = clamp01((y - 900) / (end - 900)); return lerp(e0, e1, t) + puff * Math.sin(Math.PI * Math.min(1, t * 1.04)); };
     const yo = ARM_O.slice(3).map((p) => p[1]).filter((y) => y < end - 24), yi = ARM_I.map((p) => p[1]).filter((y) => y < end - 24);
     const o = [[armO(906) - e(906) * 0.7, 906]].concat(yo.map((y) => [armO(y) - e(y), y]), [[armO(end) - e(end), end, 1]]);
     const i = [[armI(end) + e(end), end, 1]].concat(yi.slice().reverse().map((y) => [armI(y) + e(y) * 0.8, y]));
-    const top = [[266, 934], [258, 880], [236, 884]];
-    const fill = pth(o.concat(i, top), true), line = pth([[229 - e0 * 0.3, 893 - e0 * 0.3]].concat(o, i), false);
+    let fill, line;
+    if (topSh) {
+      // контур начинается на плече верха (A → угол SP, точно как у верха) и уходит вниз с касательной верха в точке ухода J
+      const [p0, A, SP, P1] = topSh, ah = armhole(topSh);
+      let d = pthH([A, SP], [(SP[0] - p0[0]) / 6, (SP[1] - p0[1]) / 6], [ah[1][0] - SP[0], ah[1][1] - SP[1]]), J, tJ, rest, k = 1;
+      if (o[1][0] < P1[0] - 4) {   // рукав шире верха: уходит вниз прямо от угла плеча SP одной дугой
+        const X = bzToY(ah, o[0][1])[2];   // пройма на высоте верхней точки рукава
+        J = SP; tJ = [ah[1][0] - SP[0], ah[1][1] - SP[1]];
+        // верхняя точка рукава заметно снаружи проймы (пышный рукав) — дуга идёт через неё; почти на пройме — без неё (иначе волна);
+        // внутри проймы (шуба шире рукава у плеча) — ручка длиннее, чтобы дуга не заходила внутрь линии верха
+        rest = o.slice(o[0][0] < X[0] - 3 ? 0 : 1);
+        if (o[0][0] > X[0]) k = 1.5;
+      } else {   // спущенное плечо, широкое как рукав: вся пройма до P1, дальше рукав
+        d += ` C ${ah.slice(1).map((p) => `${f1(p[0])},${f1(p[1])}`).join(" ")}`;
+        J = P1; tJ = [P1[0] - ah[2][0], P1[1] - ah[2][1]]; rest = o.filter((p) => p[1] > P1[1] + 40);
+      }
+      rest = rest.concat(i);
+      line = d + pthH([J].concat(rest), vlen(tJ, dist(J, rest[0]) / 3 * k)).replace(/^M [^C]+/, " ");
+      // заливка замыкается у подмышки, левее x ≈ 250: воротники и узоры верха у плеча не перекрываются
+      fill = line + ` L 248,940 L 247,900 L ${f1(A[0])},${f1(A[1])} Z`;
+    } else {
+      // верх без плеч (корсаж, открытые плечи): рукав-фонарик лежит на голом плече — его верх идёт по линии плеча тела
+      // от (250, 879), внутренний край приходит туда же углом; рукав обведён целиком
+      const S = ARM_O[0], Q = ARM_O[1];
+      fill = line = pthH([S, Q], SH_H0, SH_T) + pthH([Q].concat(o, i, [[266, 934], S]), vlen(SH_T, dist(Q, o[0]) / 3)).replace(/^M [^C]+/, " ") + " Z";
+    }
     let g = P(fill, c, "none", 0) + P(line, "none");
     if (s.cuff) {   // манжета: полоска у края рукава
       const h = s.cuffH || 44, y0 = end - h;
@@ -146,10 +205,26 @@
     const t = Math.max(0, (y - 996) / Math.max(1, len - 996));
     return lerp(tight, loose, fit) - (o.flare || 0) * t * t;
   }
+  // линия плеча последнего верха с плечами (для рукавов): [до плеча, (252, 874), угол плеча, низ проймы, ниже]; null — без плеч
+  let topSh = null;
+  const topReset = () => { topSh = null; };   // перед каждой вещью — чтобы рукав не взял плечо чужого верха
+  // пройма верха — кривая SP → P1 (как её строит pth): [SP, c1, c2, P1]
+  const armhole = ([, A, SP, P1, P2]) => [SP, [SP[0] + (P1[0] - A[0]) / 6, SP[1] + (P1[1] - A[1]) / 6], [P1[0] - (P2[0] - SP[0]) / 6, P1[1] - (P2[1] - SP[1]) / 6], P1];
+  // кривая [p0, p1, p2, p3] до высоты y (p0 выше): ручки и конец её левой части [q1, q2, X] (де Кастельжо); X — точка на высоте y
+  function bzToY([p0, p1, p2, p3], y) {
+    const at = (t) => {
+      const L = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], a = L(p0, p1), b = L(p1, p2), c = L(p2, p3), ab = L(a, b);
+      return [a, ab, L(ab, L(b, c))];
+    };
+    let lo = 0, hi = 1;
+    for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (at(m)[2][1] < y) lo = m; else hi = m; }
+    return at(lo);
+  }
   // верх целиком (замкнутая фигура). o: { neck, e, fit, flare, len, hem — выгиб низа, bare — майка, strap — ширина лямки, sh — шире в плечах }
   function topD(o) {
     let L;
     const e = o.e == null ? 10 : o.e;
+    topSh = null;
     if (BUSTS[o.neck]) L = BUSTS[o.neck].map((p) => p.slice());
     else {
       L = (NECKS[o.back ? "back" : o.neck] || NECKS.crew).map((p) => p.slice());
@@ -161,6 +236,7 @@
         const sh = o.sh || 0;
         if (c[0] > 300) L.push([306, 849], [282, 863]);
         L.push([252, 874], [228 - e * 0.5 - sh, 888], [210 - e - sh, 924], [224 - e - sh * 0.5, 986]);
+        topSh = L.slice(-5).map((p) => [p[0], p[1]]);
       }
     }
     const ys = [1052, 1122, 1192, 1252, 1314, 1382, 1452, 1532, 1642, 1782, 1932, 2062].filter((y) => y < o.len - 30);
@@ -247,11 +323,21 @@
   }
 
   // ---------------- обувь (левая; правая — зеркально) ----------------
-  // ступня под обувью: "flat" (кеды, балетки) или "heel" (на каблуке: подъём выше, носок вниз)
+  // ступня под обувью: "flat" (кеды, балетки) или "heel" (на каблуке: подъём выше, носок вниз).
+  // Ступня продолжает ногу: контур открыт сверху и выходит из боковых линий ноги (285 и 352 на y 2700) с теми же касательными,
+  // поэтому поперёк щиколотки линии нет. Нижний край ноги прячет skin(…, true), заливка ступни начинается с y 2705 —
+  // подол леггинсов и колготок (y 2700) остаётся целым. Над клёшем (ступня поверх штанины) контур замкнут: линия отделяет кожу от ткани.
+  const FOOT = {
+    heel: [[285, 2700], [282, 2780], [274, 2826], [290, 2846], [324, 2846], [342, 2822], [350, 2760], [352, 2700]],
+    flat: [[285, 2700], [272, 2786], [262, 2828], [276, 2852], [316, 2858], [354, 2852], [366, 2830], [362, 2770], [352, 2700]],
+  };
+  let ankleCover = false;
+  const setAnkleCover = (v) => { ankleCover = !!v; };   // klavaSVG включает на время рисования обуви поверх клёша
   function footL(kind, col) {
-    const c = col || SKIN;
-    if (kind === "heel") return P(pth([[286, 2640, 1], [289, 2712], [282, 2780], [274, 2826], [290, 2846], [324, 2846], [342, 2822], [350, 2760], [353, 2640, 1]], true), c);
-    return P(pth([[285, 2640, 1], [283, 2716], [272, 2786], [262, 2828], [276, 2852], [316, 2858], [354, 2852], [366, 2830], [362, 2770], [354, 2700], [353, 2640, 1]], true), c);
+    const c = col || SKIN, pts = FOOT[kind === "heel" ? "heel" : "flat"], n = pts.length;
+    const d = pthH(pts, vlen(ANK_O, dist(pts[0], pts[1]) / 3), vlen(ANK_I, dist(pts[n - 2], pts[n - 1]) / 3));
+    if (ankleCover) return P(d + " Z", c);
+    return P(d + " L 351.9,2705 L 285.3,2705 Z", c, "none", 0) + P(d, "none");
   }
   // кеды/кроссовки: верх c, подошва sole, шнурки lace; o.hi — высокие, o.chunky — толстая подошва, o.stripe — полоска
   function sneakerL(c, sole, lace, o) {
@@ -277,19 +363,24 @@
     if (o.strap) g += P("M 286,2700 Q 320,2716 352,2700", "none", OL, 15) + P("M 286,2700 Q 320,2716 352,2700", "none", c, 8);
     return g + (deco || "");
   }
-  // тапки-зайцы («чучело»)
+  // тапки-зайцы («чучело»): между ушками видна кожа щиколотки (края — под ушками и мордочкой, без контура)
   function bunnyL() {
     const W = "#FFFFFF";
-    return E(288, 2690, 15, 46, W, OL, 7, 'transform="rotate(-12 288 2690)"') + E(288, 2692, 6, 30, "#FFB3C7", "none", 0, 'transform="rotate(-12 288 2690)"')
+    return P("M 289.7,2698 L 299,2745 L 339.5,2745 L 346.2,2698 Z", SKIN, "none", 0) + E(288, 2690, 15, 46, W, OL, 7, 'transform="rotate(-12 288 2690)"') + E(288, 2692, 6, 30, "#FFB3C7", "none", 0, 'transform="rotate(-12 288 2690)"')
       + E(348, 2688, 15, 46, W, OL, 7, 'transform="rotate(10 348 2688)"') + E(348, 2690, 6, 30, "#FFB3C7", "none", 0, 'transform="rotate(10 348 2688)"')
       + P(pth([[250, 2836], [262, 2758], [318, 2732], [376, 2758], [388, 2836], [318, 2870]], true), W, OL, 8)
       + C(292, 2792, 6.5, OL, "none", 0) + C(346, 2792, 6.5, OL, "none", 0) + E(319, 2808, 9, 7, "#FF8FB3", "none", 0);
   }
-  // носок/гольф до высоты top (левый): c — цвет; o.rib — резинка сверху, o.bow — бантик (цвет)
+  // носок/гольф до высоты top (левый): c — цвет; o.rib — резинка сверху, o.bow — бантик (цвет);
+  // o.foot — носок переходит в ступню (туфли с открытым подъёмом): без поперечной линии на подъёме
   function sockL(c, top, o) {
     o = o || {};
     const a = bodyX(top) - (o.e || 3), b = Math.min(388, innerX(top) + (o.e || 3));
-    let g = P(pth([[a, top, 1], [b, top, 1], [innerX(2600) + 3, 2600], [356, 2770, 1], [282, 2770, 1], [bodyX(2600) - 3, 2600]], true), c);
+    const low = o.foot ? [[355, 2700], [365, 2770], [369, 2830], [357, 2855], [316, 2861], [273, 2855], [259, 2828], [269, 2786], [282, 2700]] : [[356, 2770, 1], [282, 2770, 1]];
+    const pIn = [innerX(2600) + 3, 2600], pOut = [bodyX(2600) - 3, 2600];
+    // гольф до ступни: голень та же, что у гольфа до щиколотки (касательные на 2600 — как при низе (356|282, 2770))
+    if (o.foot) { pIn.push(0, [(356 - b) / 6, (2770 - top) / 6]); pOut.push(0, [(a - 282) / 6, (top - 2770) / 6]); }
+    let g = P(pth([[a, top, 1], [b, top, 1], pIn].concat(low, [pOut]), true), c);
     if (o.rib !== false) g += P(`M ${f1(a + 2)},${top + 22} L ${f1(b - 2)},${top + 22}`, "none", K().shade(c, -0.12), 6);
     if (o.bow) g += bowAt((a + b) / 2 - 18, top + 8, 0.6, o.bow);
     return g;
@@ -336,10 +427,10 @@
     if (o.bow) g += bowAt(312, 2800, 0.55, o.bow);
     return g;
   }
-  // тапочки-мишки (левая): мех c, мордочка
+  // тапочки-мишки (левая): мех c, мордочка; над тапочкой видна ступня — нога не обрывается
   function bearL(c) {
     const d = K().shade(c, -0.18);
-    return C(272, 2742, 20, c, OL, 7) + C(272, 2742, 9, "#F7C9C2", "none", 0) + C(366, 2742, 20, c, OL, 7) + C(366, 2742, 9, "#F7C9C2", "none", 0)
+    return footL("flat") + C(272, 2742, 20, c, OL, 7) + C(272, 2742, 9, "#F7C9C2", "none", 0) + C(366, 2742, 20, c, OL, 7) + C(366, 2742, 9, "#F7C9C2", "none", 0)
       + P(pth([[244, 2850], [252, 2766], [319, 2736], [386, 2766], [394, 2850], [319, 2876]], true), c, OL, 8)
       + C(296, 2796, 6.5, OL, "none", 0) + C(342, 2796, 6.5, OL, "none", 0) + E(319, 2818, 16, 11, "#FFF6EE", d, 4) + E(319, 2814, 6, 4.5, OL, "none", 0)
       + E(282, 2826, 10, 6, "#FFB3C7", "none", 0, 'opacity="0.8"') + E(356, 2826, 10, 6, "#FFB3C7", "none", 0, 'opacity="0.8"');
@@ -363,8 +454,12 @@
   }
 
   // ---------------- кожа ----------------
-  function skin() {
+  // back — со спины: ключицы, пупок и коленки видны только спереди, сзади их нет;
+  // feet — дальше будет обувь со ступнёй (полный рост): низ ног без поперечной линии
+  function skin(back, feet) {
     let g = P(BODY_D, SKIN);
+    if (feet) g += twin(P(ANKLE_PATCH, SKIN, "none", 0));
+    if (back) return g;
     g += P("M 300,872 Q 330,884 356,878 M 484,872 Q 454,884 428,878", "none", SKIN_D, 5);   // ключицы
     g += P("M 386,1264 Q 392,1274 398,1264", "none", SKIN_D, 5);   // пупок
     g += P("M 268,2094 Q 300,2110 334,2094 M 516,2094 Q 484,2110 450,2094", "none", SKIN_D, 5, 'opacity="0.8"');   // коленки
@@ -492,6 +587,7 @@
   };
   // наряд Клавы по этапу: part "low"/"up"
   function outfit(kind, color, part, back) {
+    topReset();
     switch (kind) {
       case "hoodie_dirty": return OUT.hoodie(color, part, back, !back);
       case "hoodie": return OUT.hoodie(color, part, back, false);
@@ -527,9 +623,9 @@
 
   window.KlavaBody = {
     FLOOR, VIEW_FULL, VIEW_H, WAIST, HIP, CROTCH, KNEE, ANKLE, WRIST, ELBOW, HAND_TIP, T_L, LEG_O, LEG_I,
-    P, C, E, MIR, twin, pth, sym, symLine, lerpX, bodyX, innerX, armO, armI,
-    BODY_D, TORSO_D, skin, armsSkin, armSkinL, sleeveL, sleeves, SL, sl, NECKS, BUSTS, topD, sideX, neckLine, hemBand, strapL, straps, ruffle,
-    pantsD, pantX, skirtD, hemOf, hemArc, waistband, footL, sneakerL, heelL, bunnyL, sockL, warmerL, bowAt, soleL, bootL, flatL, bearL, tights, sheen, clipTo, dotsIn, flowerAt,
+    P, C, E, MIR, twin, pth, pthH, sym, symLine, lerpX, bodyX, innerX, armO, armI,
+    BODY_D, TORSO_D, skin, armsSkin, armSkinL, sleeveL, sleeves, SL, sl, NECKS, BUSTS, topD, topReset, sideX, neckLine, hemBand, strapL, straps, ruffle,
+    pantsD, pantX, skirtD, hemOf, hemArc, waistband, footL, setAnkleCover, sneakerL, heelL, bunnyL, sockL, warmerL, bowAt, soleL, bootL, flatL, bearL, tights, sheen, clipTo, dotsIn, flowerAt,
     outfit, DRESS_OUTFITS, defaultPants, defaultShoes, jeansArt,
   };
 })();

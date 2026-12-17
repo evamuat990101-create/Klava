@@ -3,6 +3,8 @@
 //  🔄 360°   — покрутить Клаву пальцем: перед и спина нарисованы, поворот как у бумажной куклы;
 //  🏠 Дом    — как в «Симс»: Жора хочет есть, у Клавы настроение. Покормить, селфи, танцы, зеркало.
 // Макияж сохраняется в S.makeup и виден на главном экране; дом — в S.home.
+// С 16.12 «Дом» — своё окно (home.js, вкладка «🏠 Дом»): кнопки «Дом» в салоне больше нет. Режим home остался здесь
+// запасным — если home.js не загрузился; need() читает S.home, туда же home.js копирует сытость Жоры и настроение Клавы.
 (function () {
   const A = window.KlavaArt, KS = window.KlavaScenes;
   const SND = window.KlavaSound || { sfx() { }, voice() { return 0; }, pick() { }, seq() { }, loop() { } };
@@ -177,7 +179,7 @@
       scr.innerHTML = `<div class="gs-in sl-in">
         <div class="gs-top"><button class="gs-x" data-sl="close">✕ Закрыть</button>
           <div class="sl-title">САЛОН КЛАВЫ</div><div class="pill"><span>❤️</span><b id="slLikes"></b></div></div>
-        <div class="sl-modes">${[["makeup", "💄", "Макияж"], ["turn", "🔄", "360°"], ["home", "🏠", "Дом"]]
+        <div class="sl-modes">${[["makeup", "💄", "Макияж"], ["turn", "🔄", "360°"]]
           .map(([k, i, n]) => `<button data-m="${k}"><i>${i}</i>${n}</button>`).join("")}</div>
         <div class="sl-body" id="slBody"></div></div>`;
       scr.classList.remove("in"); void scr.offsetWidth; scr.classList.add("in");
@@ -726,6 +728,7 @@
   function feed() {
     if (need("food") >= 95) { say("ЖОРА", "Сыт! Сыт!"); SND.sfx("squawk"); hop(); return; }
     if (!api.spendLikes(FEED_COST)) return;
+    addNeed("food", 100); addNeed("mood", 10);   // сразу: ❤️ списаны — Жора сыт, даже если окно закроют до конца сценки
     busy = true; updateLikes(); walk(60);
     later(150, () => { SND.voice("k_feed"); say("КЛАВА", "Жора, кушать!"); });
     later(1000, () => { seeds(); SND.sfx("crinkle"); });
@@ -733,7 +736,7 @@
     later(2400, () => {
       const z = $("slZh"); if (z) z.classList.remove("peck");
       SND.voice("z_yummy"); say("ЖОРА", "Вкусно! Вкусно!"); hop();
-      addNeed("food", 100); addNeed("mood", 10); updateNeeds(); api.haptic("success");
+      updateNeeds(); api.haptic("success");
     });
     later(4000, () => { walk(50); busy = false; checkHappy(); });
   }
