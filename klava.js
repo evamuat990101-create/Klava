@@ -1952,6 +1952,14 @@
   // причёска по имени: своя (HAIRX) или картинка из «✨ Сияния» (glow.js: тот же вид — back, front, view)
   const hx = (s) => HAIRX[s] || (window.KlavaGlow ? window.KlavaGlow.hairX(s) : null);
   // кисть свободной руки поверх вещи «в руках» (Сияние): вещь будто держат пальцами
+  // под курткой «Сияния» рукава верха не торчат: рукава верха (и лиф с рукавами у платья — часть up) обрезаем по внутреннему краю рук (body.js ARM_I).
+  // Руки закрывает куртка своими рукавами, а корпус верха и его низ из-под короткой куртки остаются. Точки — левая половина, правая — зеркально.
+  // UP — для рукавов: у бёдер граница чуть шире бедра (рукава-колокола расходятся в щель между рукой и бедром), ниже кисти — шире;
+  // LOW — для корпуса со спины (bk рисуется с рукавами): только по рукам, чтобы бока кофты и шорт y019 у бёдер остались целы
+  const coatCut = (L) => "M " + L.concat(L.slice().reverse().map(([x, y]) => [784 - x, y])).map((p) => p.join(",")).join(" L ") + " Z";
+  const COAT_CUT_UP = coatCut([[200, 400], [200, 930], [247, 966], [239, 1004], [225, 1074], [209, 1160], [195, 1250], [198, 1330], [212, 1420], [214, 1560], [176, 1600], [176, 3000]]);
+  const COAT_CUT_LOW = coatCut([[200, 400], [200, 930], [247, 966], [239, 1004], [225, 1074], [209, 1160], [195, 1250], [184, 1330], [176, 1400], [176, 3000]]);
+  function underCoat(s, low) { if (!s) return s; const id = "uc" + (++gid); return `<clipPath id="${id}"><path d="${low ? COAT_CUT_LOW : COAT_CUT_UP}"/></clipPath><g clip-path="url(#${id})">${s}</g>`; }
   function handOver() { const id = "ho" + (++gid); return `<clipPath id="${id}"><rect x="84" y="1546" width="100" height="164"/></clipPath><g clip-path="url(#${id})">${KB.armsSkin()}</g>`; }
   function klavaSVG(o) {
     uid = 0;
@@ -1980,6 +1988,8 @@
     const cloth = IT && (W.dress || W.top);
     const isDress = cloth ? !!W.dress : KB.DRESS_OUTFITS.includes(o.outfit);
     const bot = !isDress && IT && W.bottom;
+    // верх со своим низом на картинке (y019 «Топ и шортики»): без надетого низа его шорты вместо джинсов, с надетым низом — срезаны (glow.js OWN)
+    const own = !!(!isDress && !bot && cloth && GL && GL.ownBottom && GL.ownBottom(cloth));
     if (full) g.push(E(392, KB.FLOOR + 4, 300, 26, OL, "none", 0, 'opacity="0.12"'));
     g.push(KB.skin(!!o.backBody, full));   // в полный рост низ ног продолжает ступня из обуви; backBody — подложка вида со спины
     if (GL && full) g.push(W.legs ? GL.art(W.legs, gc) : GL.extra(W, "legs", gc));   // чулки и носки — по коже, под обувью и низом (по пояс их не видно — и картинку не грузим)
@@ -1988,19 +1998,20 @@
     if (KB.setAnkleCover) KB.setAnkleCover(cover);
     // образ из Сияния с обувью на картинке — своей обуви по умолчанию под ним не рисуем
     const shoes = !full ? "" : W.shoes && IT ? IT.art(W.shoes, { full }) : GL && GL.covers(W, "shoes") ? GL.extra(W, "shoes", gc)
-      : KB.defaultShoes(o.stage || 0, isDress || (bot && IT.bare(bot)));
+      : KB.defaultShoes(o.stage || 0, isDress || own || (bot && IT.bare(bot)));
     if (KB.setAnkleCover) KB.setAnkleCover(false);
     if (bot && IT.under(bot)) g.push(shoes);   // широкие брюки в пол закрывают обувь
-    g.push(bot ? IT.art(bot, { full }) : isDress ? "" : KB.defaultPants(o.stage || 0));
+    g.push(bot ? IT.art(bot, { full }) : isDress || own ? "" : KB.defaultPants(o.stage || 0));
     if (!(bot && IT.under(bot))) g.push(shoes);
     // юбка платья — до рук (руки висят поверх юбки), верх и рукава — после
     // верхняя одежда «Сияния» — поверх верха. У вещи «Сияния» верх разрезан (low — до рук, up — рукава), куртка между ними;
     // свой наряд и вещь из сундука рисуют весь верх (с лифом) после рук — тогда куртку кладём после него, иначе верх закрывает её
     const coatLate = !!(GL && W.coat && !(cloth && cloth.t === "y"));
-    g.push(cloth ? IT.art(cloth, { full, part: "low" }) : KB.outfit(o.outfit, o.outfitColor, "low"));
+    const uc = GL && W.coat ? underCoat : (s) => s;   // под курткой — без торчащих рукавов (часть up: рукава; корпус и юбка платья — до рук, их не трогаем)
+    g.push(cloth ? IT.art(cloth, { full, part: "low", noSet: !!bot }) : KB.outfit(o.outfit, o.outfitColor, "low"));
     if (GL && W.coat && !coatLate) g.push(GL.art(W.coat, { part: "low" }));
     g.push(KB.armsSkin());
-    g.push(cloth ? IT.art(cloth, { full, part: "up" }) : KB.outfit(o.outfit, o.outfitColor, "up"));
+    g.push(uc(cloth ? IT.art(cloth, { full, part: "up", noSet: !!bot }) : KB.outfit(o.outfit, o.outfitColor, "up")));
     if (coatLate) g.push(GL.art(W.coat, { part: "low" }));
     if (GL && W.coat) g.push(GL.art(W.coat, { part: "up" }));
     if (W.bag && IT) g.push(IT.art(W.bag, { full })); else if (GL) g.push(GL.extra(W, "bag", gc));
@@ -2161,11 +2172,14 @@
     const GL = IT && window.KlavaGlow, gc = GL ? { dome: GL.dome(o) } : null;
     g.push(KB.skin(true));   // со спины: без ключиц, пупка и коленок
     const isDress = cloth ? !!W.dress : KB.DRESS_OUTFITS.includes(o.outfit), bot = !isDress && IT && W.bottom;
-    g.push(bot ? IT.art(bot, { back: true }) : isDress ? "" : KB.defaultPants(o.stage || 0));
+    const own = !!(!isDress && !bot && cloth && GL && GL.ownBottom && GL.ownBottom(cloth));   // как спереди: шорты y019 вместо джинсов
+    g.push(bot ? IT.art(bot, { back: true }) : isDress || own ? "" : KB.defaultPants(o.stage || 0));
     const coat = GL && W.coat ? [GL.art(W.coat, { part: "low", back: true }), GL.art(W.coat, { part: "up", back: true })] : ["", ""];
     // как спереди: под курткой «Сияния» верх из сундука рисуется целиком до неё (у вещи «Сияния» — куртка между спиной и рукавами)
-    g.push(cloth && cloth.t === "y" ? IT.art(cloth, { part: "low", back: true }) + coat[0] + KB.armsSkin() + IT.art(cloth, { part: "up", back: true }) + coat[1]
-      : cloth ? IT.art(cloth, { part: "low", back: true }) + KB.armsSkin() + IT.art(cloth, { part: "up", back: true }) + coat[0] + coat[1]
+    const uc = GL && W.coat ? underCoat : (s) => s, bk = (part) => IT.art(cloth, { part, back: true, noSet: !!bot });   // под курткой — без торчащих рукавов
+    const lowB = cloth ? (W.dress ? bk("low") : uc(bk("low"), true)) : "";   // спина верха «Сияния» нарисована вместе с рукавами
+    g.push(cloth && cloth.t === "y" ? lowB + coat[0] + KB.armsSkin() + uc(bk("up")) + coat[1]
+      : cloth ? lowB + KB.armsSkin() + uc(bk("up")) + coat[0] + coat[1]
       : torsoBack(o.outfit, o.outfitColor) + coat[0] + coat[1]);
     g.push(bagBack(W, IT, o.paper));   // сумка: ремень через спину, под волосами
     if (o.overBody) g.push(o.overBody);   // со спины: пояс и бант фартука (под волосами)

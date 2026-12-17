@@ -234,12 +234,14 @@
     }
   }
   // кусок листа → место на Клаве. cut — нарисовать только то, что выше этой высоты (вид со спины: лиф и рукава поверх рук)
-  function piece(r, p, cut) {
+  function piece(r, p, cut, hole) {
     let [sx, sy, sw, sh, x, y, w, h] = p;
     if (cut != null) { const k = Math.max(0, Math.min(1, (cut - y) / h)); if (k <= 0) return ""; sh *= k; h *= k; }
     const kx = w / sw, ky = h / sh, id = "glc" + (++GID);
-    return `<clipPath id="${id}"><rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}"/></clipPath>`
-      + `<image href="${r.img.f}" x="${n1(x - sx * kx)}" y="${n1(y - sy * ky)}" width="${n1(r.img.W * kx)}" height="${n1(r.img.H * ky)}" preserveAspectRatio="none" clip-path="url(#${id})"/>`;
+    const box = hole ? `<path clip-rule="evenodd" d="M ${n1(x)},${n1(y)} h ${n1(w)} v ${n1(h)} h ${n1(-w)} Z ${hole.d}"/>` : `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}"/>`;
+    const edge = hole && hole.edge ? `<path d="${hole.edge}" fill="none" stroke="#2B2230" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` : "";
+    return `<clipPath id="${id}">${box}</clipPath>`
+      + `<image href="${r.img.f}" x="${n1(x - sx * kx)}" y="${n1(y - sy * ky)}" width="${n1(r.img.W * kx)}" height="${n1(r.img.H * ky)}" preserveAspectRatio="none" clip-path="url(#${id})"/>` + edge;
   }
   // макушка причёски: головные уборы и банты садятся на неё. По умолчанию — макушка своих волос Клавы
   // Вещи на голову вырезаны и подогнаны на Клаве с каре (купол каре в мерках klava.js headDome: верх 42, полуширина 294) —
@@ -267,12 +269,22 @@
   const MIRROR = (s) => (s ? `<g transform="translate(784 0) scale(-1 1)">${s}</g>` : "");
   function draw(r, name, ctx, cut) {
     const p = r.img.parts[name]; if (!p) return "";
+    const own = ctx && ctx.noSet && OWN[r.id];
+    if (own && own.parts.includes(name)) cut = cut == null ? own.y : Math.min(cut, own.y);
     preload(r.id);
-    return anchored(r, piece(r, p, cut), ctx && ctx.dome, p[5], name);
+    return anchored(r, piece(r, p, cut, HOLE[r.id] && HOLE[r.id][name]), ctx && ctx.dome, p[5], name);
   }
   // что рисовать, когда klava.js просит вещь без части (обувь, низ, сумку, серьги, очки, шапку…)
   const MAIN = { look: "low", dress: "low", top: "up", coat: "up", bottom: "bottom", legs: "legs", shoes: "shoes", bag: "bag", head: "head", hacc: "hacc", eyes: "eyes", hand: "hand" };
   const WAIST = 1252;
+  // правки поверх данных конвейера (блок DATA не трогаем):
+  // OWN — верх, у которого на картинке ниже пояса нарисован ещё и низ (y019 «Топ и шортики»): с надетым низом эти части срезаются по y
+  //   (klava.js передаёт noSet), без надетого низа шорты остаются вместо джинсов по умолчанию (klava.js: ownBottom);
+  // HOLE — окно в части картинки (d) и обводка его краёв (edge): в корпус короткой куртки y110 вшит свой топ —
+  //   вырезаем его между полами от воротника вниз, чтобы был виден надетый верх; края пол обводим, как на картинке
+  const OWN = { y019: { y: 1290, parts: ["low", "bk"] } };
+  const HOLE = { y110: { low: { d: "M 290,1231 L 318,1000 Q 324,940 334,915 Q 392,940 450,915 Q 460,940 466,1000 L 494,1231 Z",   // окно — внутри рамки части (низ 1231), иначе в него видно соседний кусок листа
+    edge: "M 299,1160 L 318,1000 Q 324,940 334,915 Q 392,940 450,915 Q 460,940 466,1000 L 485,1160" } } };   // обводка — до низа куртки
   // вещь целиком или её часть — как IT.art(it, ctx) в items.js: ctx.part "low" / "up", ctx.back — вид со спины, ctx.dome — макушка
   function art(it, ctx) {
     const r = typeof it === "string" ? BY[it] : it && BY[it.id];
@@ -328,7 +340,7 @@
     return `<div class="glt${cls ? " " + cls : ""}" style="background-image:url(${A.f});background-size:${A.cols * 100}% ${A.rows * 100}%;background-position:${px.toFixed(3)}% ${py.toFixed(3)}%"></div>`;
   }
 
-  window.KlavaGlow = { TIERS, SECS, SEC, tierOf, has, byId, ofTier, hairs, art, extra, covers, backs, dome, hairX, thumbHTML, preload, all: () => DATA.slice() };
+  window.KlavaGlow = { TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.id]); }, ofTier, hairs, art, extra, covers, backs, dome, hairX, thumbHTML, preload, all: () => DATA.slice() };
 
   // ================= магазин «✨ Сияние» =================
   // Смотреть и примерять можно всё. Покупать — вещи своего уровня Сияния и ниже. Примерка — на КОПИИ сохранения:
