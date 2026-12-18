@@ -304,6 +304,7 @@
     // глава 2: уровни зон, текущий ремонт, с какого момента копятся ❤️ (0 — салон ещё не открывали), накоплено, выданные звёзды
     ch2: { lv: { walls: 0, mirror: 0, chair: 0, light: 0, sofa: 0, decor: 0 }, job: null, at: 0, bank: 0, stars: 0, seen: false },
     pays: [], claimed: [], savedAt: 0,   // покупки за звёзды, забранные подарки, время сохранения (для облака)
+    tasks: {},   // задания в «Бонусах» (с 19.12): { id: { o — когда открыла ссылку, d — когда забрала награду } }
     rev: 0,   // номер сохранения: растёт с каждым изменением, по нему видно, какая копия новее
   });
   // Прогресс лежит в трёх местах: в телефоне (localStorage), в облаке Телеграма и копией у бота.
@@ -1338,14 +1339,54 @@
   // Точка на подвкладке — что там ждёт: награда за вход или розыгрыш (на открытой подвкладке точки нет)
   const ETABS = [["bonus", "🎁", "Бонусы"], ["courses", "🎬", "Курсы"]];
   const coursesOn = () => tab === "earn" && etab === "courses";   // «Курсы» сейчас на экране
-  const etabDot = (k) => k !== etab && (k === "courses" ? rafNew() : !loginInfo().claimed);
+  const etabDot = (k) => k !== etab && (k === "courses" ? rafNew() : !loginInfo().claimed || tasksNew());
   function panelEarn() {
     const h = `<div class="subtabs two">${ETABS.map(([k, i, n]) => `<button class="${etab === k ? "on" : ""}${etabDot(k) ? " dot" : ""}" data-act="etab" data-v="${k}"><i>${i}</i>${n}</button>`).join("")}</div>`;
     if (etab === "courses") return h + panelAbout();
     return h + `<div class="card"><div class="row" data-act="daily"><div class="pn"><b>🎁 Награда за вход</b><div class="sub" id="dailySub"></div></div>
         <button class="btn" id="dailyBtn" data-act="daily">Забрать</button></div></div>
+      ${taskCards()}
       ${adCard()}
       ${refCard()}`;
+  }
+
+  // ---------------- задания (с 19.12) ----------------
+  // Подписка на канал: проверить её игра не может (YouTube этого не даёт) — открываем канал, вернулась — забирает награду.
+  // Каждое задание — один раз на игрока (отметка в S.tasks). Новое задание — ещё одна строка; id потом не менять.
+  const TASKS = [
+    { id: "zina_yt", icon: "🧟‍♀️", name: "Подпишись на «Зину»", about: "Мультсериал про Зину-зомби на YouTube",
+      url: "https://www.youtube.com/channel/UCNMm36otIlcQpLs8Vh5JMXA?sub_confirmation=1", gl: 20 },
+  ];
+  const TASK_WAIT = 6000;   // «Забрать» — не раньше чем через 6 секунд после перехода на канал
+  const taskSt = (id) => { if (!S.tasks || typeof S.tasks !== "object" || Array.isArray(S.tasks)) S.tasks = {}; const v = S.tasks[id]; return v && typeof v === "object" ? v : {}; };
+  const tasksNew = () => TASKS.some((t) => !taskSt(t.id).o);   // есть задание, которое ещё не открывала, — точка на «Бонусах»
+  function taskCards() {
+    return TASKS.map((t) => {
+      const st = taskSt(t.id), wait = st.o && !st.d && Date.now() - st.o < TASK_WAIT;
+      const btn = st.d ? `<button class="btn" disabled>✓ Готово</button>`
+        : st.o ? `<button class="btn ready" data-act="taskGet" data-v="${t.id}"${wait ? " disabled" : ""}>+${t.gl} 💎</button>`
+        : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">Подписаться</button>`;
+      const sub = st.d ? `Спасибо за подписку! Награда получена 💖`
+        : st.o ? `Подписалась? Забирай награду! Открыть канал ещё раз — нажми сюда`
+        : `${t.about}. Награда — один раз`;
+      return `<div class="card task"><div class="row" data-act="taskGo" data-v="${t.id}"><div class="pn"><b>${t.icon} ${t.name} — +${t.gl} 💎</b><div class="sub">${sub}</div></div>${btn}</div></div>`;
+    }).join("");
+  }
+  function taskGo(id) {
+    const t = TASKS.find((x) => x.id === id); if (!t) return;
+    SND.sfx("click", { vol: 0.35 });
+    if (TG && TG.openLink) TG.openLink(t.url); else window.open(t.url, "_blank");
+    const st = taskSt(id);
+    if (!st.o && !st.d) { S.tasks[id] = { o: Date.now() }; save(); setTimeout(() => { drawPanel(); markDaily(); }, TASK_WAIT + 200); }
+    drawPanel(); markDaily();
+  }
+  function taskGet(id) {
+    const t = TASKS.find((x) => x.id === id), st = taskSt(id);
+    if (!t || st.d || !st.o || Date.now() - st.o < TASK_WAIT) return;
+    S.tasks[id] = { o: st.o, d: Date.now() }; S.glitter += t.gl;
+    save(); syncNow();   // в телефон, облако и боту — сразу
+    try { SND.sfx("sparkle"); haptic("success"); zhora("Блёстки! Блёстки!"); toast(`+${t.gl} 💎 за подписку на «Зину» 🧟‍♀️`); } catch (e) { }
+    redraw();
   }
 
   // ---------------- реклама за награду (AdsGram) ----------------
@@ -3240,6 +3281,8 @@
         break;
       }
       case "daily": dailyModal(); break;
+      case "taskGo": taskGo(v); break;
+      case "taskGet": taskGet(v); break;
       case "ad": watchAd(); break;
       case "claim": claimLogin(); break;
       case "dayTest": S.timeShift = (S.timeShift || 0) + DAY; save(); redraw(); dailyModal(); break;
@@ -3329,7 +3372,7 @@
   function rafNew() { return (rafPhase() === "open" && !rafLs("seen")) || rafPrizeLeft().length > 0; }   // приём идёт, а «Курсы» не открывала, или приз ждёт
   function markDaily() {
     const b = document.querySelector('.tabs button[data-tab="earn"]');
-    if (b) b.classList.toggle("dot", !loginInfo().claimed || rafNew());
+    if (b) b.classList.toggle("dot", !loginInfo().claimed || rafNew() || tasksNew());
     document.querySelectorAll('[data-act="etab"]').forEach((x) => x.classList.toggle("dot", etabDot(x.dataset.v)));
   }
 
