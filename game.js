@@ -1353,29 +1353,45 @@
   // ---------------- задания (с 19.12) ----------------
   // Подписка на канал: проверить её игра не может (YouTube этого не даёт) — открываем канал, вернулась — забирает награду.
   // Каждое задание — один раз на игрока (отметка в S.tasks). Новое задание — ещё одна строка; id потом не менять.
+  // tg: 1 — ссылка на Телеграм (бот): открываем внутри Телеграма, задание «Открой бота», а не «Подпишись»
   const TASKS = [
     { id: "zina_yt", icon: "🧟‍♀️", name: "Подпишись на «Зину»", about: "Мультсериал про Зину-зомби на YouTube",
       url: "https://www.youtube.com/channel/UCNMm36otIlcQpLs8Vh5JMXA?sub_confirmation=1", gl: 20 },
+    // 19.12: ещё 8 подписок и 2 бота, по 10 💎
+    { id: "zina_tt", icon: "🎵", name: "Зина в TikTok", about: "Подпишись на @zinazombie", url: "https://www.tiktok.com/@zinazombie", gl: 10 },
+    { id: "zina_ig", icon: "📸", name: "Зина в Instagram", about: "Подпишись на @zinazombi", url: "https://www.instagram.com/zinazombi/", gl: 10 },
+    { id: "pz_yt", icon: "▶️", name: "«После заката» на YouTube", about: "Сериал про Веру, которая проснулась в теле злой мачехи", url: "https://www.youtube.com/@posle.zakatatv", gl: 10 },
+    { id: "pz_ig", icon: "📸", name: "«После заката» в Instagram", about: "Подпишись на @poslezakata.tv", url: "https://www.instagram.com/poslezakata.tv/", gl: 10 },
+    { id: "pz_tt", icon: "🎵", name: "«После заката» в TikTok", about: "Подпишись на @poslezakata.tv", url: "https://www.tiktok.com/@poslezakata.tv", gl: 10 },
+    { id: "klava_tt", icon: "🎵", name: "Клава в TikTok", about: "Подпишись на @klavaiijora", url: "https://www.tiktok.com/@klavaiijora", gl: 10 },
+    { id: "klava_yt", icon: "▶️", name: "Клава на YouTube", about: "Мультсериал про Клаву: ход событий выбираешь ты", url: "https://www.youtube.com/@Klavaijora", gl: 10 },
+    { id: "klava_ig", icon: "📸", name: "Клава в Instagram", about: "Подпишись на @klavaijora", url: "https://www.instagram.com/klavaijora/", gl: 10 },
+    { id: "bot_pozdrav", icon: "🎅", name: "Бот «Мультик-поздравление»", about: "Мультик с именем и фото ребёнка: Дед Мороз, Снегурочка, Клава", url: "https://t.me/multik_pozdrav_bot", gl: 10, tg: 1 },
+    { id: "bot_nehumi", icon: "🤫", name: "Игра «НЕ ШУМИ!»", about: "Хоррор в Телеграме: крадись по заброшкам и не шуми — монстр всё слышит", url: "https://t.me/NeHumi_bot", gl: 10, tg: 1 },
   ];
   const TASK_WAIT = 6000;   // «Забрать» — не раньше чем через 6 секунд после перехода на канал
   const taskSt = (id) => { if (!S.tasks || typeof S.tasks !== "object" || Array.isArray(S.tasks)) S.tasks = {}; const v = S.tasks[id]; return v && typeof v === "object" ? v : {}; };
   const tasksNew = () => TASKS.some((t) => !taskSt(t.id).o);   // есть задание, которое ещё не открывала, — точка на «Бонусах»
+  // все задания — одной карточкой: невыполненные сверху (в своём порядке), выполненные — вниз
   function taskCards() {
-    return TASKS.map((t) => {
+    const left = TASKS.filter((t) => !taskSt(t.id).d), done = TASKS.length - left.length;
+    const rows = [...left, ...TASKS.filter((t) => taskSt(t.id).d)].map((t) => {
       const st = taskSt(t.id), wait = st.o && !st.d && Date.now() - st.o < TASK_WAIT;
       const btn = st.d ? `<button class="btn" disabled>✓ Готово</button>`
         : st.o ? `<button class="btn ready" data-act="taskGet" data-v="${t.id}"${wait ? " disabled" : ""}>+${t.gl} 💎</button>`
-        : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">Подписаться</button>`;
-      const sub = st.d ? `Спасибо за подписку! Награда получена 💖`
-        : st.o ? `Подписалась? Забирай награду! Открыть канал ещё раз — нажми сюда`
-        : `${t.about}. Награда — один раз`;
-      return `<div class="card task"><div class="row" data-act="taskGo" data-v="${t.id}"><div class="pn"><b>${t.icon} ${t.name} — +${t.gl} 💎</b><div class="sub">${sub}</div></div>${btn}</div></div>`;
+        : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">${t.tg ? "Открыть" : "Подписаться"}</button>`;
+      const sub = st.d ? (t.tg ? `Награда получена 💖` : `Спасибо за подписку! Награда получена 💖`)
+        : st.o ? `${t.tg ? "Заглянула в бота?" : "Подписалась?"} Забирай награду! Открыть ещё раз — нажми сюда`
+        : t.about;
+      return `<div class="row tk${st.d ? " done" : ""}" data-act="taskGo" data-v="${t.id}"><div class="tk-i">${t.icon}</div><div class="pn"><b>${t.name} — +${t.gl} 💎</b><div class="sub">${sub}</div></div>${btn}</div>`;
     }).join("");
+    const sum = left.reduce((a, t) => a + t.gl, 0);
+    return `<div class="card tasks"><div class="tk-hd"><b>📋 Задания за 💎</b><span>${sum ? `каждое — один раз · ещё +${sum} 💎` : `все выполнены 💖`}</span></div>${rows}</div>`;
   }
   function taskGo(id) {
     const t = TASKS.find((x) => x.id === id); if (!t) return;
     SND.sfx("click", { vol: 0.35 });
-    if (TG && TG.openLink) TG.openLink(t.url); else window.open(t.url, "_blank");
+    if (t.tg && TG && TG.openTelegramLink) TG.openTelegramLink(t.url); else if (TG && TG.openLink) TG.openLink(t.url); else window.open(t.url, "_blank");
     const st = taskSt(id);
     if (!st.o && !st.d) { S.tasks[id] = { o: Date.now() }; save(); setTimeout(() => { drawPanel(); markDaily(); }, TASK_WAIT + 200); }
     drawPanel(); markDaily();
@@ -1385,7 +1401,7 @@
     if (!t || st.d || !st.o || Date.now() - st.o < TASK_WAIT) return;
     S.tasks[id] = { o: st.o, d: Date.now() }; S.glitter += t.gl;
     save(); syncNow();   // в телефон, облако и боту — сразу
-    try { SND.sfx("sparkle"); haptic("success"); zhora("Блёстки! Блёстки!"); toast(`+${t.gl} 💎 за подписку на «Зину» 🧟‍♀️`); } catch (e) { }
+    try { SND.sfx("sparkle"); haptic("success"); zhora("Блёстки! Блёстки!"); toast(`+${t.gl} 💎 · ${t.name}`); } catch (e) { }
     redraw();
   }
 

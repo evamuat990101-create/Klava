@@ -1676,3 +1676,15 @@ body.gl-try .salon { visibility: hidden; }
   .modal.glw .pv-c svg { height: 170px; }
   .modal.full.glw .pv-c svg { height: 190px; }
 }
+
+/* 19.12: «Задания за 💎» в «Бонусах» — одна карточка, задание — строка */
+.card.tasks { padding-bottom: 4px; }
+.tk-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 4px; }
+.tk-hd b { font-size: 15px; }
+.tk-hd span { font-size: 12px; font-weight: 700; color: var(--pink); text-align: right; }
+.row.tk { padding: 8px 0; border-top: 1.5px dashed var(--line); gap: 8px; }
+.tk-i { font-size: 22px; width: 28px; text-align: center; flex: 0 0 auto; }
+.row.tk .pn b { font-size: 14px; }
+.row.tk .btn { padding: 6px 10px; font-size: 13px; white-space: nowrap; flex: 0 0 auto; }
+.row.tk.done { opacity: .55; }
+
