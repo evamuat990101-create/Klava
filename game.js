@@ -181,7 +181,7 @@
     bg("odango", "Пучки с лентами", "волосы из сериала, два пучка и атласные банты"), bg("wreath", "Цветочный венок", "волосы из сериала и венок, как из Клавиного цветочного")];
   // «✨ Сияние» (glow.js): причёски из магазина Сияния — тоже в «Причёсках» (видны только купленные, с ✨). Номер причёски = номер вещи;
   // свой цвет или активный оттенок из Сияния
-  if (window.KlavaGlow) for (const r of KlavaGlow.hairs()) B_HAIR.push({ id: r.hair, name: r.name, note: "окрашивание в «Сияние → Волосы» за 10 💎", price: r.price, cur: r.cur, glow: r.tier });
+  if (window.KlavaGlow) for (const r of KlavaGlow.hairs()) B_HAIR.push({ id: r.hair, name: r.name, note: "цвет с блёстками в «Сияние → Волосы» за 20 💎", price: r.price, cur: r.cur, glow: r.tier });
   // старые причёски из бьюти-процедур → новые взамен (купленное переезжает бесплатно)
   const HAIR_SWAP = { glam: "mermaid", crown: "silk", curls: "dollbob", bobfringe: "lob", ponytail: "hipony", bun: "messybun", pigtails: "pigties", braid: "twobraids" };
   const B_EYES = [{ id: "", name: "Свои круглые" }, bl("almond", "Миндалевидные"), bl("cat", "Кошачьи"), bl("doe", "Оленьи"), bl("puppy", "Щенячьи"), bl("foxy", "Лисьи"),
@@ -531,6 +531,7 @@
     // clock() здесь ещё нельзя (объявлен ниже) — время считаем так же, как он
     try { if (KH) KH.fix(st, Date.now() + (TEST ? Number(st.timeShift) || 0 : 0)); } catch (e) { console.warn("migrate care", e); }
     try { if (!(Number(st.schema) > SCHEMA)) st.schema = SCHEMA; } catch (e) { console.warn("migrate schema", e); }   // формат сохранения — последним шагом
+    window.KlavaGlow?.migrateDyes?.(st);
     return note;
   }
   // копия из облака или от бота → полноценное состояние игры (те же поправки, что и у своего сохранения)
@@ -600,7 +601,7 @@
   // параметры рисунка для любого состояния: настоящего (S) или примерки перед покупкой
   function optsOf(st, extra) {
     return Object.assign({
-      hairStyle: st.pick.bHair || st.pick.hairStyle, hairColor: st.pick.hairColor, skinLv: st.lv.skin, teethLv: st.lv.teeth,
+      hairStyle: st.pick.bHair || st.pick.hairStyle, hairColor: st.pick.hairColor, hairTune:window.KlavaGlow?.tune?.(st,st.pick.hairColor), skinLv: st.lv.skin, teethLv: st.lv.teeth,
       gap: st.lv.teeth < 3 ? true : st.pick.gap, nose: st.pick.nose, glasses: st.pick.glasses, glassesColor: st.pick.glassesColor,
       outfit: st.pick.outfit, outfitColor: st.pick.outfitColor[st.pick.outfit], mood: "normal", aura: st.stars,
       head: st.pick.acc.head === "cap" && !st.course ? null : st.pick.acc.head, ears: st.pick.acc.ears, neck: st.pick.acc.neck,
@@ -915,8 +916,8 @@
       if (bx) h += `</div><div class="note">Сейчас причёска из бьюти-процедур: «${bx.name}». Нажми на любую здесь, чтобы вернуть свою.`;
       const nestNow = S.pick.hairStyle === "nest" && !bx;
       h += `</div><div class="opt-t">Цвет ${nestNow ? "<small>— сначала смени гнездо на причёску</small>" : ""}</div><div class="sws">`;
-      if (bx && bx.glow) return h + '</div><div class="note">Примерь новый цвет в разделе «Сияние → Волосы». Каждая смена стоит 10 💎.</div>';
-      if (window.KlavaGlow?.isDye?.(S.pick.hairColor)) h += '</div><div class="note">Смена цвета заменит окрашивание из Сияния. Вернуть оттенок из палитры можно за 10 💎.</div><div class="sws">';
+      if (bx && bx.glow) return h + '</div><div class="note">Примерь новый цвет в разделе «Сияние → Волосы». Цвет с блёстками навсегда за 20 💎.</div>';
+      if (window.KlavaGlow?.isDye?.(S.pick.hairColor)) h += '</div><div class="note">Купленные цвета можно бесплатно вернуть в Сиянии.</div><div class="sws">';
       for (const c of HAIR_COLORS) {
         const owned = c.price ? S.ownedColors.includes(c.id) : lv >= c.lv;
         h += swatch(c.c, !nestNow && S.pick.hairColor === c.c, !owned && !c.price, `data-act="hairColor" data-v="${c.id}" title="${c.name}"`, c.price && !owned ? c.price : 0);
@@ -1034,7 +1035,7 @@
         h += `<div class="opt-t">Тон кожи <small>— за ❤️</small></div>${beautyGrid("bTone")}<div class="opt-t">Сияние кожи <small>— «вау» за 💎, ложится на любой тон</small></div>${beautyGrid("bSkin")}`;
       } else {
         h += beautyGrid(T[0]);
-        if (T[0] === "bHair") h += `<div class="note">В «Сияние → Волосы» можно примерить 40 оттенков. Каждое окрашивание стоит 10 💎.</div>`;
+        if (T[0] === "bHair") h += `<div class="note">В «Сияние → Волосы» можно примерить 40 оттенков. Цвет с блёстками навсегда за 20 💎.</div>`;
         if (T[0] === "bEyes") {
           const lk = !bOpen("eyeCol");
           h += `<div class="opt-t">Цветные линзы <small>— за 💎, к любой форме глаз</small></div><div class="sws">`;

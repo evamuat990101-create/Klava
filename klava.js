@@ -1681,6 +1681,21 @@
   // тон как на фото №10 (сборка hp4): серый 0 — чёрный контур, .25 — тени, .5 — цвет волос, .75 и 1 — светлые пряди и блики.
   // Тени глубже у тёмных цветов и мягче у светлых, блики лишь чуть светлее цвета — без светлой каймы
   const HAIR_DEEP = "#140B0D";
+  function hairLight(c,v) {
+    if(v===50)return c;
+    return mixHex(c,v<50?"#10071a":"#fff4fb",Math.abs(v-50)*(v<50?.016:.011));
+  }
+  function shine(o){
+    if(o.noHair||o.hairStyle==="nest"||!window.KlavaGlow?.isDye(o.hairColor))return "";
+    const power=(o.hairTune?.[1]||0)/100;
+    const top=Math.max(70,headDome(o).top+60);
+    let g="";
+    for(let i=0;i<Math.round(46*power);i++){
+      const x=205+(i*137%376), y=top+38+(i*59%87)+Math.abs(x-392)*.27;
+      g+=star4(x,y,(3+i%5*2)*(.6+power*.65),i%3?"#FFFFFF":"#FFF4BC","");
+    }
+    return g;
+  }
   function photoStops(hc) {
     const c = parseInt(hc.slice(1), 16), L = (0.2126 * (c >> 16) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255)) / 255;
 
@@ -1925,7 +1940,8 @@
     uid = 0;
     o = Object.assign({}, o, { hairStyle: styleOf(o.hairStyle) });
     curFace = o.faceShape || null;
-    const hc = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor || (o.hairStyle === "serial" ? SERIAL.col : "#FF8CC4");
+    const baseHair = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor || (o.hairStyle === "serial" ? SERIAL.col : "#FF8CC4");
+    const hc = window.KlavaGlow?.isDye(baseHair) ? hairLight(baseHair,o.hairTune?.[0]??50) : baseHair;
     const hd = shade(hc, -0.2), hl = shade(hc, 0.4);
     const HX = o.noHair ? NO_HAIR : hx(o.hairStyle);   // причёска из бьюти-процедур (noHair — подложка вида со спины, без волос)
     const long = HX ? !!HX.long : ["long", "waves", "serial"].includes(o.hairStyle), serial = o.hairStyle === "serial", imgHair = serial || !!(HX && HX.img);
@@ -1939,7 +1955,7 @@
     // вещи-картинки «✨ Сияния» (glow.js) — каждая часть на своём слое; gc.dome — макушка причёски (для шапок и бантов)
     const GL = o.wear && window.KlavaItems && window.KlavaGlow, gc = GL ? { dome: GL.dome(o), under: !!o.backBody } : null;
     if (GL) g.push(GL.backs(o.wear, gc));   // крылья — за волосами
-    if (HX) { if (HX.back) g.push(glowCut(HX, HX.back(hc, hd, hl, topHid))); }
+    if (HX) { if (HX.back) g.push(glowCut(HX, HX.back(HX.glow ? [baseHair,hc] : hc, hd, hl, topHid))); }
     else if (!long) g.push(hairShortBack(hc, hd));
     else if (serial) g.push(serialBack(hc));
     else g.push(hairLongBack(hc, hd, hl, o.hairStyle !== "long"));   // длинные волосы — за спиной: плечи и руки впереди
@@ -1965,7 +1981,7 @@
     if (KB.setAnkleCover) KB.setAnkleCover(false);
     if (KB.setFoot) KB.setFoot("");
     if (bot && IT.under(bot)) g.push(shoes);   // широкие брюки в пол закрывают обувь
-    g.push(bot ? IT.art(bot, { full }) : isDress || own ? "" : KB.defaultPants(o.stage || 0));
+    g.push(bot ? IT.art(bot, { full, under:!!o.backBody }) : isDress || own ? "" : KB.defaultPants(o.stage || 0));
     if (!(bot && IT.under(bot))) g.push(shoes);
     // юбка платья — до рук (руки висят поверх юбки), верх и рукава — после
     // верхняя одежда «Сияния» — поверх верха. У вещи «Сияния» верх разрезан (low — до рук, up — рукава), куртка между ними;
@@ -2054,11 +2070,12 @@
     if (X.fx === "tear") g.push(careDrop(236, 560, 16) + careDrop(538, 548, 12));   // плачет
     if (X.fx === "drool") g.push(careDrop(426, 676, 10));   // голодная — слюнки
     const hides = W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat";   // кепка и шляпа закрывают гнездо
-    if (HX) { g.push(glowCut(HX, HX.front(hc, hd, hl, hides))); curCut = ""; }   // маска полей шляпы — только для волос этой Клавы
+    if (HX) { g.push(glowCut(HX, HX.front(HX.glow ? [baseHair,hc] : hc, hd, hl, hides))); curCut = ""; }   // маска полей шляпы — только для волос этой Клавы
     else if (o.hairStyle === "nest") { g.push(hairShortFront(hc, hd, hl, true)); if (!hides) g.push(nest(hc, hd)); }
     else if (serial) g.push(hairSerial(hc));
     else if (long) g.push(hairLongFront(hc, hd, hl, false));
     else g.push(hairShortFront(hc, hd, hl, false));
+    g.push(shine(o));
     if (earArt && imgHair) {
       const oc = "oc" + (++gid);
       g.push(`<clipPath id="${oc}"><path clip-rule="evenodd" d="M -400,-400 L 1200,-400 L 1200,1500 L -400,1500 Z ${fd || "M 130,455 A 262 270 0 1 0 654,455 A 262 270 0 1 0 130,455 Z"}"/></clipPath><g clip-path="url(#${oc})">${earArt + MIRROR(earArt)}</g>`);
@@ -2121,7 +2138,8 @@
       return `<svg viewBox="${o.view || VIEW_FULL}" xmlns="http://www.w3.org/2000/svg">${strip(front)}<mask id="${id}" maskUnits="userSpaceOnUse" x="-300" y="-400" width="1400" height="1940"><rect x="-300" y="-400" width="1400" height="1940" fill="#fff"/></mask><g mask="url(#${id})">${strip(back)}</g>${tail}${low}</svg>`;
     }
     o = Object.assign({}, o, { hairStyle: styleOf(o.hairStyle) });
-    const hc = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor || (o.hairStyle === "serial" ? SERIAL.col : "#FF8CC4");
+    const baseHair = o.hairStyle === "nest" ? "#F5A3C8" : o.hairColor || (o.hairStyle === "serial" ? SERIAL.col : "#FF8CC4");
+    const hc = window.KlavaGlow?.isDye(baseHair) ? hairLight(baseHair,o.hairTune?.[0]??50) : baseHair;
     const hd = shade(hc, -0.2), hl = shade(hc, 0.4);
     // волосы из сериала со спины — прямые длинные того же цвета (спины Клавы в сериале нет)
     const HX = hx(o.hairStyle);
@@ -2151,7 +2169,7 @@
     const crownStrands = (y) => [[300, 262, 0], [484, 522, 0], [210, 150, 60], [574, 634, 60], [392, 392, 30]]
       .map(([qx, ex, dy]) => P(`M 392,96 Q ${qx},290 ${ex},${y - dy}`, "none", hd, 6)).join("");
     if (HX && HX.view) {
-      const hv = HX.view(hc, hd, hl, W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat");
+      const hv = HX.view(HX.glow ? [baseHair,hc] : hc, hd, hl, W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat");
       // шляпа с полями (и высокая кепка или берет) и со спины прячет волосы над собой, как спереди
       curCut = PHOTO[o.hairStyle] || HX.glow ? headCut(o, W.head && IT ? W.head.kind : o.head === "hat" ? "hat" : "", true) : "";
       const mid = "hv" + (++gid);
@@ -2180,6 +2198,7 @@
       g.push(C(392, 112, 14, "none", hd, 5));   // макушка-завиток
     }
     const hides = W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat";
+    g.push(shine(o));
     if (o.hairStyle === "nest" && !hides) g.push(MIRROR(nest(hc, hd)));
     if (GL) g.push((GL.backsBk ? GL.backsBk(W, gc) : MIRROR(GL.backs(W, gc))) + (W.hacc ? GL.art(W.hacc, Object.assign({ back: true }, gc)) : ""));   // крылья и банты — сзади видно поверх волос
     if (GL && W.dress && W.dress.img && W.dress.img.parts && W.dress.img.parts.headbk && !W.head) g.push(GL.extra(W, "head", {under:true,dome:gc.dome}));
@@ -2270,11 +2289,11 @@
   }
 
   function dyeGlow(svg, hc) {
-    if (!svg || !window.KlavaGlow?.isDye?.(hc)) return svg;
+    if (!svg) return svg;
     const id = "dye" + (++gid), stops = photoStops(okHex(hc));
     const table = k => stops.map(c => ((parseInt(c.slice(1),16) >> k & 255)/255).toFixed(4)).join(" ");
     const f = `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feComponentTransfer><feFuncR type="table" tableValues="${table(16)}"/><feFuncG type="table" tableValues="${table(8)}"/><feFuncB type="table" tableValues="${table(0)}"/></feComponentTransfer></filter>`;
-    return f + svg.replace("assets/glowh/", "assets/dye19/").replace("<image ", `<image filter="url(#${id})" `);
+    return f + svg.replace("assets/star19/s", "assets/star19/t").replace("<image ", `<image filter="url(#${id})" `);
   }
   window.KlavaArt = { dyeGlow, klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
     // для вещей из сундуков (items.js): те же кисти и мерки тела
