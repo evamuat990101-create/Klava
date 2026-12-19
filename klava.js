@@ -1948,8 +1948,10 @@
     if (KB.setAnkleCover) KB.setAnkleCover(cover);
     if (KB.setFoot) KB.setFoot(GL && full && GL.footOf ? GL.footOf(W) : "");
     // образ из Сияния с обувью на картинке — своей обуви по умолчанию под ним не рисуем
-    const shoes = !full ? "" : W.shoes && IT ? IT.art(W.shoes, { full }) : GL && GL.covers(W, "shoes") ? GL.extra(W, "shoes", gc)
+    const shoes = !full ? "" : W.shoes && IT ? IT.art(W.shoes, { full, under: !!o.backBody }) : GL && GL.covers(W, "shoes") ? GL.extra(W, "shoes", gc)
       : KB.defaultShoes(o.stage || 0, isDress || own || (bot && IT.bare(bot)));
+    const shoeArt = W.shoes || W.dress;
+    if (full && shoeArt && shoeArt.img && shoeArt.img.openFoot) g.push(KB.twin(KB.footL("flat")));
     if (KB.setAnkleCover) KB.setAnkleCover(false);
     if (KB.setFoot) KB.setFoot("");
     if (bot && IT.under(bot)) g.push(shoes);   // широкие брюки в пол закрывают обувь
@@ -1963,10 +1965,10 @@
     g.push(cloth ? IT.art(cloth, { full, part: "low", noSet: !!bot, under: !!o.backBody }) : KB.outfit(o.outfit, o.outfitColor, "low"));
     if (GL && W.coat && !coatLate) g.push(GL.art(W.coat, { part: "low" }));
     g.push(KB.armsSkin());
-    g.push(uc(cloth ? IT.art(cloth, { full, part: "up", noSet: !!bot }) : KB.outfit(o.outfit, o.outfitColor, "up")));
+    g.push(uc(cloth ? IT.art(cloth, { full, part: "up", under: !!o.backBody, noSet: !!bot }) : KB.outfit(o.outfit, o.outfitColor, "up")));
     if (coatLate) g.push(GL.art(W.coat, { part: "low" }));
     if (GL && W.coat) g.push(GL.art(W.coat, { part: "up" }));
-    if (W.bag && IT) g.push(IT.art(W.bag, { full })); else if (GL) g.push(GL.extra(W, "bag", gc));
+    if (W.bag && IT) g.push(IT.art(W.bag, { full })); else if (GL && !W.hideLookBag) g.push(GL.extra(W, "bag", gc));
     const held = GL && full ? (W.hand ? GL.art(W.hand, gc) : GL.extra(W, "hand", gc)) : "";   // кисть ниже пояса: по пояс не видно
     if (held) g.push(held + handOver());   // в руках (Сияние): игрушка, телефон…
     if (o.overBody) g.push(o.overBody);   // поверх одежды, под волосами (фартук цветочницы)
@@ -2093,7 +2095,7 @@
       const strip = (x) => x.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
       // спереди берём только низ: без ключиц и коленок (backBody) и без сумки — её рисует вид со спины (под волосами)
       const W = o.wear || {}, IT = window.KlavaItems, wf = Object.assign({}, W);
-      delete wf.bag; delete wf.hand;   // вещь в руке («Сияние») со спины не видна
+      delete wf.bag; delete wf.hand; if (W.bag && W.dress && W.dress.img && W.dress.img.tile != null) wf.hideLookBag = true;   // вещь в руке («Сияние») со спины не видна
       // причёски из бьюти-процедур со спины рисуются целиком сами — спереди их не подкладываем (иначе хвост и макушка видны дважды)
       const front = klavaSVG(Object.assign({}, o, { full: true, view: VIEW_FULL, aura: 0, overBody: null, noHair: !!hx(styleOf(o.hairStyle)), backBody: true, wear: wf }));
       const back = klavaBackSVG(Object.assign({}, o, { full: false, view: VIEW_FULL, aura: 0, overBody: o.overBack, paper: true })), id = "bf" + (++gid);
@@ -2170,6 +2172,7 @@
     const hides = W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat";
     if (o.hairStyle === "nest" && !hides) g.push(MIRROR(nest(hc, hd)));
     if (GL) g.push((GL.backsBk ? GL.backsBk(W, gc) : MIRROR(GL.backs(W, gc))) + (W.hacc ? GL.art(W.hacc, Object.assign({ back: true }, gc)) : ""));   // крылья и банты — сзади видно поверх волос
+    if (GL && W.dress && W.dress.img && W.dress.img.parts && W.dress.img.parts.headbk && !W.head) g.push(GL.extra(W, "head", {under:true,dome:gc.dome}));
     if (W.head && IT) { g.push(GL && W.head.t === "y" ? GL.art(W.head, Object.assign({ back: true }, gc)) : MIRROR(IT.art(W.head, { nest: o.hairStyle === "nest", back: true, fit: headFit(o, W.head.kind) }))); return retone(`<svg viewBox="${o.view || VIEW}" xmlns="http://www.w3.org/2000/svg">${AURA_DEFS}${g.join("")}</svg>`, o.skinTone); }
     if (o.head === "cap") g.push(fitG(P("M 130,330 C 120,60 664,60 654,330 Q 392,300 130,330 Z", "#2B2230", OL, 9)
       + P("M 392,112 L 392,300 M 260,140 Q 300,220 296,316 M 524,140 Q 484,220 488,316", "none", "#3B3242", 6)
