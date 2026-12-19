@@ -1630,25 +1630,30 @@
   // (по нему садятся вещи на голову, headFit)
 
   const PHOTO = {
-    silk: { box: [44.83, 115.41, 675.0, 1312.5], dome: [120, 244] },
-    mermaid: { box: [-36.91, 89.92, 847.5, 1355.62], dome: [92, 280] },
-    lob: { box: [12.31, 84.65, 759.38, 975.0], dome: [86, 261] },
-    softwave: { box: [-14.05, 72.34, 810.94, 1031.25], dome: [74, 285] },
-    wavebang: { box: [27.25, 109.26, 729.38, 819.38], dome: [111, 252] },
-    volume: { box: [-87.88, 33.67, 941.25, 1096.88], dome: [35, 330] },
-    dollbob: { box: [33.41, 111.02, 717.19, 719.06], dome: [113, 255] },
-    twobraids: { box: [54.5, 103.98, 660.94, 1101.56], accb: 1, dome: [106, 265] },
-    clipbraids: { box: [26.38, 116.29, 730.31, 998.44], dome: [118, 265] },
-    pigties: { box: [51.86, 95.2, 679.69, 762.19], accb: 1, dome: [97, 263] },
-    messybun: { box: [66.8, -159.69, 634.69, 997.5], dome: [100, 262] },
-    hipony: { box: [105.48, -26.09, 735.0, 1100.62], dome: [100, 255] },
+    silk: { box: [44.83, 115.41, 675.0, 1312.5], dome: [14, 313] },
+    mermaid: { box: [-36.91, 89.92, 847.5, 1355.62], dome: [0, 322] },
+    lob: { box: [12.31, 84.65, 759.38, 975.0], dome: [6, 310] },
+    softwave: { box: [-14.05, 72.34, 810.94, 1031.25], dome: [12, 315] },
+    wavebang: { box: [27.25, 109.26, 729.38, 819.38], dome: [1, 306] },
+    volume: { box: [-87.88, 33.67, 941.25, 1096.88], dome: [-3, 319] },
+    dollbob: { box: [33.41, 111.02, 717.19, 719.06], dome: [8, 292] },
+    twobraids: { box: [54.5, 103.98, 660.94, 1101.56], accb: 1, dome: [4, 310] },
+    clipbraids: { box: [26.38, 116.29, 730.31, 998.44], dome: [4, 306] },
+    pigties: { box: [51.86, 95.2, 679.69, 762.19], accb: 1, dome: [0, 320] },
+    messybun: { box: [66.8, -159.69, 634.69, 997.5], dome: [38, 305] },
+    hipony: { box: [105.48, -26.09, 735.0, 1100.62], dome: [22, 303] },
   };
   // Картинки каждой сборки лежат в своей папке (assets/hp3/, assets/hp4/…). Если у игрока ещё открыт старый klava.js, он возьмёт свои
   // старые картинки, а новый — новые, и рамки box с картинками не перепутаются (12.12g — макушка выше у 7 причёсок без чёлки).
   const PHOTO_DIR = "assets/hp5/";
   const newPhoto = (n,s) => !s || s === "_b" || (s === "_v" && n === "softwave");
-  const fitPhoto = (n,s) => newPhoto(n,s) ? (n === "softwave" ? [-182,-132,1148,1291.5] : [-172,-98,1120,["silk","mermaid"].includes(n) ? 1499.4 : n === "lob" ? 1360.8 : 1260]) : PHOTO[n].box;
-  const photoSrc = (n, s) => `${newPhoto(n,s) ? "assets/dye19/" : PHOTO_DIR}hp_${n}${s || ""}.webp`;
+  function fitPhoto(n,s) {
+    if (newPhoto(n,s)) return [-232,-170,1248,n==="softwave"?1329.5:["silk","mermaid"].includes(n)?1571.4:n==="lob"?1432.8:1332];
+    const [x,y,w,h]=PHOTO[n].box, k = {silk:1.17,mermaid:1.10,volume:1.04,hipony:1.10,twobraids:1.18,clipbraids:1.16}[n] || 1.14;
+    const lift = n==="messybun"?0:Math.min(95,y+145);
+    return [392+(x-392)*k,y-lift,w*k,h+lift];
+  }
+  const photoSrc = (n, s) => `${(newPhoto(n,s) || s === "_v") ? "assets/volume19/" : PHOTO_DIR}hp_${n}${s || ""}.webp`;
   // картинки причёски — в память при первом показе: при перерисовке Клава не мигает без волос
   const photoPre = {}, PHOTO_SUF = ["", "_b", "_a", "_v", "_w"];
   function photoLoad(n) {
@@ -1678,8 +1683,11 @@
   const HAIR_DEEP = "#140B0D";
   function photoStops(hc) {
     const c = parseInt(hc.slice(1), 16), L = (0.2126 * (c >> 16) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255)) / 255;
-    const t1 = Math.min(0.75, Math.max(0.35, 0.8 - 0.5 * L));
-    return [mixHex(hc, HAIR_DEEP, 0.9), mixHex(hc, HAIR_DEEP, t1), hc, mixHex(hc, "#FFFFFF", 0.08), mixHex(hc, "#FFFFFF", 0.26 + 0.1 * L)];
+
+    const shadow = mixHex(hc,"#241332",0.88);
+    return [mixHex(hc,"#160E20",0.94), shadow, mixHex(hc,"#231232",0.5+0.12*(1-L)),
+      mixHex(hc,"#321348",0.24),hc,mixHex(hc,"#FFF3FE",0.10),mixHex(hc,"#FFF5FE",0.20),
+      mixHex(hc,"#FFF8FE",0.32+0.15*L),mixHex(hc,"#FFFFFF",0.50+0.43*L)];
   }
   // слой причёски (suf) цвета hc и поверх — её резинки или заколки (acc); под шляпой, кепкой и беретом — с маской
   function photoLayer(n, hc, suf, acc) {

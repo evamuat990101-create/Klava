@@ -1034,7 +1034,7 @@
         h += `<div class="opt-t">Тон кожи <small>— за ❤️</small></div>${beautyGrid("bTone")}<div class="opt-t">Сияние кожи <small>— «вау» за 💎, ложится на любой тон</small></div>${beautyGrid("bSkin")}`;
       } else {
         h += beautyGrid(T[0]);
-        if (T[0] === "bHair") h += `<div class="note">В «Сияние → Волосы» можно примерить 20 оттенков. Каждое окрашивание стоит 10 💎.</div>`;
+        if (T[0] === "bHair") h += `<div class="note">В «Сияние → Волосы» можно примерить 40 оттенков. Каждое окрашивание стоит 10 💎.</div>`;
         if (T[0] === "bEyes") {
           const lk = !bOpen("eyeCol");
           h += `<div class="opt-t">Цветные линзы <small>— за 💎, к любой форме глаз</small></div><div class="sws">`;

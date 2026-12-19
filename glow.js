@@ -369,16 +369,20 @@
     ["Обсидиан","#211D2A"],["Эспрессо","#573329"],["Карамель","#BB7644"],["Медовый блонд","#E8B552"],["Платина","#F6EBD8"],
     ["Графит","#646077"],["Серебристый лёд","#CFD8EB"],["Медь","#D95622"],["Персик","#FFAE81"],["Солнечный","#FFDA45"],
     ["Вишня","#861D43"],["Алый","#EF3642"],["Фуксия","#DA258E"],["Розовый зефир","#FFA6D2"],["Сирень","#C7A8FF"],
-    ["Аметист","#7135C6"],["Сапфир","#2545BF"],["Голубой лёд","#81D5FF"],["Изумруд","#09855E"],["Мята","#71E8C6"]
+    ["Аметист","#7135C6"],["Сапфир","#2545BF"],["Голубой лёд","#81D5FF"],["Изумруд","#09855E"],["Мята","#71E8C6"],
+    ["Неоновая роза","#FF0080"],["Барби","#FF45B5"],["Малиновый лёд","#FB0058"],["Мак","#FF1D28"],["Коралл","#FF5259"],
+    ["Мандарин","#FF6400"],["Манго","#FF9F00"],["Электролимон","#FFEF00"],["Лайм","#B6FF00"],["Киви","#54F500"],
+    ["Неоновая зелень","#00EF63"],["Лагуна","#00F7B5"],["Бирюза","#00DFDC"],["Циан","#00E9FF"],["Лазурь","#00AAFF"],
+    ["Электрик","#0057FF"],["Ультрамарин","#3422FF"],["Фиолетовый неон","#8620FF"],["Орхидея","#C313FF"],["Маджента","#FF00E6"]
   ];
   const dyeCost = 10, isDye = c => dyes.some(x => x[1] === c);
-  let dye = null;
+  let dye = null, dyePage = 0;
   const dyeStyle = () => ST().pick.bHair || ST().pick.hairStyle;
   function palette() {
     const current = ST().pick.hairColor, selected = dye ? dye[1] : current;
     const item = BY[tryId], other = item && item.sec === "hair" && !wornR(item);
     const nest = !other && dyeStyle() === "nest";
-    const sw = dyes.map(([name,c],idx) => `<button type="button" data-act="glDye" data-v="${idx}" title="${name}" aria-label="${name}" aria-pressed="${c===selected}" style="--hc:${c}"><i>${c===selected ? "✓" : ""}</i></button>`).join("");
+    const sw = dyes.slice(dyePage*20,dyePage*20+20).map(([name,c],idx) => `<button type="button" data-act="glDye" data-v="${dyePage*20+idx}" title="${name}" aria-label="${name}" aria-pressed="${c===selected}" style="--hc:${c}"><i>${c===selected ? "✓" : ""}</i></button>`).join("");
     let action = "";
     if (dye) {
       if (other) action = '<button data-act="glMine">На своих волосах</button>';
@@ -388,7 +392,7 @@
     const active = dyes.find(row => row[1] === current);
     const title = dye ? dye[0] : active && !nest ? active[0] : "Палитра волос";
     const hint = nest ? "Сначала смени «Гнездо» в салоне" : other && dye ? "Примерка · для окрашивания надень причёску" : dye && selected===current ? "Уже твой цвет" : "Примерка бесплатно · каждая смена 10 💎";
-    return `<section class="gl-dye"><div aria-live="polite"><b>${title}</b><small>${hint}</small></div><div class="dy-sw">${sw}</div>${action ? '<div class="dy-actions">'+action+'</div>' : ''}</section>`;
+    return `<section class="gl-dye"><div aria-live="polite"><b>${title}</b><small>${hint}</small></div><div class="dy-tabs"><button data-act="glPalette" data-v="0" aria-pressed="${dyePage===0}">Основные · 20</button><button data-act="glPalette" data-v="1" aria-pressed="${dyePage===1}">Яркие · 20</button></div><div class="dy-sw">${sw}</div>${action ? '<div class="dy-actions">'+action+'</div>' : ''}</section>`;
   }
   function updateDye() {
     const box = document.querySelector("#panel .gl-dye");
@@ -508,7 +512,7 @@
   function panel() {
     if (!api) return `<div class="card"><b>✨ Сияние</b><div class="sub">Скоро</div></div>`;
     if (!tierSel) tierSel = Math.max(1, myTier());
-    if (!on) { on = true; document.body.classList.add("gl-on"); probeCrowns(); setTimeout(() => { if (on) api.drawKlava(); }, 0); }
+    if (!on) { dyePage = dyes.findIndex(row=>row[1]===ST().pick.hairColor)>=20 ? 1 : 0; on = true; document.body.classList.add("gl-on"); probeCrowns(); setTimeout(() => { if (on) api.drawKlava(); }, 0); }
     if (tryId) setTimeout(drawBar, 0);
     // лента разделов после перерисовки — на том же месте, и выбранный раздел виден (иначе «Причёски» уезжают за край)
     const old = document.querySelector("#panel .gl-secs"), sx = old && chipT === tierSel ? old.scrollLeft : 0;
@@ -663,6 +667,11 @@
   function act(a, v) {
     if (!api) return false;
     switch (a) {
+      case "glPalette": {
+        const page = v === "1" ? 1 : 0;
+        if (on && curSec()==="hair" && dyePage!==page) { dyePage=page; dye=null; updateDye(); }
+        return true;
+      }
       case "glDye": {
         if (!on || curSec() !== "hair" || !dyes[Number(v)]) return true;
         if (!tryId && dyeStyle() === "nest") { api.toast("Сначала выбери причёску в салоне"); return true; }
