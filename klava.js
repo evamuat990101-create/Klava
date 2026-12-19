@@ -1688,11 +1688,11 @@
   function shine(o){
     if(o.noHair||o.hairStyle==="nest"||!window.KlavaGlow?.isDye(o.hairColor))return "";
     const power=(o.hairTune?.[1]||0)/100;
-    const top=Math.max(70,headDome(o).top+60);
+    const top=Math.max(-70,headDome(o).top+28);
     let g="";
-    for(let i=0;i<Math.round(46*power);i++){
-      const x=205+(i*137%376), y=top+38+(i*59%87)+Math.abs(x-392)*.27;
-      g+=star4(x,y,(3+i%5*2)*(.6+power*.65),i%3?"#FFFFFF":"#FFF4BC","");
+    for(let i=0;i<Math.ceil(51*power);i++){
+      const x=176+(i*267%432), y=top+20+((i*i*29+i*71+11)%119)+Math.abs(x-392)*.38;
+      g+=star4(x,y,(5+i%5*2.7)*(.72+power*.52),i%3?"#FFFFFF":"#FFED92",'stroke="#ac5789" stroke-opacity=".42" stroke-width="1.7"');
     }
     return g;
   }
@@ -2075,7 +2075,7 @@
     else if (serial) g.push(hairSerial(hc));
     else if (long) g.push(hairLongFront(hc, hd, hl, false));
     else g.push(hairShortFront(hc, hd, hl, false));
-    g.push(shine(o));
+    g.push(`<g data-glitter="${o.hairStyle}">${shine(o)}</g>`);
     if (earArt && imgHair) {
       const oc = "oc" + (++gid);
       g.push(`<clipPath id="${oc}"><path clip-rule="evenodd" d="M -400,-400 L 1200,-400 L 1200,1500 L -400,1500 Z ${fd || "M 130,455 A 262 270 0 1 0 654,455 A 262 270 0 1 0 130,455 Z"}"/></clipPath><g clip-path="url(#${oc})">${earArt + MIRROR(earArt)}</g>`);
@@ -2198,7 +2198,7 @@
       g.push(C(392, 112, 14, "none", hd, 5));   // макушка-завиток
     }
     const hides = W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat";
-    g.push(shine(o));
+    g.push(`<g data-glitter="${o.hairStyle}">${shine(o)}</g>`);
     if (o.hairStyle === "nest" && !hides) g.push(MIRROR(nest(hc, hd)));
     if (GL) g.push((GL.backsBk ? GL.backsBk(W, gc) : MIRROR(GL.backs(W, gc))) + (W.hacc ? GL.art(W.hacc, Object.assign({ back: true }, gc)) : ""));   // крылья и банты — сзади видно поверх волос
     if (GL && W.dress && W.dress.img && W.dress.img.parts && W.dress.img.parts.headbk && !W.head) g.push(GL.extra(W, "head", {under:true,dome:gc.dome}));
@@ -2293,9 +2293,21 @@
     const id = "dye" + (++gid), stops = photoStops(okHex(hc));
     const table = k => stops.map(c => ((parseInt(c.slice(1),16) >> k & 255)/255).toFixed(4)).join(" ");
     const f = `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feComponentTransfer><feFuncR type="table" tableValues="${table(16)}"/><feFuncG type="table" tableValues="${table(8)}"/><feFuncB type="table" tableValues="${table(0)}"/></feComponentTransfer></filter>`;
-    return f + svg.replace("assets/star19/s", "assets/star19/t").replace("<image ", `<image filter="url(#${id})" `);
+    return f + svg.replace("assets/hairfix6/s", "assets/hairfix6/t").replace("<image ", `<image filter="url(#${id})" `);
   }
-  window.KlavaArt = { dyeGlow, klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
+  function liveDye(el,color,tuning){
+    const group=el.querySelector("[data-glitter]");
+    const filters=el.querySelectorAll('filter[id^="dye"]');
+    if(!group||!filters.length)return false;
+    const stops=photoStops(hairLight(color,tuning[0]));
+    for(const filter of filters)for(const [i,ch] of ["R","G","B"].entries()){
+      const table=stops.map(c=>((parseInt(c.slice(1),16)>>(16-8*i)&255)/255).toFixed(4)).join(" ");
+      filter.querySelector("feFunc"+ch).setAttribute("tableValues",table);
+    }
+    group.innerHTML=shine({hairColor:color,hairStyle:group.dataset.glitter,hairTune:tuning});
+    return true;
+  }
+  window.KlavaArt = { liveDye, dyeGlow, klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
     // для вещей из сундуков (items.js): те же кисти и мерки тела
     h: { P, E, C, shade, sparkle, MIRROR: (x) => MIRROR(x), OL, SW, SKIN, SKIN_D, VIEW_FULL, gid: () => ++gid },
     SERIAL };

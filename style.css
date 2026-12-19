@@ -1707,4 +1707,4 @@ body.gl-try .salon { visibility: hidden; }
 .dy-tabs button[aria-pressed=true] {color:white;background:#552e67}
 .dy-tabs button[data-v="1"][aria-pressed=true] {background:linear-gradient(110deg,#c51362,#8425c6,#3043c9)}
 
-.pearl{display:grid;grid-template-columns:78px minmax(0,1fr) 42px;align-items:center;font-weight:700;font-size:13px;text-align:left;gap:5px}.pearl input{width:100%;accent-color:#9627ad;height:34px;touch-action:pan-y}.pearl output{text-align:right}
+.pearl{display:grid;grid-template-columns:78px minmax(0,1fr) 42px;align-items:center;font-weight:700;font-size:13px;text-align:left;gap:5px}.pearl input{width:100%;accent-color:#9627ad;height:34px;touch-action:none;cursor:pointer;min-width:0}.pearl output{text-align:right}

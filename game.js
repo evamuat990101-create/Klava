@@ -622,7 +622,7 @@
   // Поэтому новый рисунок сначала лежит невидимым поверх старого и сменяет его, когда картинки готовы: Клава не мигает.
   let drawN = 0, klavaFull = null, klavaTab = null;   // в каком виде Клава нарисована сейчас (полный рост или по пояс) и на какой вкладке
   const HIDE = { position: "absolute", top: "0", left: "50%", transform: "translateX(-50%)", opacity: "0", "pointer-events": "none" };
-  function drawKlava() {
+  function drawKlava(immediate=false) {
     const o0 = { expr, live: true, full: stageFull() }, cf = careFace();
     if (cf) {   // уход: спит — глаза закрыты и «Zz» (настроение не важно); грустит или устала — такое лицо вместо спокойного
       o0.care = cf.care;
@@ -633,7 +633,7 @@
     const full = !!o.full; klavaTab = tab;
     if (full !== klavaFull) { klavaFull = full; document.querySelector(".stage").classList.toggle("full", full); }   // в полный рост — без значка титула (он закрыл бы ноги)
     const box = $("klava"), html = A.klavaSVG(o), n = ++drawN;
-    if (!box.firstElementChild || !html.includes("<image")) { box.innerHTML = html; return; }
+    if (immediate===true || !box.firstElementChild || !html.includes("<image")) { box.innerHTML = html; return; }
     box.insertAdjacentHTML("beforeend", html);
     const svg = box.lastElementChild;
     for (const k in HIDE) svg.style.setProperty(k, HIDE[k]);
