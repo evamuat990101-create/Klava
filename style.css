@@ -1688,3 +1688,16 @@ body.gl-try .salon { visibility: hidden; }
 .row.tk .btn { padding: 6px 10px; font-size: 13px; white-space: nowrap; flex: 0 0 auto; }
 .row.tk.done { opacity: .55; }
 
+
+/* Сияние • окрашивание */
+.gl-dye {margin:5px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#fff 40%,var(--tint));text-align:center;color:var(--dark)}
+.gl-dye b,.gl-dye small {display:block}
+.gl-dye b {font-size:16px}
+.gl-dye small {font-size:12px;line-height:1.35;margin:2px 0 5px;color:#624962}
+.dy-sw {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.dy-sw button {padding:3px;min-width:0;min-height:39px;display:grid;place-items:center;background:none;border:none;box-shadow:none}
+.dy-sw i {display:grid;place-items:center;width:100%;height:33px;border-radius:18px;background:linear-gradient(165deg,#ffffff05 20%,#ffffff38 43%,transparent 57%,#230a291e), var(--hc);box-shadow:inset 0 0 0 1px #41264220,0 1px 2px #2a0b231c;font:900 18px sans-serif;color:#fff;text-shadow:0 1px 3px #23132e}
+.dy-sw [aria-pressed=true] i {outline:2px solid #46273f;outline-offset:1px}
+.dy-actions {display:flex;justify-content:center;gap:8px;margin-top:7px;flex-wrap:wrap}
+.dy-actions button {font:inherit;font-size:13px;font-weight:800;background:#69388f;color:white;padding:8px 12px;border:0;border-radius:18px;min-height:38px}
+.dy-actions button.dy-no {background:#fff;color:#57334a;box-shadow:inset 0 0 0 1px #e0c8d7}

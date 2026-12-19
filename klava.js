@@ -1637,16 +1637,18 @@
     wavebang: { box: [27.25, 109.26, 729.38, 819.38], dome: [111, 252] },
     volume: { box: [-87.88, 33.67, 941.25, 1096.88], dome: [35, 330] },
     dollbob: { box: [33.41, 111.02, 717.19, 719.06], dome: [113, 255] },
-    twobraids: { box: [54.5, 103.98, 660.94, 1101.56], acc: 1, accb: 1, dome: [106, 265] },
-    clipbraids: { box: [26.38, 116.29, 730.31, 998.44], acc: 1, dome: [118, 265] },
-    pigties: { box: [51.86, 95.2, 679.69, 762.19], acc: 1, accb: 1, dome: [97, 263] },
+    twobraids: { box: [54.5, 103.98, 660.94, 1101.56], accb: 1, dome: [106, 265] },
+    clipbraids: { box: [26.38, 116.29, 730.31, 998.44], dome: [118, 265] },
+    pigties: { box: [51.86, 95.2, 679.69, 762.19], accb: 1, dome: [97, 263] },
     messybun: { box: [66.8, -159.69, 634.69, 997.5], dome: [100, 262] },
     hipony: { box: [105.48, -26.09, 735.0, 1100.62], dome: [100, 255] },
   };
   // Картинки каждой сборки лежат в своей папке (assets/hp3/, assets/hp4/…). Если у игрока ещё открыт старый klava.js, он возьмёт свои
   // старые картинки, а новый — новые, и рамки box с картинками не перепутаются (12.12g — макушка выше у 7 причёсок без чёлки).
   const PHOTO_DIR = "assets/hp5/";
-  const photoSrc = (n, s) => `${PHOTO_DIR}hp_${n}${s || ""}.webp`;
+  const newPhoto = (n,s) => !s || s === "_b" || (s === "_v" && n === "softwave");
+  const fitPhoto = (n,s) => newPhoto(n,s) ? (n === "softwave" ? [-182,-132,1148,1291.5] : [-172,-98,1120,["silk","mermaid"].includes(n) ? 1499.4 : n === "lob" ? 1360.8 : 1260]) : PHOTO[n].box;
+  const photoSrc = (n, s) => `${newPhoto(n,s) ? "assets/dye19/" : PHOTO_DIR}hp_${n}${s || ""}.webp`;
   // картинки причёски — в память при первом показе: при перерисовке Клава не мигает без волос
   const photoPre = {}, PHOTO_SUF = ["", "_b", "_a", "_v", "_w"];
   function photoLoad(n) {
@@ -1658,7 +1660,7 @@
       return im;
     });
   }
-  const photoRect = (n) => { const [x, y, w, h] = PHOTO[n].box; return `x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"`; };
+  const photoRect = (n,s) => { const [x, y, w, h] = fitPhoto(n,s); return `x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"`; };
   function mixHex(a, b, t) {
     const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), c = (k) => Math.round(((p >> k) & 255) * (1 - t) + ((q >> k) & 255) * t);
     return "#" + ((1 << 24) + (c(16) << 16) + (c(8) << 8) + c(0)).toString(16).slice(1).toUpperCase();
@@ -1682,7 +1684,7 @@
   // слой причёски (suf) цвета hc и поверх — её резинки или заколки (acc); под шляпой, кепкой и беретом — с маской
   function photoLayer(n, hc, suf, acc) {
     photoLoad(n);
-    const st = photoStops(okHex(hc)), id = "hp" + (++gid), img = (x, f) => `<image href="${photoSrc(n, x)}" ${photoRect(n)}${f}/>`;
+    const st = photoStops(okHex(hc)), id = "hp" + (++gid), img = (x, f) => `<image href="${photoSrc(n, x)}" ${photoRect(n,x)}${f}/>`;
     const ch = (k) => st.map((c) => (((parseInt(c.slice(1), 16) >> k) & 255) / 255).toFixed(3)).join(" ");
     const f = `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feComponentTransfer><feFuncR type="table" tableValues="${ch(16)}"/><feFuncG type="table" tableValues="${ch(8)}"/><feFuncB type="table" tableValues="${ch(0)}"/></feComponentTransfer></filter>`;
     const g = img(suf, ` filter="url(#${id})"`) + (acc ? img(acc, ' pointer-events="none"') : "");
@@ -1707,7 +1709,7 @@
       const g = c.getContext("2d"); g.drawImage(im, 0, 0, w, h);
       photoMaps[key] = { w, h, a: g.getImageData(0, 0, w, h).data };
     }
-    const mp = photoMaps[key], [bx, by, bw, bh] = PHOTO[n].box;
+    const mp = photoMaps[key], [bx, by, bw, bh] = fitPhoto(n,m[2]);
     const u = Math.floor((x - bx) / bw * mp.w), v = Math.floor((y - by) / bh * mp.h);
     return u >= 0 && v >= 0 && u < mp.w && v < mp.h && mp.a[(v * mp.w + u) * 4 + 3] > 100;
   }
@@ -2259,7 +2261,14 @@
     return u >= 0 && v >= 0 && u < m.w && v < m.h && m.a[(v * m.w + u) * 4 + 3] > 100;
   }
 
-  window.KlavaArt = { klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
+  function dyeGlow(svg, hc) {
+    if (!svg || !window.KlavaGlow?.isDye?.(hc)) return svg;
+    const id = "dye" + (++gid), stops = photoStops(okHex(hc));
+    const table = k => stops.map(c => ((parseInt(c.slice(1),16) >> k & 255)/255).toFixed(4)).join(" ");
+    const f = `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feComponentTransfer><feFuncR type="table" tableValues="${table(16)}"/><feFuncG type="table" tableValues="${table(8)}"/><feFuncB type="table" tableValues="${table(0)}"/></feComponentTransfer></filter>`;
+    return f + svg.replace("assets/glowh/", "assets/dye19/").replace("<image ", `<image filter="url(#${id})" `);
+  }
+  window.KlavaArt = { dyeGlow, klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
     // для вещей из сундуков (items.js): те же кисти и мерки тела
     h: { P, E, C, shade, sparkle, MIRROR: (x) => MIRROR(x), OL, SW, SKIN, SKIN_D, VIEW_FULL, gid: () => ++gid },
     SERIAL };

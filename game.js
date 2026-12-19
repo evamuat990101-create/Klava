@@ -180,8 +180,8 @@
     bg("wavebang", "Волны с чёлкой", "лёгкая чёлка и волны ниже плеч"),
     bg("odango", "Пучки с лентами", "волосы из сериала, два пучка и атласные банты"), bg("wreath", "Цветочный венок", "волосы из сериала и венок, как из Клавиного цветочного")];
   // «✨ Сияние» (glow.js): причёски из магазина Сияния — тоже в «Причёсках» (видны только купленные, с ✨). Номер причёски = номер вещи;
-  // цвет у них свой, с картинки (краска для волос их не меняет)
-  if (window.KlavaGlow) for (const r of KlavaGlow.hairs()) B_HAIR.push({ id: r.hair, name: r.name, note: "из «✨ Сияния» — цвет свой, как на картинке", price: r.price, cur: r.cur, glow: r.tier });
+  // свой цвет или активный оттенок из Сияния
+  if (window.KlavaGlow) for (const r of KlavaGlow.hairs()) B_HAIR.push({ id: r.hair, name: r.name, note: "окрашивание в «Сияние → Волосы» за 10 💎", price: r.price, cur: r.cur, glow: r.tier });
   // старые причёски из бьюти-процедур → новые взамен (купленное переезжает бесплатно)
   const HAIR_SWAP = { glam: "mermaid", crown: "silk", curls: "dollbob", bobfringe: "lob", ponytail: "hipony", bun: "messybun", pigtails: "pigties", braid: "twobraids" };
   const B_EYES = [{ id: "", name: "Свои круглые" }, bl("almond", "Миндалевидные"), bl("cat", "Кошачьи"), bl("doe", "Оленьи"), bl("puppy", "Щенячьи"), bl("foxy", "Лисьи"),
@@ -915,6 +915,8 @@
       if (bx) h += `</div><div class="note">Сейчас причёска из бьюти-процедур: «${bx.name}». Нажми на любую здесь, чтобы вернуть свою.`;
       const nestNow = S.pick.hairStyle === "nest" && !bx;
       h += `</div><div class="opt-t">Цвет ${nestNow ? "<small>— сначала смени гнездо на причёску</small>" : ""}</div><div class="sws">`;
+      if (bx && bx.glow) return h + '</div><div class="note">Примерь новый цвет в разделе «Сияние → Волосы». Каждая смена стоит 10 💎.</div>';
+      if (window.KlavaGlow?.isDye?.(S.pick.hairColor)) h += '</div><div class="note">Смена цвета заменит окрашивание из Сияния. Вернуть оттенок из палитры можно за 10 💎.</div><div class="sws">';
       for (const c of HAIR_COLORS) {
         const owned = c.price ? S.ownedColors.includes(c.id) : lv >= c.lv;
         h += swatch(c.c, !nestNow && S.pick.hairColor === c.c, !owned && !c.price, `data-act="hairColor" data-v="${c.id}" title="${c.name}"`, c.price && !owned ? c.price : 0);
@@ -1032,7 +1034,7 @@
         h += `<div class="opt-t">Тон кожи <small>— за ❤️</small></div>${beautyGrid("bTone")}<div class="opt-t">Сияние кожи <small>— «вау» за 💎, ложится на любой тон</small></div>${beautyGrid("bSkin")}`;
       } else {
         h += beautyGrid(T[0]);
-        if (T[0] === "bHair") h += `<div class="note">Цвет волос — в процедуре «Волосы» ниже, он подходит ко всем причёскам.</div>`;
+        if (T[0] === "bHair") h += `<div class="note">В «Сияние → Волосы» можно примерить 20 оттенков. Каждое окрашивание стоит 10 💎.</div>`;
         if (T[0] === "bEyes") {
           const lk = !bOpen("eyeCol");
           h += `<div class="opt-t">Цветные линзы <small>— за 💎, к любой форме глаз</small></div><div class="sws">`;
@@ -2618,7 +2620,7 @@
     const val = (k) => (Object.prototype.hasOwnProperty.call(P, k) ? P[k] : D[k]);
     const put = (k, ok) => { const v = val(k); if (ok(v)) pick[k] = v; else if (v !== pick[k]) miss++; };
     put("hairStyle", (v) => HAIR_STYLES.some((x) => x.id === v));
-    put("hairColor", (v) => v === D.hairColor || HAIR_COLORS.some((c) => c.c === v && (!c.price || st.ownedColors.includes(c.id))));
+    if (!window.KlavaGlow?.isDye?.(pick.hairColor) && !window.KlavaGlow?.isDye?.(val("hairColor"))) put("hairColor", (v) => v === D.hairColor || HAIR_COLORS.some((c) => c.c === v && (!c.price || st.ownedColors.includes(c.id))));
     put("nose", (v) => NOSES.some((x) => x.id === v));
     put("glasses", (v) => GLASSES.some((x) => x.id === v));
     put("glassesColor", (v) => FRAME_COLORS.includes(v));
@@ -3092,8 +3094,8 @@
     let unlocked = "";
     if (id === "hair") {
       const hs = HAIR_STYLES.find((x) => x.lv === lv && x.id !== "nest");
-      if (lv === 1) { st.pick.hairStyle = "kare"; st.pick.hairColor = "#FF8CC4"; unlocked = "Каре и цвета"; }
-      else if (hs) { st.pick.hairStyle = hs.id; unlocked = hs.name; if (hs.id === "serial") st.pick.hairColor = SERIAL_COL; }
+      if (lv === 1) { st.pick.hairStyle = "kare"; if (!window.KlavaGlow?.isDye?.(st.pick.hairColor)) st.pick.hairColor = "#FF8CC4"; unlocked = "Каре и цвета"; }
+      else if (hs) { st.pick.hairStyle = hs.id; unlocked = hs.name; if (hs.id === "serial" && !window.KlavaGlow?.isDye?.(st.pick.hairColor)) st.pick.hairColor = SERIAL_COL; }
       const cols = HAIR_COLORS.filter((c) => c.lv === lv && lv > 1);
       if (cols.length) unlocked = (unlocked ? unlocked + ", " : "") + "цвета: " + cols.map((c) => c.name.toLowerCase()).join(", ");
     }
@@ -3189,6 +3191,7 @@
       case "needGl": shop(+v); break;
       case "hairStyle": if (el.classList.contains("locked")) return toast("Откроется на этом уровне волос"); S.pick.hairStyle = v; S.pick.bHair = ""; redraw(); break;
       case "hairColor": {
+        if (window.KlavaGlow?.byId(S.pick.bHair)?.sec === "hair") return toast("Палитра в разделе «Сияние → Волосы»");
         const c = HAIR_COLORS.find((x) => x.id === v);
         if (S.pick.hairStyle === "nest" && !S.pick.bHair) return toast("Сначала выбери причёску — гнездо не красится");
         if (c.price && !S.ownedColors.includes(c.id)) {

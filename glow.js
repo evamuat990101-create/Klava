@@ -208,7 +208,7 @@
   const tierOf = (s) => (s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0);
   const SECS = [["look", "👑", "Образы"], ["dress", "👗", "Платья"], ["top", "👚", "Верх"], ["coat", "🧥", "Верхняя одежда"], ["bottom", "👖", "Низ"],
     ["legs", "🧦", "Чулки и носки"], ["shoes", "👠", "Обувь"], ["bag", "👜", "Сумки"], ["head", "🎩", "Головные уборы"], ["hacc", "🎀", "Для волос"],
-    ["jewel", "💎", "Украшения"], ["eyes", "🕶️", "Очки"], ["hand", "🧸", "В руках"], ["hair", "💇‍♀️", "Причёски"]];
+    ["jewel", "💎", "Украшения"], ["eyes", "🕶️", "Очки"], ["hand", "🧸", "В руках"], ["hair", "💇‍♀️", "Волосы"]];
   const SEC = {}; for (const [k, i, n] of SECS) SEC[k] = { i, n };
   const BY = {}, HAIR = {};
   for (const r of DATA) {
@@ -343,11 +343,12 @@
   const HXC = {};
   function hairX(style) {
     const r = HAIR[style]; if (!r || !r.img) return null;
+    const tint = (s,c) => isDye(c) && window.KlavaArt?.dyeGlow ? KlavaArt.dyeGlow(s,c) : s;
     return HXC[style] || (HXC[style] = {
       img: true, long: true, glow: true, dome: r.dome,
-      back: () => draw(r, "back"),
-      front: () => draw(r, "front"),
-      view: () => (r.img.parts.bk ? draw(r, "bk") : MIRROR(draw(r, "back"))),
+      back: c => tint(draw(r, "back"),c),
+      front: c => tint(draw(r, "front"),c),
+      view: c => tint(r.img.parts.bk ? draw(r, "bk") : MIRROR(draw(r, "back")),c),
     });
   }
   // превью вещи для плиток: клетка общего атласа уровня (одна картинка на уровень — не грузим листы вещей)
@@ -363,7 +364,60 @@
     return `<div class="glt${cls ? " " + cls : ""}" style="background-image:url(${A.f});background-size:${A.cols * 100}% ${A.rows * 100}%;background-position:${px.toFixed(3)}% ${py.toFixed(3)}%"></div>`;
   }
 
-  window.KlavaGlow = { TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.id]); }, ofTier, hairs, art, extra, covers, footOf, backs, backsBk, dome, hairX, thumbHTML, preload, all: () => DATA.slice() };
+  // Временная примерка. Сохраняется только подтверждённый оттенок в pick.hairColor.
+  const dyes = [
+    ["Обсидиан","#211D2A"],["Эспрессо","#573329"],["Карамель","#BB7644"],["Медовый блонд","#E8B552"],["Платина","#F6EBD8"],
+    ["Графит","#646077"],["Серебристый лёд","#CFD8EB"],["Медь","#D95622"],["Персик","#FFAE81"],["Солнечный","#FFDA45"],
+    ["Вишня","#861D43"],["Алый","#EF3642"],["Фуксия","#DA258E"],["Розовый зефир","#FFA6D2"],["Сирень","#C7A8FF"],
+    ["Аметист","#7135C6"],["Сапфир","#2545BF"],["Голубой лёд","#81D5FF"],["Изумруд","#09855E"],["Мята","#71E8C6"]
+  ];
+  const dyeCost = 10, isDye = c => dyes.some(x => x[1] === c);
+  let dye = null;
+  const dyeStyle = () => ST().pick.bHair || ST().pick.hairStyle;
+  function palette() {
+    const current = ST().pick.hairColor, selected = dye ? dye[1] : current;
+    const item = BY[tryId], other = item && item.sec === "hair" && !wornR(item);
+    const nest = !other && dyeStyle() === "nest";
+    const sw = dyes.map(([name,c],idx) => `<button type="button" data-act="glDye" data-v="${idx}" title="${name}" aria-label="${name}" aria-pressed="${c===selected}" style="--hc:${c}"><i>${c===selected ? "✓" : ""}</i></button>`).join("");
+    let action = "";
+    if (dye) {
+      if (other) action = '<button data-act="glMine">На своих волосах</button>';
+      else if (dye[1] !== current && !nest) action = `<button data-act="glPaint">Покрасить · ${dyeCost} 💎</button>`;
+      action += '<button class="dy-no" data-act="glReset">Отмена</button>';
+    }
+    const active = dyes.find(row => row[1] === current);
+    const title = dye ? dye[0] : active && !nest ? active[0] : "Палитра волос";
+    const hint = nest ? "Сначала смени «Гнездо» в салоне" : other && dye ? "Примерка · для окрашивания надень причёску" : dye && selected===current ? "Уже твой цвет" : "Примерка бесплатно · каждая смена 10 💎";
+    return `<section class="gl-dye"><div aria-live="polite"><b>${title}</b><small>${hint}</small></div><div class="dy-sw">${sw}</div>${action ? '<div class="dy-actions">'+action+'</div>' : ''}</section>`;
+  }
+  function updateDye() {
+    const box = document.querySelector("#panel .gl-dye");
+    if (box) box.outerHTML = palette();
+    api.drawKlava();
+  }
+  function confirmDye() {
+    const target = dye, style = dyeStyle(), old = ST().pick.hairColor;
+    if (!on || curSec() !== "hair" || !target || style === "nest" || old === target[1] || (tryId && !wornR(BY[tryId]))) return;
+    let done = false;
+    api.previewBuy({
+      title:"Цвет волос · " + target[0], cls:"glw", cost:dyeCost,
+      before:api.optsOf(ST(),{full:false}), after:api.optsOf(ST(),{full:false,hairColor:target[1]}),
+      lines:["Оттенок сохранится до следующей смены цвета.", "Каждое новое окрашивание в этой палитре стоит 10 💎."],
+      run: () => {
+        if (done || !on || curSec() !== "hair" || target !== dye || style !== dyeStyle() || old !== ST().pick.hairColor || (tryId && !wornR(BY[tryId]))) return;
+        done = true;
+        if (!api.spend(dyeCost)) return;
+        ST().pick.hairColor = target[1];
+        dye = null;
+        api.saveNow();
+        api.redraw();
+        api.haptic("success");
+        api.toast("Новый цвет · " + target[0]);
+      }
+    });
+  }
+
+  window.KlavaGlow = { isDye, dyes, TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.id]); }, ofTier, hairs, art, extra, covers, footOf, backs, backsBk, dome, hairX, thumbHTML, preload, all: () => DATA.slice() };
 
   // ================= магазин «✨ Сияние» =================
   // Смотреть и примерять можно всё. Покупать — вещи своего уровня Сияния и ниже. Примерка — на КОПИИ сохранения:
@@ -449,7 +503,7 @@
   }
   function gridHTML() {
     const sec = curSec();
-    return `<div class="gl-grid" id="glGrid">${ofTier(tierSel).filter((r) => r.sec === sec).map(cardHTML).join("")}</div>`;
+    return (sec === "hair" ? palette() : "") + `<div class="gl-grid" id="glGrid">${ofTier(tierSel).filter((r) => r.sec === sec).map(cardHTML).join("")}</div>`;
   }
   function panel() {
     if (!api) return `<div class="card"><b>✨ Сияние</b><div class="sub">Скоро</div></div>`;
@@ -461,7 +515,7 @@
     chipT = tierSel;
     Promise.resolve().then(() => showChip(sx));
     return `<div class="gl-shop t${tierSel}">${headHTML()}${tiersHTML()}${chipsHTML()}${gridHTML()}`
-      + `<div class="gl-foot">Примерка бесплатная: нажми на вещь — Клава покажет её на себе. Купленное — навсегда.</div></div>`;
+      + `<div class="gl-foot">Примерка бесплатная: нажми на вещь — Клава покажет её на себе. Вещи остаются навсегда. Окрашивание оплачивается при каждой смене оттенка.</div></div>`;
   }
   let chipT = 0;
   function showChip(sx) {
@@ -475,7 +529,7 @@
   // выбрали уровень или раздел — начало сетки на виду. На низком экране (320×568) панель под Клавой ~110 px, и сетка
   // под лентой разделов оставалась ниже края; прокрутили далеко вниз — сетка уехала вверх. Тогда лента разделов — к верху панели
   function showGrid() {
-    const p = document.getElementById("panel"), s = p && p.querySelector(".gl-secs"), g = document.getElementById("glGrid"); if (!s || !g) return;
+    const p = document.getElementById("panel"), s = p && p.querySelector(".gl-secs"), g = document.querySelector("#panel .gl-dye") || document.getElementById("glGrid"); if (!s || !g) return;
     const P = p.getBoundingClientRect(), G = g.getBoundingClientRect(), d = s.getBoundingClientRect().top - P.top - 4;
     if (G.top < P.top || G.top > P.bottom - 70) p.scrollTop += G.top < P.top ? d : Math.min(d, G.top - (P.bottom - 70));
   }
@@ -498,26 +552,29 @@
     const r = tryId && BY[tryId];
     let t = o;
     if (r) t = api.optsOf(tryState(r), { mood: o.mood, expr: o.expr, live: o.live, care: o.care });   // care — вид «ухода» (устала, чумазая): на примерке тот же
+    if (on && curSec() === "hair" && (!r || r.sec === "hair"))
+      return Object.assign({},t,{full:false},dye ? {hairColor:dye[1]} : {});
     return Object.assign({}, t, r && BUST[r.sec] ? { full: false } : { full: true });
   }
   function setTry(id) {
     const r = BY[id]; if (!r) return;
-    tryId = id;
+    dye = null; tryId = id;
     preload(id);
     document.body.classList.add("gl-try");
     const g = document.getElementById("glGrid");
     if (g) for (const b of g.querySelectorAll(".gl-card")) b.classList.toggle("try", b.dataset.v === id);
     drawBar();
-    api.drawKlava();
+    updateDye();
   }
   function endTry(redraw) {
+    dye = null;
     if (!tryId && !bar) return;
     tryId = "";
     document.body.classList.remove("gl-try");
     if (bar) { bar.remove(); bar = null; }
     const g = document.getElementById("glGrid");
     if (g) for (const b of g.querySelectorAll(".gl-card.try")) b.classList.remove("try");
-    if (redraw !== false) api.drawKlava();
+    if (redraw !== false) updateDye();
   }
   // панель примерки — над кнопками разделов, на месте полосы Зои (панель с вещами под ней остаётся целиком видна):
   // превью, название и что можно сделать — купить, надеть/снять или узнать, какая ★ нужна
@@ -583,7 +640,7 @@
       before: api.optsOf(S, v), after: api.optsOf(tryState(r), Object.assign({}, v, { mood: "happy" })), cost: r.price,
       lines: [`<b>«${r.name}»</b> · ${SEC[r.sec].i} ${SEC[r.sec].n} · ${TIERS[r.tier].lab}`,
         r.covers && r.covers.length ? "Образ целиком: надевается сразу, снимает верх и низ" : "",
-        hair ? "Цвет у причёски свой, как на картинке" : "",
+        hair ? "Примерка оттенка бесплатна. Окрашивание оплачивается отдельно." : "",
         hair ? "Твоё навсегда — в Салоне → «Бьюти-процедуры» → «Причёски»" : "Твоё навсегда — в Гардеробе → «Мои вещи»"],
       run: () => {
         const S2 = ST(), x = BY[id];
@@ -606,11 +663,21 @@
   function act(a, v) {
     if (!api) return false;
     switch (a) {
+      case "glDye": {
+        if (!on || curSec() !== "hair" || !dyes[Number(v)]) return true;
+        if (!tryId && dyeStyle() === "nest") { api.toast("Сначала выбери причёску в салоне"); return true; }
+        dye = dyes[Number(v)]; updateDye(); return true;
+      }
+      case "glReset": dye = null; updateDye(); return true;
+      case "glMine": {
+        const choice = dye; endTry(false); dye = dyeStyle() === "nest" ? null : choice; updateDye(); return true;
+      }
+      case "glPaint": confirmDye(); return true;
       case "glTier": {
         const t = Number(v) || 1; if (t === tierSel) return true;
-        tierSel = t; api.sfx("click"); refresh(); showGrid(); return true;
+        endTry(false); tierSel = t; api.drawKlava(); api.sfx("click"); refresh(); showGrid(); return true;
       }
-      case "glSec": secSel[tierSel] = v; api.sfx("click"); refresh(); showGrid(); return true;
+      case "glSec": endTry(false); secSel[tierSel] = v; api.drawKlava(); api.sfx("click"); refresh(); showGrid(); return true;
       case "glCard": {
         if (!BY[v]) return true;
         if (tryId === v) { drawBar(); return true; }
