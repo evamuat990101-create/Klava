@@ -1682,6 +1682,7 @@
   // Тени глубже у тёмных цветов и мягче у светлых, блики лишь чуть светлее цвета — без светлой каймы
   const HAIR_DEEP = "#140B0D";
   function hairLight(c,v) {
+    c=c.slice(0,7); // omit the opaque salon marker for RGB calculations
     if(v===50)return c;
     return mixHex(c,v<50?"#10071a":"#fff4fb",Math.abs(v-50)*(v<50?.016:.011));
   }

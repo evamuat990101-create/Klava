@@ -373,7 +373,7 @@
   }
 
   // Временная примерка. Сохраняется только подтверждённый оттенок в pick.hairColor.
-  const dyes = [
+  const previous = [
     ["Обсидиан","#211D2A"],["Эспрессо","#573329"],["Карамель","#BB7644"],["Медовый блонд","#E8B552"],["Платина","#F6EBD8"],
     ["Графит","#646077"],["Серебристый лёд","#CFD8EB"],["Медь","#D95622"],["Персик","#FFAE81"],["Солнечный","#FFDA45"],
     ["Вишня","#861D43"],["Алый","#EF3642"],["Фуксия","#DA258E"],["Розовый зефир","#FFA6D2"],["Сирень","#C7A8FF"],
@@ -383,6 +383,21 @@
     ["Неоновая зелень","#00EF63"],["Лагуна","#00F7B5"],["Бирюза","#00DFDC"],["Циан","#00E9FF"],["Лазурь","#00AAFF"],
     ["Электрик","#0057FF"],["Ультрамарин","#3422FF"],["Фиолетовый неон","#8620FF"],["Орхидея","#C313FF"],["Маджента","#FF00E6"]
   ];
+  // Keep every original purchase key. Salon copies use opaque CSS #RRGGBBAA
+  // so a standard salon selection never silently unlocks a paid Glow dye.
+  const salon = [["Нежно-розовый", "#FFB3D4FF"], ["Розовый", "#FF8CC4FF"], ["Розовое золото", "#EFA3A8FF"], ["Пыльная роза", "#CC7590FF"], ["Клубничный", "#FF4F79FF"], ["Ягодный", "#B5476BFF"], ["Ягодный, как в сериале", "#975460FF"], ["Лавандовый", "#B79CF0FF"], ["Голубой", "#7CC6F2FF"], ["Мятный", "#7FDDB9FF"], ["Серебро", "#C9CED8FF"], ["Чёрный", "#2B2230FF"], ["Шоколад", "#5A3A2EFF"], ["Мокко", "#845F56FF"], ["Каштан", "#9E5D57FF"], ["Капучино", "#BA8E81FF"], ["Латте", "#D0A392FF"], ["Рыжий", "#E8743BFF"], ["Блонд", "#F3D27AFF"], ["Песочный блонд", "#EACAAFFF"], ["Жемчужный блонд", "#EADAD3FF"]];
+  const velvet = [
+    ["Ванильное облако","#F9E5C4"],["Шампань","#EDC09B"],["Крем-брюле","#D99762"],["Лесной орех","#A86443"],["Тёмный трюфель","#472733"],
+    ["Балетная роза","#FFD4DF"],["Розовый кварц","#EE91AD"],["Малиновый мусс","#D55481"],["Красный бархат","#AB264C"],["Спелая черешня","#670F35"],
+    ["Жемчужная дымка","#E7DCFA"],["Глициния","#CB9AFE"],["Ирис","#A365DF"],["Ежевика","#743D9A"],["Сливовый шёлк","#40194C"],
+    ["Ледяная мята","#BAF4E7"],["Аквамарин","#55C8C4"],["Незабудка","#85A9FB"],["Сумерки","#5153AC"],["Синий бархат","#212744"]
+  ];
+  const dyes=[...previous,...velvet,...salon];
+  const groups=[["Новые",40,20],["Классика",0,20],["Из салона",60,salon.length],["Неон",20,20]];
+  const groupFor=c=>{
+    const idx=dyes.findIndex(row=>row[1]===c);
+    return Math.max(0,groups.findIndex(([,start,n])=>idx>=start&&idx<start+n));
+  };
   const dyeCost = 20, isDye = c => dyes.some(x => x[1] === c);
   let dye = null, dyePage = 0;
   const dyeStyle = () => ST().pick.bHair || ST().pick.hairStyle;
@@ -390,7 +405,11 @@
     const current = ST().pick.hairColor, selected = dye ? dye[1] : current;
     const item = BY[tryId], other = item && item.sec === "hair" && !wornR(item);
     const nest = !other && dyeStyle() === "nest";
-    const sw = dyes.slice(dyePage*20,dyePage*20+20).map(([name,c],idx) => `<button type="button" data-act="glDye" data-v="${dyePage*20+idx}" title="${name}" aria-label="${name}" aria-pressed="${c===selected}" style="--hc:${c}"><i>${c===selected ? "✓" : ownedColor(ST(),c) ? "♥" : ""}</i></button>`).join("");
+    const [,start,count]=groups[dyePage];
+    const bright=dyePage>=2;
+    const section=bright?2:0;
+    const tabs=groups.slice(section,section+2).map(([label,,n],j)=>`<button type="button" data-act="glPalette" data-v="${section+j}" aria-pressed="${dyePage===section+j}">${label} · ${n}</button>`).join("");
+    const sw = dyes.slice(start,start+count).map(([name,c],idx) => `<button type="button" data-act="glDye" data-v="${start+idx}" title="${name}" aria-label="${name}" aria-pressed="${c===selected}" style="--hc:${c}"><i>${c===selected ? "✓" : ownedColor(ST(),c) ? "♥" : ""}</i></button>`).join("");
     let action = "";
     if (dye) {
       if (other) action = '<button data-act="glMine">На своих волосах</button>';
@@ -400,7 +419,7 @@
     const active = dyes.find(row => row[1] === current);
     const title = dye ? dye[0] : active && !nest ? active[0] : "Палитра волос";
     const hint = nest ? "Сначала выбери причёску" : "♥ — твои цвета · Новый цвет с блёстками 20 💎";
-    return `<section class="gl-dye"><div aria-live="polite"><b>${title}</b><small>${hint}</small></div><div class="dy-tabs"><button data-act="glPalette" data-v="0" aria-pressed="${dyePage===0}">Основные · 20</button><button data-act="glPalette" data-v="1" aria-pressed="${dyePage===1}">Яркие · 20</button></div><div class="dy-sw">${sw}</div>${dye ? sliders() : ""}${action ? '<div class="dy-actions">'+action+'</div>' : ''}</section>`;
+    return `<section class="gl-dye"><div aria-live="polite"><b>${title}</b><small>${hint}</small></div><div class="dy-tabs"><button type="button" data-act="glPalette" data-v="0" aria-pressed="${!bright}">Основные · 40</button><button type="button" data-act="glPalette" data-v="2" aria-pressed="${bright}">Яркие · 41</button></div><div class="dy-tabs" style="margin-top:0">${tabs}</div><div class="dy-sw">${sw}</div>${dye ? sliders() : ""}${action ? '<div class="dy-actions">'+action+'</div>' : ''}</section>`;
   }
   function updateDye() {
     const box = document.querySelector("#panel .gl-dye");
@@ -416,7 +435,7 @@
       if(isDye(c)) s.hairDyes[c] ||= [50,0];
   }
   function sliders() {
-    return settings.map((v,i)=>`<label class="pearl">${i?"Блёстки":"Яркость"}<input type="range" min="0" max="100" step="1" value="${v}" data-pearl="${i}"><output>${v}%</output></label>`).join("");
+    return settings.map((v,i)=>`<label class="pearl">${i?"Блёстки":"Тон"}<input type="range" min="0" max="100" step="1" value="${v}" data-pearl="${i}"><output>${v}%</output></label>`).join("");
   }
   function movePearl(e){
     const k=e.target.dataset?.pearl;
@@ -545,7 +564,7 @@
   function panel() {
     if (!api) return `<div class="card"><b>✨ Сияние</b><div class="sub">Скоро</div></div>`;
     if (!tierSel) tierSel = Math.max(1, myTier());
-    if (!on) { dyePage = dyes.findIndex(row=>row[1]===ST().pick.hairColor)>=20 ? 1 : 0; on = true; document.body.classList.add("gl-on"); probeCrowns(); setTimeout(() => { if (on) api.drawKlava(); }, 0); }
+    if (!on) { dyePage = groupFor(ST().pick.hairColor); on = true; document.body.classList.add("gl-on"); probeCrowns(); setTimeout(() => { if (on) api.drawKlava(); }, 0); }
     if (tryId) setTimeout(drawBar, 0);
     // лента разделов после перерисовки — на том же месте, и выбранный раздел виден (иначе «Причёски» уезжают за край)
     const old = document.querySelector("#panel .gl-secs"), sx = old && chipT === tierSel ? old.scrollLeft : 0;
@@ -701,7 +720,7 @@
     if (!api) return false;
     switch (a) {
       case "glPalette": {
-        const page = v === "1" ? 1 : 0;
+        const page = Number(v); if(!Number.isInteger(page)||!groups[page])return true;
         if (on && curSec()==="hair" && dyePage!==page) { dyePage=page; dye=null; updateDye(); }
         return true;
       }
