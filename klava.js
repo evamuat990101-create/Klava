@@ -2293,7 +2293,7 @@
     const id = "dye" + (++gid), stops = photoStops(okHex(hc));
     const table = k => stops.map(c => ((parseInt(c.slice(1),16) >> k & 255)/255).toFixed(4)).join(" ");
     const f = `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feComponentTransfer><feFuncR type="table" tableValues="${table(16)}"/><feFuncG type="table" tableValues="${table(8)}"/><feFuncB type="table" tableValues="${table(0)}"/></feComponentTransfer></filter>`;
-    return f + svg.replace("assets/hairfix6/s", "assets/hairfix6/t").replace("<image ", `<image filter="url(#${id})" `);
+    return f + svg.replace("assets/hairfix7/s", "assets/hairfix7/t").replace("<image ", `<image filter="url(#${id})" `);
   }
   function liveDye(el,color,tuning){
     const group=el.querySelector("[data-glitter]");
