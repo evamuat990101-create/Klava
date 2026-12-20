@@ -1652,7 +1652,7 @@
   }
 
   // ---------------- настоящий топ ----------------
-  // Игра отправляет боту свой «вау» и ★ (с подписью Телеграма) и получает топ-50. Последний топ хранится
+  // Игра отправляет боту свой «вау» и ★ (с подписью Телеграма) и получает два топа по 50. Последний топ хранится
   // на телефоне, чтобы вкладка открывалась сразу; обновляем не чаще раза в 30 с.
   const TOP_KEY = "klava_top_v1", LIKES_SEEN = "klava_likes_seen";
   let topData = null;
@@ -1669,7 +1669,7 @@
     topBusy = true; topErr = false;
     const ctl = window.AbortController ? new AbortController() : null;
     const tm = setTimeout(() => { if (ctl) ctl.abort(); }, 9000);
-    const body = { d: TG.initData, w: wow(), s: S.stars };
+    const body = { d: TG.initData, w: wow(), s: S.stars, leagues: 2 };
     if (hide === 0 || hide === 1) body.h = hide;
     fetch(TOP_URL, { method: "POST", body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
       .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
@@ -1689,10 +1689,20 @@
       .finally(() => {
         clearTimeout(tm); topBusy = false;
         if (topHidePend !== null) { const h = topHidePend; topHidePend = null; loadTop(true, h); }
+        if (body.s !== S.stars) topAt=0;
         if (tab === "top") drawPanel();
       });
   }
   const BATTLE_CARD = `<div class="card locked"><b>⚔️ Битва образов</b><div class="sub">Скоро: две Клавы, голосуешь А или Б — как в сериале.</div></div>`;
+  const sameLeague = (r,stars) => (+r.s > 0) === (+stars > 0);
+  function leagues(rows,demo=false) {
+    return [1,0].map(stars=>{
+      const group=rows.filter(r=>sameLeague(r,stars)).slice(0,50);
+      const title=stars?"✨ Сияющие":"🏆 Обычный топ";
+      return `<section class="card league"><div class="row"><b class="pn">${title}</b><span class="sub">${group.length} из 50</span></div>`+
+        (group.map((r,i)=>topRow(r,i,demo)).join("")||'<div class="sub">Пока нет участников</div>')+'</section>';
+    }).join("");
+  }
   function panelTopLive() {
     if (!TG || !TG.initData) return `<div class="hint">Топ игроков виден, когда игра открыта в Телеграме.</div>` + BATTLE_CARD;
     loadTop(false);
@@ -1704,10 +1714,8 @@
     const mins = Math.floor((Date.now() - d.at) / 60000);
     const state = topBusy ? "Обновляю…" : topErr ? "Не обновился — нет связи." : mins >= 1 ? `Обновлён ${mins} мин назад.` : "Только что обновлён.";
     let h = `<div class="card"><div class="row"><div class="pn"><b>🏆 Топ игроков</b><div class="sub">Всего в рейтинге: ${d.total}. ${state}</div></div>${retry}</div></div><div class="card">`;
-    if (!d.top.length) h += `<div class="sub">Пока здесь никого.</div>`;
-    else if (d.top.some((r) => r.k)) h += `<div class="top-tip">Нажми на игрока — увидишь его Клаву 👀</div>`;
-    d.top.forEach((r, i) => { h += topRow(r, i); });
-    h += `</div>`;
+    if (d.top.some((r) => r.k)) h += `<div class="top-tip">Нажми на игрока — увидишь его Клаву 👀</div>`;
+    h += `</div>` + leagues(d.top);
     const me = d.me || {};
     if (me.hidden === 2) {
       h += `<div class="card"><div class="sub">Тебя убрали из топа. Если это ошибка — напиши боту /paysupport.</div></div>`;
@@ -1715,8 +1723,8 @@
       h += `<div class="card"><div class="row"><div class="pn"><b>Тебя не видно в топе</b><div class="sub">Другие игроки не видят твоё имя, счёт и Клаву.</div></div><button class="btn mini" data-act="topHide" data-v="0">Показать меня</button></div></div>`;
     } else {
       if (!d.top.some((r) => r.me)) {
-        const last = d.top[d.top.length - 1];
-        h += `<div class="card"><div class="sub">Ты пока не в топ-${d.top.length}: у тебя ${scoreText(S.stars, wow())}${last ? `, а у ${d.top.length}-го места — ${scoreText(last.s, last.w)}` : ""}. Улучшай Клаву у бабы Зои!</div></div>`;
+        const own=d.top.filter(r=>sameLeague(r,S.stars)), last=own[49];
+        if(last) h += `<div class="card"><div class="sub">Ты пока вне своей первой полусотни. У тебя ${scoreText(S.stars,wow())}, у 50-го места — ${scoreText(last.s,last.w)}.</div></div>`;
       }
       if (+me.l) h += `<div class="card"><b>💖 Твою Клаву лайкнули: ${fmt(+me.l)}</b><div class="sub">Лайки ставят игроки, которые смотрят топ.</div></div>`;
       h += `<div class="card"><div class="row"><div class="pn"><b>В топе видно твоё имя и твою Клаву</b><div class="sub">Имя и первую букву фамилии из Телеграма. Клаву — картинкой, как аватарку.</div></div><button class="btn mini" data-act="topHide" data-v="1">Скрыть меня</button></div></div>`;
@@ -1888,9 +1896,10 @@
     if (sheet && sig === lookSig && sheet.querySelector(".tl-foot")) { sheet.querySelector(".tl-foot").innerHTML = foot; return; }   // та же Клава — только кнопка
     lookSig = sig;
     const t = GLOW_TIERS[glowTier(sc)];   // ★-игрок: большая корона, имя в рамке и название ступени
+    const rank = list.slice(0,i).filter(x=>sameLeague(x,r.s)).length;
     const head = t
-      ? `<div class="tl-h tg tg-${t.id}">${topCrown(i, t, "tl-cr")}<span class="tg-nw">${topFrame(r.n, r.me)}</span></div>`
-      : `<div class="tl-h"><span class="tl-n">${topPlace(i)}</span><b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>`;
+      ? `<div class="tl-h tg tg-${t.id}">${topCrown(rank, t, "tl-cr")}<span class="tg-nw">${topFrame(r.n, r.me)}</span></div>`
+      : `<div class="tl-h"><span class="tl-n">${topPlace(rank)}</span><b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>`;
     const html = `<div class="tl">
       ${head}
       <div class="tl-sub">${sc ? `★${sc} · ${starTitle(sc)}` : `вау ${+r.w || 0}%`}${t ? ` <span class="tl-tier tg-${t.id}">${t.name}</span>` : ""}</div>
@@ -1922,9 +1931,7 @@
     if (LIVE) return panelTopLive();
     const me = ["Ты" + (S.course ? " 🎬" : ""), wow(), S.stars, true];
     const rows = DEMO_TOP.map((r) => [...r, false]).concat([me]).sort((a, b) => b[2] - a[2] || b[1] - a[1]);
-    let h = `<div class="hint">${LIVE ? "Это пример. Настоящий топ игроков появится скоро." : "Демо-игроки, чтобы почувствовать рейтинг."}</div><div class="card">`;
-    rows.forEach((r, i) => { h += topRow({ n: r[0], w: r[1], s: r[2], me: r[3] }, i, true); });
-    return h + `</div><div class="card locked"><b>⚔️ Битва образов</b><div class="sub">Скоро: две Клавы, голосуешь А или Б — как в сериале.</div></div>`;
+    return '<div class="hint">Демо-рейтинг</div>'+leagues(rows.map(([n,w,s,me])=>({n,w,s,me})),true)+BATTLE_CARD;
   }
 
   // кнопка курса: купленный — открыть канал, нет — примерка покупки за 💎
@@ -3180,7 +3187,7 @@
         const T = copyS(); T.stars++;
         previewBuy({ title: "★ СИЯНИЕ", before: optsOf(S), after: optsOf(T, { mood: "sparkle" }), cost: starCost(),
           lines: [`<b>★ ${S.stars} → ${T.stars}</b>`, `Титул: <b>${starTitle(T.stars)}</b>`, "Свечение вокруг Клавы ярче, рамка в топе"],
-          run: () => { if (spend(starCost())) { S.stars++; setMood("sparkle", 2500); zhora("Сияешь!"); toast("★ " + S.stars + " · " + starTitle(S.stars)); redraw(); } } });
+          run: () => { if (spend(starCost())) { S.stars++; topAt=0; hit(false); setMood("sparkle", 2500); zhora("Сияешь!"); toast("★ " + S.stars + " · " + starTitle(S.stars)); redraw(); } } });
         break;
       }
       case "confirmBuy": {
@@ -3373,6 +3380,7 @@
   $("sceneBtn").addEventListener("click", () => { tab = "wardrobe"; wtab = "scenes"; drawPanel(); });
 
   setInterval(() => {
+    if (tab==="top" && !document.hidden && $("modal").hidden && !topBusy) loadTop(false);
     updateJobs();
     if (tab === "earn") updateEarn();
     markDaily();
