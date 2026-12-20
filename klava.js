@@ -1991,10 +1991,18 @@
     // свой наряд и вещь из сундука рисуют весь верх (с лифом) после рук — тогда куртку кладём после него, иначе верх закрывает её
     const coatLate = !!(GL && W.coat && !(cloth && cloth.t === "y"));
     const uc = GL && W.coat ? underCoat : (s) => s;   // под курткой — без торчащих рукавов (часть up: рукава; корпус и юбка платья — до рук, их не трогаем)
-    g.push(cloth ? IT.art(cloth, { full, part: "low", noSet: !!bot, under: !!o.backBody }) : KB.outfit(o.outfit, o.outfitColor, "low"));
+    // Do not let straps, collars or sleeves protrude through the shoulders of fitted outerwear.
+    const outer = W.coat && W.coat.nova;
+    const fitBelow = s => {
+      if (!s || outer == null) return s;
+      const id = "shoulder" + (++gid);
+      const boundary = coatCut([[314,868],[249,922],[219,972],[203,1130],[180,1240],[147,1310],[-500,1330],[-500,3200]]);
+      return '<clipPath id="'+id+'"><path d="'+boundary+'"/></clipPath><g clip-path="url(#'+id+')">'+s+'</g>';
+    };
+    g.push(fitBelow(cloth ? IT.art(cloth, { full, part: "low", noSet: !!bot, under: !!o.backBody }) : KB.outfit(o.outfit, o.outfitColor, "low")));
     if (GL && W.coat && !coatLate) g.push(GL.art(W.coat, { part: "low" }));
     g.push(KB.armsSkin());
-    g.push(uc(cloth ? IT.art(cloth, { full, part: "up", under: !!o.backBody, noSet: !!bot }) : KB.outfit(o.outfit, o.outfitColor, "up")));
+    g.push(fitBelow(uc(cloth ? IT.art(cloth, { full, part: "up", under: !!o.backBody, noSet: !!bot }) : KB.outfit(o.outfit, o.outfitColor, "up"))));
     if (coatLate) g.push(GL.art(W.coat, { part: "low" }));
     if (GL && W.coat) g.push(GL.art(W.coat, { part: "up" }));
     if (W.bag && IT) g.push(IT.art(W.bag, { full })); else if (GL && !W.hideLookBag) g.push(GL.extra(W, "bag", gc));
