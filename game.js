@@ -1082,10 +1082,10 @@
   let boutiqueGroup=0,boutiqueTheme=-1;
   function winterShop(){
     const G=window.KlavaGlow;
-    return '<div class="card"><b>❄️ Зимний бутик</b><div class="sub">40 вещей в разделе · примеряй бесплатно<br>'+fmt(S.likes)+' ❤️ · '+fmt(S.glitter)+' 💎</div>'+
+    return '<div class="card"><b>❄️ Зимний бутик</b><div class="sub">Новая коллекция · примеряй бесплатно<br>'+fmt(S.likes)+' ❤️ · '+fmt(S.glitter)+' 💎</div>'+
     '<div class="gl-secs">'+['Все разделы',...themes].map((t,i)=>`<button class="gl-sc${boutiqueTheme===i-1?' on':''}" data-act="winterTheme" data-v="${i-1}">${t}</button>`).join('')+'</div>'+
     (boutiqueTheme>=0?'':'<div class="gl-secs">'+G.collections.map(([cat],i)=>`<button class="gl-sc${i===boutiqueGroup?' on':''}" data-act="winterGroup" data-v="${i}">${cat}</button>`).join('')+'</div>')+
-    ['glitter','likes'].map(cur=>`<h4 style="margin:12px 0 6px">${cur==='likes'?'❤️ За лайки':'💎 Особая коллекция'}</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px">${G.boutique.filter(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur).map(x=>`<button class="wr-it" data-act="winterItem" data-v="${x.id}"><i class="wr-th">${KI.thumbHTML(x.id)}</i><span>${x.name}</span><b style="font-size:12px">${S.items.includes(x.id)?wornId(x.id)?'Снять':'Надеть':fmt(x.price)+(cur==='likes'?' ❤️':' 💎')}</b></button>`).join('')}</div>`).join('')+'</div>';
+    ['glitter','likes'].filter(cur=>G.boutique.some(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur)).map(cur=>`<h4 style="margin:12px 0 6px">${cur==='likes'?'❤️ За лайки':'💎 Особая коллекция'}</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px">${G.boutique.filter(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur).map(x=>`<button class="wr-it" data-act="winterItem" data-v="${x.id}"><i class="wr-th">${KI.thumbHTML(x.id)}</i><span>${x.name}</span><b style="font-size:12px">${S.items.includes(x.id)?wornId(x.id)?'Снять':'Надеть':fmt(x.price)+(cur==='likes'?' ❤️':' 💎')}</b></button>`).join('')}</div>`).join('')+'</div>';
   }
   function winterItem(id){
     const x=KlavaGlow.boutique.find(x=>x.id===id);if(!x)return;
@@ -1121,14 +1121,18 @@
   // «👚 Мои вещи»: разделы, сетка своих вещей (нажала — надела, ещё раз — сняла; что с чем не носят — applyWear),
   // «🧺 Раздеть», «🎲 Случайный», «💾 Сохранить образ». Разделы без вещей не показываем (кроме «Всё» и «Наряды»).
   // Плитки всех вещей лежат в одной сетке: раздел только прячет чужие (wrCat) — переключение мгновенное
+  let archiveView=false;
+  const retired=id=>!!window.KlavaGlow?.archived?.(id);
   function panelThings() {
-    const list = WRU && KI ? WRU.mineOf(S.items) : [], n = WRU ? WRU.countOf(list) : { all: 0 };
+    const haveArchive=S.items.some(retired);
+    if(!haveArchive)archiveView=false;
+    const list = WRU && KI ? WRU.mineOf(S.items.filter(id=>retired(id)===archiveView)) : [], n = WRU ? WRU.countOf(list) : { all: 0 };
     if (wcat !== "all" && wcat !== "outfits" && !n[wcat]) wcat = "all";
     const cats = (WRU ? WRU.CATS : [["all", "✨", "Всё"], ["outfits", "🧥", "Наряды"]]).filter(([k]) => k === "all" || k === "outfits" || n[k]);
-    let h = `<div class="wr-bar"><div class="wr-tools"><button class="btn mini" data-act="wrUndress">🧺 Раздеть</button>
+    let h = (haveArchive?`<button class="btn mini" style="margin:5px 0" data-act="wrArchive">${archiveView?"← К моим вещам":"Архив покупок · "+S.items.filter(retired).length}</button>`:"")+`<div class="wr-bar"><div class="wr-tools"><button class="btn mini" data-act="wrUndress">🧺 Раздеть</button>
         <button class="btn mini" data-act="wrRandom">🎲 Случайный</button><button class="btn mini wr-save" data-act="wrSave">💾 Сохранить<span> образ</span></button></div>
       <div class="wr-cats">${cats.map(([k, i, nm]) => `<button class="${wcat === k ? "on" : ""}" data-act="wrCat" data-v="${k}"><i>${i}</i>${nm}<small>${k === "outfits" ? OUTFITS.filter(outOwned).length : n[k] || ""}</small></button>`).join("")}</div></div>`;
-    const more = 300 - (WRU ? WRU.chestGot(S.items) : 300);
+    const more = archiveView?0:300 - (WRU ? WRU.chestGot(S.items) : 300);
     h += `<div class="wr-grid wr-in" id="wrGrid"${wcat === "outfits" || !list.length ? " hidden" : ""}>`
       + list.map((it) => WRU.tileHTML(it, wornId(it.id), 'data-act="wrItem"', "", !WRU.inCat(it, wcat))).join("")
       + (more > 0 ? `<button class="wr-it wr-more" data-act="wardrobe" data-v="chests" data-c="more"${wcat === "all" ? "" : " hidden"}><i>🎁</i><span>${WRU.moreText(more)}</span></button>` : "")
@@ -1301,7 +1305,7 @@
     save();
   }
   function wrRandom() {
-    const ids = WRU ? WRU.randomPick(S.items) : [];
+    const ids = WRU ? WRU.randomPick(S.items.filter(id=>retired(id)===archiveView)) : [];
     if (!ids.length) { toast("Сначала открой сундук 🎁"); haptic("error"); return; }
     S.wear = {}; for (const id of ids) applyWear(S, id, true);
     SND.sfx("magic"); haptic("light"); wrSync(); setMood("sparkle", 1200); save();
@@ -2112,7 +2116,7 @@
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === nav));
   }
   // перейти на вкладку кнопкой внутри панели («Герои» из «Игр», «← Игры») — с начала, а не с места прокрутки
-  function goTab(v) { tab = v || "proc"; SND.sfx("click", { vol: 0.3 }); drawPanel(); $("panel").scrollTop = 0; }
+  function goTab(v) { if(v!=="wardrobe")archiveView=false;tab = v || "proc"; SND.sfx("click", { vol: 0.3 }); drawPanel(); $("panel").scrollTop = 0; }
   // «🏠 Дом» (с 16.12 — в главном меню): уход за Клавой и Жорой на весь экран (home.js); нет модуля — дом в салоне, как раньше
   function openHome() {
     const H = window.KlavaHome;
@@ -3410,6 +3414,7 @@
       case "wrCat": wrCat(v); break;
       case "wrItem": wrWear(v); break;
       case "wrUndress": undress(); SND.sfx("whoosh", { vol: 0.5 }); haptic("light"); wrSync(); break;
+      case "wrArchive": archiveView=!archiveView;wcat="all";drawPanel();break;
       case "wrRandom": wrRandom(); break;
       case "wrSave": saveMyLook("tab"); break;
       case "wrOutfit": wrOutfit(v); break;
