@@ -908,7 +908,24 @@
     const x = prep(it, ctx), part = ctx && ctx.part;
     try {
       if (B().topReset) B().topReset();   // рукава берут плечо только своего верха
+      if(it.fabric!=null){
+        const id="wf"+h().gid(),j=it.fabric;
+        const motifs=['M40 8L45 33L67 40L45 45L40 71L35 45L11 40L35 33Z','M40 62C-12 24 29 8 40 29C52 8 91 24 40 62Z','M50 9A30 30 0 1 0 70 52A27 27 0 0 1 50 9Z','M40 41Q-1 4 13 55L40 44Q81 4 67 55ZM36 44L24 70L42 48L55 71L45 44Z','M40 6L66 40L40 74L14 40ZM40 24L29 40L40 56L51 40Z'];
+        x.f=`url(#${id})`;
+        x.defs=`<defs><linearGradient id="${id}g" x2="1" y2="0"><stop stop-color="${it.c}"/><stop offset=".55" stop-color="${h().shade(it.c,.14)}"/><stop offset="1" stop-color="${it.c}"/></linearGradient><pattern id="${id}" width="143" height="143" patternUnits="userSpaceOnUse"><rect width="143" height="143" fill="url(#${id}g)"/><path fill-rule="evenodd" transform="translate(6 6) scale(1.05)" d="${motifs[j%5]}" fill="${it.c2}" opacity="${j<5?.87:.5}"/><circle cx="110" cy="110" r="5" fill="${it.c2}"/></pattern></defs>`;
+      }
       const r = f(x);
+      if(it.fabric<5&&it.slot==="dress"){
+        const z=it.fabric,a=it.c2,b=x.d;
+        const jewel=`<g transform="translate(392 1270)"><path d="M-155 -22Q0 12 155 -22V19Q0 58 -155 19Z" fill="${b}" stroke="${a}" stroke-width="7"/><path d="M0 -57L51 0L0 70L-51 0Z" fill="${a}" stroke="${b}" stroke-width="7"/><path d="M0 -40L0 44L-30 0Z" fill="white"/></g>`;
+        if(z===0||z===4){
+          r.low+=`<g stroke="${a}" stroke-width="9" fill="${b}" fill-opacity=".72"><path d="M236 1280Q220 2040 -2 2810Q359 2600 392 1290Z"/><path d="M548 1280Q564 2040 786 2810Q425 2600 392 1290Z"/></g><path d="M170 1690Q392 2000 614 1690M153 1790Q392 2140 631 1790" stroke="${a}" stroke-width="10" fill="none"/><path d="M392 1840L413 1930L478 1960L413 1980L392 2090L371 1980L306 1960L371 1930Z" fill="${a}" stroke="${b}" stroke-width="5"/>`;
+        }
+        if(z===1)r.low+=`<path fill="${b}" stroke="${a}" stroke-width="9" d="M250 2120Q392 2330 534 2120L627 2700Q392 2520 157 2700Z"/><path fill="${a}" d="M392 2400C180 2220 340 2170 392 2240C444 2170 604 2220 392 2400"/>`;
+        if(z===3)r.up+=`<path fill="${a}" stroke="${b}" stroke-width="8" d="M392 1250Q90 1080 190 1350L349 1290L265 1530L367 1480L392 1300L445 1490L520 1530L435 1290L594 1350Q694 1080 392 1250Z"/>`;
+        r.up+=jewel;
+      }
+
       // fit — вещь на голове садится по куполу причёски с фото (klava.js headFit); шляпка с вуалью двигает только шляпку
       if (typeof r === "string") return part === "low" ? "" : x.defs + (x.fit && it.kind !== "veil_hat" ? `<g ${x.fit}>${r}</g>` : r);   // верх, низ, обувь, сумки — целиком
       return x.defs + (part === "low" ? r.low || "" : part === "up" ? r.up || "" : (r.low || "") + (r.up || ""));
@@ -957,6 +974,6 @@
   // из атласа, остальные рисуются на фигуре Клавы (thumb)
   function thumbHTML(id) { return window.KlavaGlow && window.KlavaGlow.has(id) ? window.KlavaGlow.thumbHTML(id) : thumb(id); }
 
-  window.KlavaItems = { ALL, byId: (id) => BY[id] || (GL() ? GL().byId(id) : undefined), CHESTS, TIER, LOOKS, KIND, art, info, bare, under, ankle, hidesNest, thumb, thumbHTML,
+  window.KlavaItems = { winter: it=>{BY[it.id]={...it,t:"p",slot:KIND[it.kind].slot}}, ALL, byId: (id) => BY[id] || (GL() ? GL().byId(id) : undefined), CHESTS, TIER, LOOKS, KIND, art, info, bare, under, ankle, hidesNest, thumb, thumbHTML,
     slots: ["top", "bottom", "dress", "shoes", "bag", "head", "ears", "neck", "eyes", "legs", "coat", "hand", "hacc"] };
 })();

@@ -261,7 +261,7 @@
   // Подарок к каждой покупке: +25% блёсток и по 10 ❤️ за каждую купленную 💎, но не больше 10 000 ❤️.
   // Тот же расчёт в bot/worker.js: бот пишет игроку, сколько пришло, и кладёт подарок в кнопку «Не пришло? Забрать».
   const BONUS = { gl: 0.25, h: 10, hMax: 10000 };
-  const bonusOf = (p) => ({ gl: Math.round(p.gl * BONUS.gl), h: Math.min(BONUS.hMax, p.gl * BONUS.h) });
+  const bonusOf = (p,rate=BONUS.gl) => ({ gl: Math.round(p.gl * rate), h: Math.min(BONUS.hMax, p.gl * BONUS.h) });
   const bonusLine = (b) => [b.gl ? `+${fmt(b.gl)} 💎` : "", b.h ? `+${fmt(b.h)} ❤️` : ""].filter(Boolean).join(" и ");
   // демо-топ (?test): по игроку каждой ступени «Сияния» — видно все три короны (★12 божественная, ★7 золотая, ★3 розовая)
   const DEMO_TOP = [
@@ -1073,13 +1073,33 @@
   const WT_OLD = { clothes: "things", acc: "looks" };   // старые названия разделов → новые
   const WRU = WR && WR.ui;   // плитки вещей, разделы и карточки образов — общие с окном гардероба (wardrobe.js)
   let wcat = "all", wrShow = "";   // раздел «Моих вещей»; вещь из сундука, которую только что надели (покажем её плитку)
+  let boutiqueGroup=0;
+  function winterShop(){
+    const G=window.KlavaGlow;
+    return '<div class="card"><b>❄️ Зимний бутик</b><div class="sub">Примеряй бесплатно · '+fmt(S.likes)+' ❤️ · '+fmt(S.glitter)+' 💎</div>'+
+    '<div class="gl-secs">'+G.collections.map(([cat],i)=>`<button class="gl-sc${i===boutiqueGroup?' on':''}" data-act="winterGroup" data-v="${i}">${cat}</button>`).join('')+'</div>'+
+    ['likes','glitter'].map(cur=>`<h4 style="margin:12px 0 6px">${cur==='likes'?'❤️ За лайки':'💎 Особая коллекция'}</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px">${G.boutique.filter(x=>x.group===boutiqueGroup&&x.cur===cur).map(x=>`<button class="wr-it" data-act="winterItem" data-v="${x.id}"><i class="wr-th">${KI.thumbHTML(x.id)}</i><span>${x.name}</span><b style="font-size:12px">${S.items.includes(x.id)?wornId(x.id)?'Снять':'Надеть':fmt(x.price)+(cur==='likes'?' ❤️':' 💎')}</b></button>`).join('')}</div>`).join('')+'</div>';
+  }
+  function winterItem(id){
+    const x=KlavaGlow.boutique.find(x=>x.id===id);if(!x)return;
+    if(S.items.includes(id)){wearItem(id,false);redraw();return}
+    const T=copyS();T.items.push(id);applyWear(T,id,true);
+    const full=!['head','hacc','ears','neck'].includes(KI.byId(id).slot);
+    previewBuy({title:x.name,before:optsOf(S,{full}),after:optsOf(T,{full}),cur:x.cur,cost:x.price,lines:['Останется в «Моих вещах» навсегда'],run(){
+      if(S.items.includes(id)||!(x.cur==='likes'?spendLikes(x.price):spend(x.price)))return;
+      S.items.push(id);applyWear(S,id,true);save();syncNow();redraw();toast('Вещь в гардеробе!');
+    }});
+  }
   function panelWardrobe() {
     wtab = WT_OLD[wtab] || wtab;
-    if (wtab !== "mine" && !WTABS.some(([k]) => k === wtab)) wtab = "things";
+    if (wtab !== "winter" && wtab !== "mine" && !WTABS.some(([k]) => k === wtab)) wtab = "things";
     const got = WRU ? WRU.chestGot(S.items) : 0;
     let h = !(WR && KI) ? "" : `<button class="wr-entry" data-act="wardrobe" data-v="chests"><div class="wr-entry-ch">${WR.chestSVG("g", false)}</div>
       <div class="wr-entry-t"><b>Сундуки</b><span>${got ? `Собрано ${got} из 300 вещей` : "300 новых вещей"} · серебряный, золотой, бриллиантовый</span></div>
       <i>${S.wrSeen ? "Открыть" : "NEW"}</i></button>`;
+    h+='<button class="ml-tab" data-act="wtab" data-v="'+(wtab==="winter"?"things":"winter")+'"><i>🛍️</i><span><b>'+(wtab==="winter"?"Назад в гардероб":"Зимний бутик")+'</b><small>100 вещей · ❤️ и 💎</small></span></button>';
+    if(wtab==="winter")return h+winterShop();
+    h+=BATTLE_CARD;
     const nl = S.myLooks.length;   // «Мои образы» — отдельной широкой кнопкой над разделами: так её видно сразу
     h += `<button class="ml-tab ${wtab === "mine" ? "on" : ""}" data-act="wtab" data-v="mine"><i>💾</i><span><b>Мои образы</b><small>${nl
       ? `сохранено: ${nl}` : "сохраняй образы и надевай в одно касание"}</small></span>${S.mlSeen ? "" : `<em class="new">НОВОЕ</em>`}</button>`;
@@ -1693,7 +1713,82 @@
         if (tab === "top") drawPanel();
       });
   }
-  const BATTLE_CARD = `<div class="card locked"><b>⚔️ Битва образов</b><div class="sub">Скоро: две Клавы, голосуешь А или Б — как в сериале.</div></div>`;
+  const themes=["Розовый гламур","Тёмная королева","Снежная принцесса","Роскошная жизнь","Королева Нового года"];
+  let eventStatus=null,offsetWinter=0,stageView=0,winterBusy=false;
+  const eventTime=()=>Math.floor(Date.now()/1000)+offsetWinter;
+  const promo=()=>!!eventStatus?.open&&eventTime()<eventStatus.start+864000;
+  async function winterCall(obj){
+    const res=await srvCall("/winter",obj);
+    offsetWinter=res.time-Math.floor(Date.now()/1000);eventStatus=res;
+    return res;
+  }
+  const banner=()=>promo()?'<div class="gift-note">💎 +200% в подарок · До 31 декабря, 00:00 Тбилиси<br>В три раза больше алмазов на каждый пакет</div>':'';
+  const BATTLE_CARD='<button class="ml-tab" data-act="snow"><i>⚔️</i><span><b>Битва образов</b><small>5 этапов · призы и зал славы</small></span></button>';
+  function battlePic(look){
+    if(!look)return '';
+    const opts=optsOf(lookState(look),{full:true,mood:'normal',hairTune:look.tone||[50,0]});
+    return '<div style="height:230px;background:linear-gradient(#ffecf5,#ddd3ff);border-radius:18px;display:flex;justify-content:center">'+A.klavaSVG(opts).replace('<svg ','<svg style="height:100%;width:100%" ')+'</div>';
+  }
+  const waitSnow=ms=>new Promise(r=>setTimeout(r,ms));
+  async function season(action="view",value=0,page=0){
+    if(winterBusy)return;
+    if(!srvOn())return toast("Открой игру в Telegram");
+    winterBusy=true;
+    const button=(a,v,label)=>`<button class="btn mini" data-act="${a}" data-v="${v}">${label}</button>`;
+    const close=button("close","","Закрыть");
+    try{
+      if(action==="join"){
+        save();for(let i=0;i<25&&srvBusy;i++)await waitSnow(100);
+        await srvPush();
+      }
+      if(!stageView||action==="open"){
+        const status=await winterCall({action:"status"});
+        if(status.disabled)return modal("<p>Битва пока недоступна</p>"+close);
+        if(status.stage<1)return modal('<b>⚔️ Битва образов</b><p>Старт 21 декабря в 00:00 по Тбилиси.</p>'+close);
+        stageView=Math.min(5,status.stage);
+      }
+      if(action==="stage")stageView=value;
+      const n=stageView;
+      const res=await winterCall({action,stage:n,page,ticket:value,rev:S.rev});
+      if(res.disabled||res.error)return toast(res.error||"Событие пока недоступно");
+      if(res.token)await applyGift(res.token);
+      const ended=res.ended;
+      const timer=ended?"Итоги":(res.vote?"Голосование":"Приём образов")+' · <span id="snowClock" data-end="'+(res.start+((n-1)*2+(res.vote?2:1))*86400)+'"></span>';
+      let h=`<div class="big-t">⚔️ Битва образов</div>${banner()}<div style="display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:10px">${themes.map((name,i)=>i+1<=res.stage?button("snowStage",i+1,(i+1===n?"★ ":"")+(i+1)):"🔒").join("")}</div><b>${n}. ${themes[n-1]}</b><p>${timer}</p>`;
+      if(ended){
+        h+='<b>🏆 Зал славы</b>';
+        if(res.place)h+='<p>'+(res.place<=10?'Твоё место — '+res.place:'Спасибо за участие!')+' '+(S.claimed.includes('a:winter26-'+n)?'Награда получена':button('snowPrize',n,'Забрать приз'))+'</p>';
+        h+=res.winners.length?res.winners.map((r,i)=>`<div class="card"><b>${i<3?["🥇","🥈","🥉"][i]:i+1+'.'} ${esc(r.name||'Игрок')}</b> · ${r.votes} ❤️${i<3?battlePic(r.look):''}</div>`).join(''):'Нет участников';
+      }else if(res.vote){
+        h+=`<div>Образов — ${res.total} · Голосов осталось — ${res.left}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0">${res.entries.map(r=>`<div>${battlePic(r.look)}${r.mine?'Твой образ':r.liked?'❤️ Выбрано':res.left?button('snowVote',r.ticket+','+res.page,'❤️ Голос'):''}</div>`).join("")}</div>`;
+        if(res.page)h+=button("snowPage",res.page-1,"← Назад");
+        if((res.page+1)*8<res.total)h+=button("snowPage",res.page+1,"Дальше →");
+      }else{
+        h+=res.own?'<b>Твоя заявка</b>'+battlePic(res.own):'<p>Собери образ и отправь его до начала голосования.</p>';
+        h+='<p>Заявка публикует образ, а в топ-10 — имя из рейтинга. Даже если ты скрыта в топе. До конца приёма заявку можно заменить.</p>'+button("snowDress",0,"👗 Гардероб")+" "+button("snowJoin",0,res.own?"Заменить текущим":"Участвовать");
+        if(res.total!=null)h+='<p>Участников — '+res.total+'</p>';
+      }
+      h+='<p>🥇 500 💎 · 🥈 300 💎 · 🥉 150 💎<br>4–10 места по 50 💎 · Остальным 500 ❤️</p><details><summary>Даты и правила</summary>'+themes.map((t,i)=>`<p>${21+i*2}–${22+i*2} декабря · ${t}</p>`).join("")+'Первый день — подача, второй — голосование. Смена в 00:00 по Тбилиси. До 10 разных образов, кроме своего. При равенстве выше более ранняя заявка. Итоги остаются под номером этапа.</details><p>'+close+'</p>';
+      modal('<div style="text-align:center">'+h+'</div>');snowTick();
+    }catch(e){toast("Не удалось связаться с битвой. Попробуй ещё раз")}finally{winterBusy=false}
+  }
+  function snowTick(){
+    const el=$("snowClock");if(!el)return;
+    const left=+el.dataset.end-eventTime();
+    el.textContent=left>0?clockText(left*1000):'Этап сменился. Открой битву снова';
+  }
+  setInterval(snowTick,1000);
+  async function paidReceipt(pack,last){
+    for(let i=0;i<6;i++){
+      try{
+        const j=await winterCall({action:'receipt',pack,after:last});
+        if(j.token){await applyGift(j.token);return}
+      }catch{}
+      await waitSnow(1300);
+    }
+    toast("Проверь сообщение бота и нажми «Забрать»");
+  }
+
   const sameLeague = (r,stars) => (+r.s > 0) === (+stars > 0);
   function leagues(rows,demo=false) {
     return [1,0].map(stars=>{
@@ -1729,7 +1824,7 @@
       if (+me.l) h += `<div class="card"><b>💖 Твою Клаву лайкнули: ${fmt(+me.l)}</b><div class="sub">Лайки ставят игроки, которые смотрят топ.</div></div>`;
       h += `<div class="card"><div class="row"><div class="pn"><b>В топе видно твоё имя и твою Клаву</b><div class="sub">Имя и первую букву фамилии из Телеграма. Клаву — картинкой, как аватарку.</div></div><button class="btn mini" data-act="topHide" data-v="1">Скрыть меня</button></div></div>`;
     }
-    return h + BATTLE_CARD;
+    return BATTLE_CARD+h;
   }
   const topPlace = (i) => (i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1);
   // ★-игрок: корона его ступени (вырезана из образца №11) с местом на значке (1–3 — медаль),
@@ -2068,15 +2163,22 @@
   }
 
   // ---------------- магазин блёсток ----------------
-  function shop(need) {
+  let winterQuote=false;
+  async function shop(need) {
+    if(srvOn())try{await winterCall({action:"status"})}catch{
+      if(Date.now()>=Date.parse("2026-12-21T00:00:00+04:00")&&Date.now()<Date.parse("2026-12-31T00:00:00+04:00"))return toast("Не удалось проверить бонус. Открой пополнение ещё раз");
+      eventStatus=null
+    }
+    winterQuote=promo();const rate=winterQuote?2:BONUS.gl;
     modal(`<div class="shop"><div class="big-t">💎 БЛЁСТКИ</div>
       ${need ? `<div class="sub">Не хватает ${need} 💎</div>` : `<div class="sub">Покупаются за звёзды Telegram</div>`}
-      <div class="gift-note">🎁 К каждой покупке — подарок от Клавы</div>
-      ${PACKS.map((p, i) => `<button class="pack" data-act="pack" data-v="${i}"><b>${fmt(p.gl)} 💎</b>${p.gl > p.stars ? `<em>+${fmt(p.gl - p.stars)} бонус</em>` : ""}<span>${fmt(p.stars)} ⭐ · ${rub(p.stars)}</span><i class="gift">🎁 ${bonusLine(bonusOf(p))} в подарок</i></button>`).join("")}
+      ${banner()||'<div class="gift-note">🎁 К каждой покупке — подарок от Клавы</div>'}
+      ${PACKS.map((p, i) => `<button class="pack" data-act="pack" data-v="${i}"><b>${fmt(p.gl+Math.round(p.gl*rate))} 💎</b><em>${fmt(p.gl)} + ${fmt(Math.round(p.gl*rate))}</em><span>${fmt(p.stars)} ⭐ · ${rub(p.stars)}</span><i class="gift">🎁 ${bonusLine(bonusOf(p,promo()?2:BONUS.gl))} в подарок</i></button>`).join("")}
       <div class="fine">${LIVE ? `Оплата звёздами Telegram. Покупая, ты соглашаешься с <u data-act="terms">правилами</u>.` : "Прототип: оплата не настоящая, звёзды не списываются."}</div>
       <button class="btn link" data-act="close">Закрыть</button></div>`);
   }
   function confirmPack(i, sure) {
+    if(winterQuote!==promo())return shop(0);
     const p = PACKS[i];
     const today = new Date().toDateString();
     if (S.spent.day !== today) S.spent = { day: today, stars: 0 };
@@ -2087,7 +2189,7 @@
       return;
     }
     modal(`<div class="shop"><div class="big-t">ОПЛАТА</div>
-      <div class="sub">Ты получишь <b>${fmt(p.gl)} 💎</b> сразу после оплаты<br>и подарок: <b>${bonusLine(bonusOf(p))}</b> 🎁<br>Покупка окончательная.</div>
+      <div class="sub">Ты получишь <b>${fmt(p.gl)} 💎</b> сразу после оплаты<br>и подарок: <b>${bonusLine(bonusOf(p,promo()?2:BONUS.gl))}</b> 🎁<br>Покупка окончательная.</div>
       ${LIVE ? `<div class="fine">Нажимая «Оплатить», ты соглашаешься с <u data-act="terms">правилами игры</u>.</div>` : ""}
       <button class="btn big gl" data-act="pay" data-v="${i}">Оплатить ${fmt(p.stars)} ⭐${LIVE ? "" : " (демо)"}</button>
       <button class="btn link" data-act="close">Отмена</button></div>`);
@@ -2095,7 +2197,7 @@
 
   // оплата: окно оплаты открывает сам Телеграм (openInvoice), блёстки начисляются, когда он скажет «paid».
   // Если окно закрылось раньше, бот пришлёт кнопку «Не пришли? Забрать» (см. applyGift).
-  function pay(p) {
+  async function pay(p) {
     closeModal();
     if (!LIVE) { grant(p, true); return; }
     if (!TG || !TG.openInvoice || !TG.isVersionAtLeast("6.1")) {
@@ -2104,8 +2206,13 @@
         <button class="btn link" data-act="close">Понятно</button></div>`);
       return;
     }
+    if(winterQuote!==promo())return shop(0);
+    let last;
+    if(promo()){
+      try{const status=await winterCall({action:"receipt",pack:p.id});if(!status.open||!Number.isInteger(status.last))return shop(0);last=status.last}catch{return toast("Проверь подключение и открой магазин снова")}
+    }
     TG.openInvoice(PAY_LINKS[p.id], (status) => {
-      if (status === "paid") grant(p, false);
+      if (status === "paid") last!=null?paidReceipt(p.id,last):grant(p,false);
       else if (status === "failed") toast("Оплата не прошла, звёзды не списались");
       else if (status === "pending") toast("Оплата ещё идёт. Если блёстки не придут — бот пришлёт кнопку «Забрать»");
     });
@@ -2161,13 +2268,13 @@
       // эта покупка уже в игре? Сначала ищем по номеру (кнопку уже нажимали), потом — начисленную окном оплаты:
       // такую же без номера, ближайшую по времени (±30 мин). b: 1 в записи — подарок к ней уже выдан.
       let twin = S.pays.find((x) => x.r === g.r) || null;
-      if (!twin) for (const x of S.pays) if (!x.r && x.p === g.p && Math.abs(x.t - g.t * 1000) < 30 * MIN && (!twin || Math.abs(x.t - g.t * 1000) < Math.abs(twin.t - g.t * 1000))) twin = x;
+      if (!twin && b.gl!==g.g*2) for (const x of S.pays) if (!x.r && x.p === g.p && Math.abs(x.t - g.t * 1000) < 30 * MIN && (!twin || Math.abs(x.t - g.t * 1000) < Math.abs(twin.t - g.t * 1000))) twin = x;
       if (twin && hasB && !twin.b) {   // блёстки пришли, а подарок нет (покупали или жали кнопку в старой версии игры) — отдаём подарок
         twin.r = g.r; twin.b = 1; S.glitter += b.gl; S.likes += b.h;
         SND.sfx("tada"); confetti(50); toast(`🎁 Подарок за покупку: ${bonusLine(b)}`);
       } else if (twin || S.claimed.includes(id)) { if (twin) twin.r = g.r; toast("Эта покупка уже в игре ✅"); }
       else {
-        S.glitter += g.g + b.gl; S.likes += b.h; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r, b: hasB ? 1 : 0 });
+        S.glitter += g.g + b.gl; S.likes += b.h; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r, b: hasB ? 1 : 0, bg:b.gl });
         SND.sfx("kaching"); confetti(40); toast(`+${fmt(g.g)} 💎${hasB ? ` и 🎁 ${bonusLine(b)}` : ""}`);
       }
     } else if (g.k === "a" || g.k === "a2") {   // подарок от автора игры (/gift в боте); "a2" — с монетками для «Цветочного»
@@ -2182,7 +2289,7 @@
       toast(`🎁 Подарок: ${[h ? "+" + fmt(h) + " ❤️" : "", gl ? "+" + fmt(gl) + " 💎" : "", co ? "+" + fmt(co) + " 🪙 в «Цветочный»" : ""].filter(Boolean).join(" ")}`);
     } else return;
     if (!S.claimed.includes(id)) S.claimed.push(id);
-    S.claimed = S.claimed.slice(-500); S.pays = S.pays.slice(-100);
+    S.claimed = [...new Set([...S.claimed.filter(x=>String(x).startsWith("a:winter26-")), ...S.claimed.slice(-500)])]; S.pays = S.pays.slice(-100);
     save(); syncNow(); redraw();
   }
 
@@ -2328,11 +2435,11 @@
     const oldest = pays.length >= 100 ? Math.min(...pays.map((y) => Number(isObj(y) && y.t) || 0)) : -Infinity;
     for (const x of Array.isArray(src.pays) ? src.pays : []) {
       if (!isObj(x) || !P[x.p] || (Number(x.t) || 0) <= oldest) continue;
-      const t = Number(x.t) || 0, near = (y) => y.p === x.p && Math.abs((Number(y.t) || 0) - t) < 30 * MIN;
+      const t = Number(x.t) || 0, near = (y) => x.bg!==P[x.p].gl*2 && y.bg!==P[x.p].gl*2 && y.p === x.p && Math.abs((Number(y.t) || 0) - t) < 30 * MIN;
       const twin = x.r != null
         ? pays.find((y) => isObj(y) && y.r === x.r) || pays.find((y) => isObj(y) && y.r == null && near(y))
         : pays.find((y) => isObj(y) && (y.r == null ? y.p === x.p && (Number(y.t) || 0) === t : near(y)));
-      const b = bonusOf(P[x.p]);
+      const b = bonusOf(P[x.p]); if(x.bg===P[x.p].gl*2)b.gl=x.bg;
       if (!twin) { pays.push(Object.assign({}, x)); got.n++; give(P[x.p].gl + (x.b ? b.gl : 0), x.b ? b.h : 0); }
       else {
         if (x.r != null && twin.r == null) twin.r = x.r;   // как в applyGift: теперь эта запись — с номером покупки
@@ -2340,7 +2447,7 @@
       }
       if (x.r != null) claim("p:" + x.r);
     }
-    if (got.n) { pays.sort((a, z) => (Number(a.t) || 0) - (Number(z.t) || 0)); dst.pays = pays.slice(-100); dst.claimed = claimed.slice(-500); }
+    if (got.n) { pays.sort((a, z) => (Number(a.t) || 0) - (Number(z.t) || 0)); dst.pays = pays.slice(-100); dst.claimed = [...new Set([...claimed.filter(x=>String(x).startsWith("a:winter26-")), ...claimed.slice(-500)])]; }
     return got;
   }
   // что сказать игроку после сверки (и сколько 💎 и ❤️ пришло вместе с покупками и подругами из другой копии)
@@ -3243,6 +3350,15 @@
       case "flowers": if (KF) KF.open(); else toast("Закрой игру и открой снова — «Цветочный» догрузится"); break;   // карточка в «Играх»
       case "etab": if (ETABS.some((x) => x[0] === v) && etab !== v) { etab = v; SND.sfx("click", { vol: 0.3 }); drawPanel(); } break;
       case "home": closeModal(); openHome(); break;
+      case "snow":return season("open");
+      case "snowStage":return season("stage",+v);
+      case "snowDress":closeModal();wtab="things";return goTab("wardrobe");
+      case "snowJoin":return season("join");
+      case "snowPrize":return season("prize");
+      case "snowVote":{const [ticket,p]=v.split(",").map(Number);return season("vote",ticket,p)}
+      case "snowPage":return season("view",0,+v);
+      case "winterGroup":boutiqueGroup=+v;drawPanel();return;
+      case "winterItem":return winterItem(v);
       case "wtab": wtab = WT_OLD[v] || v; SND.sfx("click", { vol: 0.3 }); drawPanel(); break;
       // «Гардероб» во вкладке: вещи, наряды, аксессуары, образы (без перерисовки вкладки — wrSync)
       case "wrCat": wrCat(v); break;

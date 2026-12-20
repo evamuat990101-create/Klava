@@ -218,6 +218,42 @@
     BY[r.id] = r;
     if (r.sec === "hair") HAIR[r.hair || r.id] = r;
   }
+  const collections=[
+    ["Платья","princess mermaid cocktail ruffle ballgown floral sun_mini tee_dress slip_maxi shirt_dress",2600],
+    ["Верх","corset sequin_top puff_blouse offsh_crop crop_cardigan sweatshirt blouse_bow cami_crop hoodie_big turtleneck",900],
+    ["Низ","tulle flares satin_midi cargo belt_skirt mini_skirt palazzo shorts pleated baggy_jeans",1200],
+    ["Куртки","20 21 22 23 109 111 22 20 21 109",2100],
+    ["Чулки","31 32 33 35 36 34 36 31 33 32",500],
+    ["Обувь","glass stilettos maryjane_socks bear_boots otk kedy flats bear_slippers sandals ankle_boots",1500],
+    ["Сумки","heart_bag clutch baguette crossbody backpack tote crossbody baguette heart_bag clutch",800],
+    ["Украшения","chandelier diamonds pearls3 necklace drops hoops studs chain silk_scarf cord",300],
+    ["Головные уборы","crown2 veil_hat tiara pearl_band big_bow beret headband cap star_clips clip",700],
+    ["Заколки","167 168 122 123 124 59 60 61 62 63",400]
+  ];
+  const fabrics=[
+    ["Полярная звезда","#629ADB","#E1FFFF"],["Вишнёвый бал","#842348","#FFB6BC"],["Лунная пыль","#55448D","#D8ABFF"],["Сахарная вата","#EF88B7","#FFF2EB"],["Чёрный опал","#282139","#E4BF7F"],
+    ["Мята","#78C6B3","#F4FFE9"],["Персик","#F59F85","#FFE8B9"],["Небо","#8CB8DE","#FFFFFF"],["Слива","#904B75","#F5C2EF"],["Ваниль","#F4D59C","#FFF4DF"]
+  ];
+  const boutique=[];
+  collections.forEach(([cat,kinds,base],group)=>kinds.split(" ").forEach((kind,j)=>{
+    const [label,c,c2]=fabrics[j], id="winter"+group+j;
+    const it={id,group,name:label,cur:j<5?"glitter":"likes",price:j<5?[10,15,15,20,20][j]:base+(j-5)*100};
+    if(+kind){
+      const src=BY["y"+kind.padStart(3,"0")];
+      BY[id]={...src,...it,tier:0,tint:[195,335,263,319,44,162,23,212,301,51][j],source:src.id};
+    } else window.KlavaItems.winter({...it,kind,c,c2,fabric:j});
+    boutique.push(it);
+  }));
+  // Limited colourways of the existing fitted Glow sprites.
+  [151,152,153,154,155,104,105,106,107,108,112,113,114,115,116,43,46,49,50,164,52,53,54,55,57].forEach((n,i)=>{
+    const src=BY["y"+String(n).padStart(3,"0")], id="yw"+n;
+    const it={...src,id,name:"Аврора · "+src.name,tier:1+i%3,source:src.id,tint:[182,280,332,211,149][i%5],price:[10,15,20][i%3],cur:"glitter"};
+    DATA.push(it);BY[id]=it;
+  });
+  function winterFilter(r){
+    const h=r.tint,l=h===44?23:56;
+    return 'grayscale(1) sepia(1) saturate(3.1) hue-rotate('+(h-48)+'deg) brightness('+(l===23?.65:1.02)+')';
+  }
   const has = (id) => !!BY[id];
   const byId = (id) => BY[id];
   const ofTier = (t) => DATA.filter((r) => r.tier === t);
@@ -267,17 +303,18 @@
     const k = Math.min(1.4, Math.max(1, d.halfW / HALF_LONG));
     // ниже, чем на каре, опускаем не больше чем на 60: шапка, наушники и заколки иначе съезжают на глаза и с ушей
     // (у волос с картинок автора макушка низкая). Корона и диадема ложатся точно на макушку
-    let ty = TOP_EXACT[r.id] ? d.top : Math.min(d.top, DOME0.top + 60);
+    let ty = TOP_EXACT[r.source||r.id] ? d.top : Math.min(d.top, DOME0.top + 60);
     if (isFinite(y0)) { const top = d.top + k * (y0 - DOME0.top); if (top < -165) ty += -165 - top; }
     return `<g transform="translate(392 ${n1(ty)}) scale(${k.toFixed(4)}) translate(-392 ${-DOME0.top})">${s}</g>`;
   }
   const MIRROR = (s) => (s ? `<g transform="translate(784 0) scale(-1 1)">${s}</g>` : "");
   function draw(r, name, ctx, cut) {
     const p = r.img.parts[name]; if (!p) return "";
-    const own = ctx && ctx.noSet && OWN[r.id];
+    const own = ctx && ctx.noSet && OWN[r.source||r.id];
     if (own && own.parts.includes(name)) cut = cut == null ? own.y : Math.min(cut, own.y);
     preload(r.id);
-    return anchored(r, piece(r, p, cut, HOLE[r.id] && HOLE[r.id][name]), ctx && ctx.dome, p[5], name);
+    const art=anchored(r,piece(r,p,cut,HOLE[r.source||r.id] && HOLE[r.source||r.id][name]),ctx && ctx.dome,p[5],name);
+    return r.source?`<g style="filter:${winterFilter(r)}">${art}</g>`:art;
   }
   // что рисовать, когда klava.js просит вещь без части (обувь, низ, сумку, серьги, очки, шапку…)
   const MAIN = { look: "low", dress: "low", top: "up", coat: "up", bottom: "bottom", legs: "legs", shoes: "shoes", bag: "bag", head: "head", hacc: "hacc", eyes: "eyes", hand: "hand" };
@@ -357,6 +394,7 @@
   }
   // превью вещи для плиток: клетка общего атласа уровня (одна картинка на уровень — не грузим листы вещей)
   function thumbHTML(id, cls) {
+    if(BY[id]?.source)return `<div style="width:100%;height:100%;filter:${winterFilter(BY[id])}">${thumbHTML(BY[id].source,cls)}</div>`;
     const r = BY[id], A = r && ATLAS[r.tier]; if (!A || typeof r.th !== "number") return `<div class="glt${cls ? " " + cls : ""}"></div>`;   // клетки нет — пустое место, не чужая вещь
     if (r.img?.star!=null) {
       const t=r.img.star;
@@ -473,7 +511,7 @@
       before:api.optsOf(state,{full:false}),after:api.optsOf(state,{full:false,hairColor:c,hairTune:choice}),
       lines:["Цвет и блёстки останутся у тебя навсегда.","Меняй яркость и количество блёсток бесплатно."],run:take});
   }
-  window.KlavaGlow = { isDye, dyes, migrateDyes, tune, TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.id]); }, ofTier, hairs, art, extra, covers, footOf, backs, backsBk, dome, hairX, thumbHTML, preload, all: () => DATA.slice() };
+  window.KlavaGlow = { boutique, collections, isDye, dyes, migrateDyes, tune, TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.source||r.id]); }, ofTier, hairs, art, extra, covers, footOf, backs, backsBk, dome, hairX, thumbHTML, preload, all: () => DATA.slice() };
 
   // ================= магазин «✨ Сияние» =================
   // Смотреть и примерять можно всё. Покупать — вещи своего уровня Сияния и ниже. Примерка — на КОПИИ сохранения:
