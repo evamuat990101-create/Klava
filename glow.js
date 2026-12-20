@@ -320,6 +320,7 @@
     const chip=(z,t)=>'<button class="gl-sc'+(theme26===z?' on':'')+'" data-act="glCapsule26" data-v="'+z+'">'+t+'</button>';
     return '<div class="gl-secs runway-chips">'+chip(-1,'Все вещи')+themes26.map((t,z)=>chip(z,t)).join('')+'</div>';
   }
+  Lux.register({BY,HAIR,DATA,boutique,collections,SECS});
   const has = (id) => !!BY[id];
   const byId = (id) => BY[id];
   const ofTier = (t) => DATA.filter((r) => r.tier === t);
@@ -332,7 +333,7 @@
   const PRE = {};
   function preload(ids) {
     for (const id of [].concat(ids || [])) {
-      const r = BY[id]; if (!r || !r.img || PRE[r.img.f] || typeof Image === "undefined") continue;
+      const r = BY[id]; if (!r || !r.img || PRE[r.img.f] || !r.img.f || typeof Image === "undefined") continue;
       const im = new Image(); im.src = r.img.f; PRE[r.img.f] = im;
       if (im.decode) im.decode().catch(() => {});
     }
@@ -396,6 +397,7 @@
   // вещь целиком или её часть — как IT.art(it, ctx) в items.js: ctx.part "low" / "up", ctx.back — вид со спины, ctx.dome — макушка
   function art(it, ctx) {
     const r = typeof it === "string" ? BY[it] : it && BY[it.id];
+    if(r?.custom)return Lux.art(r,ctx);
     if (!r || !r.img) return "";
     ctx = ctx || {};
     const P = r.img.parts, part = ctx.part || (r.sec === "jewel" ? r.slot : MAIN[r.sec]);
@@ -420,6 +422,8 @@
   // часть образа для места, которое не занято своей вещью: обувь, чулки, сумка, ободок… (если художник вырезал их отдельно)
   function extra(W, slot, ctx) {
     const d = W && W.dress, r = d && BY[d.id];
+    if(r?.custom&&r.sec==="look"&&!r.royal&&!W[slot]&&["neck","ears","hacc"].slice(0,r.tier).includes(slot))return Lux.art({...r,sec:slot,slot},ctx);
+    if(r?.royal&&["ears","neck","head"].includes(slot))return Lux.art({...r,royal:false,sec:slot,slot},ctx);
     if (!r || r.slot === slot || (W[slot] && W[slot] !== d) || !r.img.parts[slot]) return "";
     return draw(r, ctx && ctx.under && r.img.parts[slot + "bk"] ? slot + "bk" : slot, ctx);   // under — вид сзади в полный рост: обувь со спины
   }
@@ -451,6 +455,14 @@
   const HXC = {};
   function hairX(style) {
     const r = HAIR[style]; if (!r || !r.img) return null;
+    if(r.custom){
+      const base=hairX(r.root), wrap=(f,front)=>c=>{
+        const dyed=isDye(Array.isArray(c)?c[0]:c);
+        const filter=r.i===49?['','sepia(.38) hue-rotate(299deg) saturate(1.45)','sepia(.74) saturate(1.45) brightness(1.18)','hue-rotate(295deg) saturate(1.26) brightness(1.13)'][r.tier]:'hue-rotate('+((r.i*43+r.tier*73)%360)+'deg) saturate('+(1+r.tier*.18)+')';
+        return (dyed?f(c):'<g style="filter:'+filter+'">'+f(c)+'</g>')+(front?Lux.art(r):'');
+      };
+      return { ...base,front:wrap(base.front,true),back:wrap(base.back,false),view:wrap(base.view,true)};
+    }
     const tint = (s,c) => isDye(Array.isArray(c)?c[0]:c) && window.KlavaArt?.dyeGlow ? KlavaArt.dyeGlow(s,Array.isArray(c)?c[1]:c) : s;
     return HXC[style] || (HXC[style] = {
       img: true, long: true, glow: true, dome: r.dome,
@@ -461,6 +473,11 @@
   }
   // превью вещи для плиток: клетка общего атласа уровня (одна картинка на уровень — не грузим листы вещей)
   function thumbHTML(id, cls) {
+    if(BY[id]?.custom){
+      const r=BY[id],box={dress:'-190 805 1164 2130',top:'66 775 652 815',coat:'40 765 704 1230',bottom:'-41 1205 866 1600',legs:'140 1730 504 1200',shoes:'145 2520 494 420',bag:'446 1340 408 670',head:'40 -160 704 500',hacc:'30 -20 724 545',neck:'219 767 346 355',ears:'30 441 200 330',eyes:'-10 237 804 351',hand:'-164 1100 456 671',hair:'-160 -200 1104 1300'}[r.slot];
+      const h=r.root&&hairX(id);
+      return '<svg viewBox="'+(r.slot==='shoes'&&Math.floor(r.i/5)%4>1?'145 1740 494 1180':box)+'" width="100%" height="100%" style="display:block">'+(h?h.back('')+h.front(''):Lux.art(r))+'</svg>';
+    }
     if(BY[id]?.crop26)return coutureThumb(BY[id]);
     if(BY[id]?.source)return `<div style="width:100%;height:100%;filter:${BY[id].fx26||winterFilter(BY[id])}">${thumbHTML(BY[id].source,cls)}</div>`;
     const r = BY[id], A = r && ATLAS[r.tier]; if (!A || typeof r.th !== "number") return `<div class="glt${cls ? " " + cls : ""}"></div>`;   // клетки нет — пустое место, не чужая вещь
@@ -541,7 +558,7 @@
       if(isDye(c)) s.hairDyes[c] ||= [50,0];
   }
   function sliders() {
-    return settings.map((v,i)=>`<label class="pearl">${i?"Блёстки":"Тон"}<input type="range" min="0" max="100" step="1" value="${v}" data-pearl="${i}"><output>${v}%</output></label>`).join("");
+    return settings.map((v,i)=>`<label class="pearl">${i?"✨ Блёстки":"Тон"}<input type="range" min="0" max="100" step="1" value="${v}" data-pearl="${i}"><output>${v}%</output></label>`).join("");
   }
   function movePearl(e){
     const k=e.target.dataset?.pearl;
@@ -663,10 +680,15 @@
     const cls = `gl-card t${r.tier}${ownedR(r) ? " own" : ""}${wornR(r) ? " worn" : ""}${tryId === r.id ? " try" : ""}`;
     return `<button class="${cls}" data-act="glCard" data-v="${r.id}"><div class="gl-th">${thumbHTML(r.id)}</div><b class="gl-nm">${r.name}</b>${tagHTML(r)}</button>`;
   }
+  let count=24;
+  function cards(list){
+    const more=list.length-count;
+    return '<div class="gl-grid" id="glGrid">'+list.slice(0,count).map(cardHTML).join("")+'</div>'+(more>0?'<button class="btn mini" style="width:100%;margin:10px 0" data-act="glMore">Показать ещё · осталось '+more+'</button>':'');
+  }
   function gridHTML() {
-    if(theme26>=0)return '<div class="gl-grid" id="glGrid">'+atelier.filter(r=>r.tier===1&&r.theme26===theme26).map(cardHTML).join("")+'</div>';
+    if(theme26>=0)return cards(atelier.filter(r=>r.tier===tierSel&&r.theme26===theme26).concat(ofTier(tierSel).filter(r=>r.custom&&r.theme26===theme26&&!r.royal)));
     const sec = curSec();
-    return (sec === "hair" ? palette() : "") + `<div class="gl-grid" id="glGrid">${ofTier(tierSel).filter((r) => r.sec === sec).map(cardHTML).join("")}</div>`;
+    return (sec === "hair" ? palette() : "") + cards(ofTier(tierSel).filter((r) => r.sec === sec).sort((a,b)=>Number(!!b.royal)-Number(!!a.royal)));
   }
   function panel() {
     if (!api) return `<div class="card"><b>✨ Сияние</b><div class="sub">Скоро</div></div>`;
@@ -677,7 +699,7 @@
     const old = document.querySelector(theme26>=0?"#panel .runway-chips":"#panel .gl-secs:not(.runway-chips)"), sx = old && chipT === tierSel ? old.scrollLeft : 0;
     chipT = tierSel;
     Promise.resolve().then(() => showChip(sx));
-    return `<div class="gl-shop t${tierSel}">${headHTML()}${tiersHTML()}${capsuleHTML()}${theme26<0?chipsHTML():""}${gridHTML()}`
+    return `<div class="gl-shop t${tierSel}">${headHTML()}${tiersHTML()}<div style="display:flex;gap:5px;margin:6px 0"><button class="gl-sc" data-act="glCard" data-v="lx${tierSel}x0x49">👑 ${BY['lx'+tierSel+'x0x49'].name} · ${ownedR(BY['lx'+tierSel+'x0x49'])?'моё':'500 💎'}</button><button class="gl-sc" data-act="glBg">🖼 Фоны</button></div>${capsuleHTML()}${theme26<0?chipsHTML():""}${gridHTML()}`
       + `<div class="gl-foot">Примерка бесплатная: нажми на вещь — Клава покажет её на себе. Вещи остаются навсегда. Купленные цвета и блёстки остаются навсегда.</div></div>`;
   }
   let chipT = 0;
@@ -721,7 +743,7 @@
   }
   function setTry(id) {
     const r = BY[id]; if (!r) return;
-    dye = null; tryId = id;
+    dye = null; tryId = id;api.scene(r.bg);
     preload(id);
     document.body.classList.add("gl-try");
     const g = document.getElementById("glGrid");
@@ -732,7 +754,7 @@
   function endTry(redraw) {
     dye = null;
     if (!tryId && !bar) return;
-    tryId = "";
+    tryId = "";api.scene();
     document.body.classList.remove("gl-try");
     if (bar) { bar.remove(); bar = null; }
     const g = document.getElementById("glGrid");
@@ -786,7 +808,7 @@
     else if (S.wear[r.slot] === r.id) delete S.wear[r.slot];
     api.sfx("pop");
     if (!put) tryId = "";
-    api.save();
+    api.saveNow();
     if (!put) endTry(false);
     api.redraw();
   }
@@ -802,7 +824,7 @@
       title: "✨ СИЯНИЕ", cls: bust ? "glw" : "full glw", cur: L ? "likes" : undefined,   // glw — на низком экране Клавы «до/после» ниже (style.css)
       before: api.optsOf(S, v), after: api.optsOf(tryState(r), Object.assign({}, v, { mood: "happy" })), cost: r.price,
       lines: [`<b>«${r.name}»</b> · ${SEC[r.sec].i} ${SEC[r.sec].n} · ${TIERS[r.tier].lab}`,
-        r.covers && r.covers.length ? "Образ целиком: надевается сразу, снимает верх и низ" : "",
+        r.royal?"В комплекте платье, причёска с украшением и фон. При надевании фон меняется автоматически.":r.covers && r.covers.length ? "Образ целиком: надевается сразу, снимает верх и низ" : "",
         hair ? "Примерка оттенка бесплатна. Окрашивание оплачивается отдельно." : "",
         hair ? "Твоё навсегда — в Салоне → «Бьюти-процедуры» → «Причёски»" : "Твоё навсегда — в Гардеробе → «Мои вещи»"],
       run: () => {
@@ -825,8 +847,11 @@
   // ---------- нажатия в панели (game.js передаёт сюда data-act="gl…") ----------
   function act(a, v) {
     if (!api) return false;
+    if(["glTier","glSec","glCapsule26"].includes(a))count=24;
     switch (a) {
-      case "glCapsule26":endTry(false);theme26=+v;if(theme26>=0)tierSel=1;api.drawKlava();refresh();showGrid();return true;
+      case "glMore":{const y=document.getElementById("panel").scrollTop;count+=24;refresh();document.getElementById("panel").scrollTop=y;return true}
+      case "glBg":endTry(false);api.backgrounds(tierSel);return true;
+      case "glCapsule26":endTry(false);theme26=+v;api.drawKlava();refresh();showGrid();return true;
       case "glPalette": {
         const page = Number(v); if(!Number.isInteger(page)||!groups[page])return true;
         if (on && curSec()==="hair" && dyePage!==page) { dyePage=page; dye=null; updateDye(); }

@@ -255,13 +255,13 @@
   const LOGIN = [100, 150, 200, 250, 300, 350, 400];
   // id совпадают с PACKS в bot/worker.js
   const PACKS = [
-    { id: "gl100", stars: 100, gl: 100 }, { id: "gl525", stars: 500, gl: 525 },
+    { id: "gl100", stars: 100, gl: 100 }, { id: "gl500", stars: 500, gl: 500 },
     { id: "gl1100", stars: 1000, gl: 1100 }, { id: "gl5750", stars: 5000, gl: 5750 },
   ];
   // Подарок к каждой покупке: +25% блёсток и по 10 ❤️ за каждую купленную 💎, но не больше 10 000 ❤️.
   // Тот же расчёт в bot/worker.js: бот пишет игроку, сколько пришло, и кладёт подарок в кнопку «Не пришло? Забрать».
   const BONUS = { gl: 0.25, h: 10, hMax: 10000 };
-  const bonusOf = (p,rate=BONUS.gl) => ({ gl: Math.round(p.gl * rate), h: Math.min(BONUS.hMax, p.gl * BONUS.h)*(rate===2?3:1), co:rate===2?p.gl:0 });
+  const bonusOf = (p,rate=BONUS.gl) => ({ gl: Math.round(p.gl * rate), h: rate===2?30*p.gl:Math.min(BONUS.hMax,p.gl*BONUS.h), co:rate===2?3*p.gl:0 });
   const bonusLine = (b) => [b.gl ? `+${fmt(b.gl)} 💎` : "", b.h ? `+${fmt(b.h)} ❤️` : "",b.co?`+${fmt(b.co)} 🪙`:""].filter(Boolean).join(" и ");
   // демо-топ (?test): по игроку каждой ступени «Сияния» — видно все три короны (★12 божественная, ★7 золотая, ★3 розовая)
   const DEMO_TOP = [
@@ -476,6 +476,12 @@
       st.glitter += 60; addNote("Купальник убрали из игры — вернули 60 💎");
     }
     if (!OUTFITS.some((o) => o.id === st.pick.outfit)) st.pick.outfit = "hoodie_dirty";
+    if(!Array.isArray(st.pays))st.pays=[];
+    for(const x of st.pays){
+      if(x?.r && x.b && [100,500,525,1100,5750].includes(x.bc) && x.bg===2*x.bc && x.p==="gl"+x.bc){
+        flowerBonus(st,2*x.bc);x.bc*=3;
+      }
+    }
     st.pays = st.pays || []; st.claimed = st.claimed || [];
     st.likes = Math.max(0, Number(st.likes) || 0); st.glitter = Math.max(0, Number(st.glitter) || 0);
     // гардероб: вещи только добавляются (номера не выбрасываем, даже незнакомые — вдруг каталог не загрузился)
@@ -1076,10 +1082,10 @@
   let boutiqueGroup=0,boutiqueTheme=-1;
   function winterShop(){
     const G=window.KlavaGlow;
-    return '<div class="card"><b>❄️ Зимний бутик</b><div class="sub">Примеряй бесплатно · '+fmt(S.likes)+' ❤️ · '+fmt(S.glitter)+' 💎</div>'+
+    return '<div class="card"><b>❄️ Зимний бутик</b><div class="sub">40 вещей в разделе · примеряй бесплатно<br>'+fmt(S.likes)+' ❤️ · '+fmt(S.glitter)+' 💎</div>'+
     '<div class="gl-secs">'+['Все разделы',...themes].map((t,i)=>`<button class="gl-sc${boutiqueTheme===i-1?' on':''}" data-act="winterTheme" data-v="${i-1}">${t}</button>`).join('')+'</div>'+
     (boutiqueTheme>=0?'':'<div class="gl-secs">'+G.collections.map(([cat],i)=>`<button class="gl-sc${i===boutiqueGroup?' on':''}" data-act="winterGroup" data-v="${i}">${cat}</button>`).join('')+'</div>')+
-    (boutiqueTheme>=0?['likes']:['likes','glitter']).map(cur=>`<h4 style="margin:12px 0 6px">${cur==='likes'?'❤️ За лайки':'💎 Особая коллекция'}</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px">${G.boutique.filter(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur).map(x=>`<button class="wr-it" data-act="winterItem" data-v="${x.id}"><i class="wr-th">${KI.thumbHTML(x.id)}</i><span>${x.name}</span><b style="font-size:12px">${S.items.includes(x.id)?wornId(x.id)?'Снять':'Надеть':fmt(x.price)+(cur==='likes'?' ❤️':' 💎')}</b></button>`).join('')}</div>`).join('')+'</div>';
+    ['glitter','likes'].map(cur=>`<h4 style="margin:12px 0 6px">${cur==='likes'?'❤️ За лайки':'💎 Особая коллекция'}</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px">${G.boutique.filter(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur).map(x=>`<button class="wr-it" data-act="winterItem" data-v="${x.id}"><i class="wr-th">${KI.thumbHTML(x.id)}</i><span>${x.name}</span><b style="font-size:12px">${S.items.includes(x.id)?wornId(x.id)?'Снять':'Надеть':fmt(x.price)+(cur==='likes'?' ❤️':' 💎')}</b></button>`).join('')}</div>`).join('')+'</div>';
   }
   function winterItem(id){
     const x=KlavaGlow.boutique.find(x=>x.id===id);if(!x)return;
@@ -1329,14 +1335,15 @@
   // фоны сцены — за ❤️, навсегда
   const KS = window.KlavaScenes;
   const sceneOwned = (sc) => !sc.price || S.ownedScenes.includes(sc.id);
+  let targetTier=0;
   function panelScenes() {
-    let h = `<div class="hint">Куда отправить Клаву? Фон покупается за ❤️ один раз — и навсегда твой.</div><div class="scenes">`;
-    for (const sc of KS.LIST) {
+    let h = `<div class="hint">Куда отправить Клаву? Фоны навсегда · за ❤️ или 100 💎 за «Новогодний салют».</div><div class="scenes">`;
+    for (const sc of KS.LIST.slice().sort((a,b)=>targetTier?Number(b.tier===targetTier)-Number(a.tier===targetTier):0)) {
       const on = S.scene === sc.id, owned = sceneOwned(sc);
       h += `<div class="scn ${on ? "on" : ""}"><div class="scn-th">${KS.svg(sc.id, { still: true })}</div>
         <b>${sc.name}</b><div class="sub">${sc.desc}</div>
         ${on ? `<span class="tag">✓ сейчас</span>` : owned ? `<button class="btn mini" data-act="scene" data-v="${sc.id}">Выбрать</button>`
-          : `<button class="btn mini ${S.likes >= sc.price ? "ready" : ""}" data-act="buyScene" data-v="${sc.id}">${fmt(sc.price)} ❤️</button>`}</div>`;
+          : sc.tier>glowTier(S.stars)?`<span class="tag">🔒 ★${[0,1,5,10][sc.tier]}</span>`: `<button class="btn mini ${(sc.gem?S.glitter:S.likes) >= sc.price ? "ready" : ""}" data-act="buyScene" data-v="${sc.id}">${fmt(sc.price)} ${sc.gem?"💎":"❤️"}</button>`}</div>`;
     }
     return h + `</div>`;
   }
@@ -1717,17 +1724,28 @@
   const themes=["Розовый гламур","Тёмная королева","Снежная принцесса","Роскошная жизнь","Королева Нового года"];
   let eventStatus=null,offsetWinter=0,stageView=0,winterBusy=false;
   const eventTime=()=>Math.floor(Date.now()/1000)+offsetWinter;
-  const promo=()=>!!eventStatus?.open&&eventTime()<eventStatus.start+864000;
+  const promo=()=>eventStatus?.promo===true;
   async function winterCall(obj){
     const res=await srvCall("/winter",obj);
     offsetWinter=res.time-Math.floor(Date.now()/1000);eventStatus=res;
     return res;
   }
-  const banner=()=>promo()?'<div class="gift-note">💎 +200% к алмазам и сердечкам ❤️<br>🪙 Монеты для «Цветочного» по размеру пакета<br>До 31 декабря, 00:00 МСК</div>':'';
+  const banner=()=>promo()?'<div class="gift-note">🎁 Тройные алмазы · подарки в каждом пакете</div>':'';
+  function packDetails(p,active){
+    const b=bonusOf(p,active?2:BONUS.gl);
+    return `<div style="text-align:left;width:100%;font-size:14px;line-height:1.45;font-weight:600">
+     <div style="display:flex;justify-content:space-between;align-items:center"><strong style="font-size:17px;color:#41223b">${fmt(p.gl)} 💎</strong><strong style="background:#4a2549;padding:4px 10px;border-radius:12px;color:white">${fmt(p.stars)} ⭐</strong></div>
+     <div style="color:#9b1958">+ ${fmt(b.gl)} 💎 в подарок</div>
+     <div>+ ${fmt(b.h)} ❤️ лайков в подарок</div>
+     ${b.co?`<div>+ ${fmt(b.co)} 🪙 для «Цветочного»</div>`:""}
+     <div style="border-top:1px dashed #ca93b8;margin-top:4px;padding-top:4px;color:#6c235c;font-weight:900">Итого ${fmt(p.gl+b.gl)} 💎</div></div>`;
+  }
   const BATTLE_CARD='<button class="ml-tab" data-act="snow"><i>⚔️</i><span><b>Битва образов</b><small>Старт 21 декабря в 00:00 по Москве · 5 этапов</small></span></button>';
   function battlePic(look){
     if(!look)return '';
     const opts=optsOf(lookState(look),{full:true,mood:'normal',hairTune:look.tone||[50,0]});
+    const set=opts.wear?.dress;
+    if(set?.royal)return '<div style="height:230px;position:relative;overflow:hidden;border-radius:18px">'+KS.svg(set.bg,{still:true}).replace('<svg ','<svg style="width:100%;height:100%" ')+A.klavaSVG(opts).replace('<svg ','<svg style="position:absolute;inset:0;width:100%;height:100%" ')+'</div>';
     return '<div style="height:230px;background:linear-gradient(#ffecf5,#ddd3ff);border-radius:18px;display:flex;justify-content:center">'+A.klavaSVG(opts).replace('<svg ','<svg style="height:100%;width:100%" ')+'</div>';
   }
   const waitSnow=ms=>new Promise(r=>setTimeout(r,ms));
@@ -2166,15 +2184,12 @@
   // ---------------- магазин блёсток ----------------
   let winterQuote=false;
   async function shop(need) {
-    if(srvOn())try{await winterCall({action:"status"})}catch{
-      if(Date.now()>=Date.parse("2026-12-21T00:00:00+03:00")&&Date.now()<Date.parse("2026-12-31T00:00:00+03:00"))return toast("Не удалось проверить бонус. Открой пополнение ещё раз");
-      eventStatus=null
-    }
-    winterQuote=promo();const rate=winterQuote?2:BONUS.gl;
-    modal(`<div class="shop"><div class="big-t">💎 БЛЁСТКИ</div>
+    if(srvOn())try{await winterCall({action:"status"})}catch{return toast("Не удалось проверить бонус. Открой пополнение ещё раз")}
+    winterQuote=promo();
+    modal(`<div class="shop"><div class="big-t">💎 АЛМАЗЫ</div>
       ${need ? `<div class="sub">Не хватает ${need} 💎</div>` : `<div class="sub">Покупаются за звёзды Telegram</div>`}
       ${banner()||'<div class="gift-note">🎁 К каждой покупке — подарок от Клавы</div>'}
-      ${PACKS.map((p, i) => `<button class="pack" data-act="pack" data-v="${i}"><b>${fmt(p.gl+Math.round(p.gl*rate))} 💎</b><em>${fmt(p.gl)} + ${fmt(Math.round(p.gl*rate))}</em><span>${fmt(p.stars)} ⭐ · ${rub(p.stars)}</span><i class="gift">🎁 ${bonusLine(bonusOf(p,promo()?2:BONUS.gl))} в подарок</i></button>`).join("")}
+      ${PACKS.map((p,i)=>`<button class="pack" style="height:auto;display:block;padding:9px 12px" data-act="pack" data-v="${i}">${packDetails(p,winterQuote)}</button>`).join("")}
       <div class="fine">${LIVE ? `Оплата звёздами Telegram. Покупая, ты соглашаешься с <u data-act="terms">правилами</u>.` : "Прототип: оплата не настоящая, звёзды не списываются."}</div>
       <button class="btn link" data-act="close">Закрыть</button></div>`);
   }
@@ -2190,7 +2205,7 @@
       return;
     }
     modal(`<div class="shop"><div class="big-t">ОПЛАТА</div>
-      <div class="sub">Ты получишь <b>${fmt(p.gl)} 💎</b> сразу после оплаты<br>и подарок: <b>${bonusLine(bonusOf(p,promo()?2:BONUS.gl))}</b> 🎁<br>Покупка окончательная.</div>
+      ${packDetails(p,winterQuote)}<p class="fine">Покупка окончательная.</p>
       ${LIVE ? `<div class="fine">Нажимая «Оплатить», ты соглашаешься с <u data-act="terms">правилами игры</u>.</div>` : ""}
       <button class="btn big gl" data-act="pay" data-v="${i}">Оплатить ${fmt(p.stars)} ⭐${LIVE ? "" : " (демо)"}</button>
       <button class="btn link" data-act="close">Отмена</button></div>`);
@@ -2203,19 +2218,24 @@
     if (!LIVE) { grant(p, true); return; }
     if (!TG || !TG.openInvoice || !TG.isVersionAtLeast("6.1")) {
       modal(`<div class="shop"><div class="big-t">ТОЛЬКО В ТЕЛЕГРАМЕ</div>
-        <div class="sub">Блёстки покупаются за звёзды внутри Телеграма. Открой игру в боте @klavaijora_bot.</div>
+        <div class="sub">Алмазы покупаются за звёзды внутри Телеграма. Открой игру в боте @klavaijora_bot.</div>
         <button class="btn link" data-act="close">Понятно</button></div>`);
       return;
     }
     if(winterQuote!==promo())return shop(0);
-    let last;
-    if(promo()){
-      try{const status=await winterCall({action:"receipt",pack:p.id});if(!status.open||!Number.isInteger(status.last))return shop(0);last=status.last}catch{return toast("Проверь подключение и открой магазин снова")}
-    }
-    TG.openInvoice(PAY_LINKS[p.id], (status) => {
+    let last,link=PAY_LINKS[p.id];
+    try{
+      const status=await winterCall({action:"receipt",pack:p.id,invoice:p.id==="gl500"});
+      if(status.error||!Number.isInteger(status.last))return toast("Счёт недоступен. Попробуй позже");
+      if(status.promo!==winterQuote)return shop(0);
+      if(p.id==="gl500")link=status.invoice;
+      if(!link||!link.startsWith("https://t.me/"))return toast("Не удалось открыть счёт");
+      if(winterQuote)last=status.last;
+    }catch{return toast("Проверь подключение и открой магазин снова")}
+    TG.openInvoice(link, (status) => {
       if (status === "paid") last!=null?paidReceipt(p.id,last):grant(p,false);
       else if (status === "failed") toast("Оплата не прошла, звёзды не списались");
-      else if (status === "pending") toast("Оплата ещё идёт. Если блёстки не придут — бот пришлёт кнопку «Забрать»");
+      else if (status === "pending") toast("Оплата ещё идёт. Если алмазы не придут — бот пришлёт кнопку «Забрать»");
     });
   }
   // b: 1 в записи покупки — подарок к ней уже выдан (кнопка бота «Не пришло? Забрать» его не повторит)
@@ -2270,7 +2290,7 @@
     } else if (g.k === "p") {
       // подарок к покупке (bg 💎, bh ❤️) есть только в ссылках бота с 08.12.2026 — к старым покупкам его не добавляем
       const b = { gl: Math.max(0, Math.min(1e5, Math.floor(Number(g.bg) || 0))), h: Math.max(0, Math.min(1e6, Math.floor(Number(g.bh) || 0))) };
-      b.co=(g.bc===g.g && b.gl===g.g*2)?g.bc:0;
+      b.co=(g.bc===g.g && b.gl===g.g*2)?3*g.g:0;
       const hasB = b.gl + b.h > 0;
       // эта покупка уже в игре? Сначала ищем по номеру (кнопку уже нажимали), потом — начисленную окном оплаты:
       // такую же без номера, ближайшую по времени (±30 мин). b: 1 в записи — подарок к ней уже выдан.
@@ -2281,6 +2301,11 @@
         SND.sfx("tada"); confetti(50); toast(`🎁 Подарок за покупку: ${bonusLine(b)}`);
       } else if (twin || S.claimed.includes(id)) { if (twin) twin.r = g.r; toast("Эта покупка уже в игре ✅"); }
       else {
+        const pack=PACKS.find(p=>p.id===g.p)||(g.p==="gl525"?{stars:500}:null);
+        if(pack&&new Date(g.t*1000).toDateString()===new Date().toDateString()){
+          if(S.spent.day!==new Date().toDateString())S.spent={day:new Date().toDateString(),stars:0};
+          S.spent.stars+=pack.stars;
+        }
         flowerBonus(S,b.co);S.glitter += g.g + b.gl; S.likes += b.h; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r, b: hasB ? 1 : 0, bg:b.gl,bh:b.h,bc:b.co });
         SND.sfx("kaching"); confetti(40); toast(`+${fmt(g.g)} 💎${hasB ? ` и 🎁 ${bonusLine(b)}` : ""}`);
       }
@@ -2438,7 +2463,7 @@
     // покупки за звёзды. Одна покупка бывает записана по-разному: окном оплаты (без номера r) и кнопкой бота (с номером),
     // поэтому её «двойника» ищем, как applyGift: по номеру, иначе ту же покупку другого вида записи в пределах 30 минут
     // Записей хранится 100: если у нас их уже 100, то покупки старше самой старой из них могли просто выпасть из списка — их не трогаем
-    const P = {}; for (const p of PACKS) P[p.id] = p;
+    const P = {gl525:{id:"gl525",stars:500,gl:525}}; for (const p of PACKS) P[p.id] = p;
     const pays = arr(dst, "pays");
     const oldest = pays.length >= 100 ? Math.min(...pays.map((y) => Number(isObj(y) && y.t) || 0)) : -Infinity;
     for (const x of Array.isArray(src.pays) ? src.pays : []) {
@@ -2449,8 +2474,8 @@
         : pays.find((y) => isObj(y) && (y.r == null ? y.p === x.p && (Number(y.t) || 0) === t : near(y)));
       const b = bonusOf(P[x.p]); if(x.bg===P[x.p].gl*2){
         b.gl=x.bg;
-        if(x.bh===3*b.h)b.h=x.bh;
-        if(x.bc===P[x.p].gl&&x.b&&!copiedFlower&&!twin?.b)flowerBonus(dst,x.bc);
+        if(x.bh===3*b.h||x.bh===30*P[x.p].gl)b.h=x.bh;
+        if(x.bc===3*P[x.p].gl&&x.b&&!copiedFlower&&!twin?.b)flowerBonus(dst,x.bc);
       }
       if (!twin) { pays.push(Object.assign({}, x)); got.n++; give(P[x.p].gl + (x.b ? b.gl : 0), x.b ? b.h : 0); }
       else {
@@ -2654,6 +2679,14 @@
     const it = KI && KI.byId(id); if (!it || !st.items.includes(id)) return false;
     const W = st.wear;
     if (W[it.slot] === id && !on) { delete W[it.slot]; return false; }
+    if(it.royal){
+      st.wear={dress:id}; st.pick.bHair=it.coif; st.pick.acc={}; st.pick.hairColor="#FF8CC4";
+      st.scene=it.bg;
+      if(!st.ownedScenes.includes(it.bg))st.ownedScenes.push(it.bg);
+      if(!st.ownedBeauty.includes("bHair:"+it.coif))st.ownedBeauty.push("bHair:"+it.coif);
+      if(st===S)drawScene(true);
+      return true;
+    }
     W[it.slot] = id;
     // образ из «✨ Сияния» снимает ещё и то, что нарисовано на его картинке (covers: верхняя одежда, обувь, чулки, сумка)
     if (it.slot === "dress") { delete W.top; delete W.bottom; for (const s of it.covers || []) if (s !== "dress") delete W[s]; }
@@ -2907,7 +2940,7 @@
         ${enough ? `У тебя ${fmt(have)} ${sym} → останется <b>${fmt(have - o.cost)} ${sym}</b>` : `У тебя ${fmt(have)} ${sym} — не хватает <b>${fmt(o.cost - have)} ${sym}</b>`}</div>
       ${enough ? `<button class="btn big gl" data-act="confirmBuy">Купить за ${fmt(o.cost)} ${sym}</button>`
         : L ? `<button class="btn big" data-act="goGames">🎮 Заработать ❤️ в играх</button>`
-        : `<button class="btn big gl" data-act="needGl" data-v="${o.cost - S.glitter}">Пополнить блёстки</button>`}
+        : `<button class="btn big gl" data-act="needGl" data-v="${o.cost - S.glitter}">Пополнить алмазы</button>`}
       <button class="btn link" data-act="close">Не сейчас</button></div>`, o.cls);
   }
   // ---------------- курсы за 💎 ----------------
@@ -3416,12 +3449,13 @@
       case "lookLike": likeLook(); break;
       case "lookRetry": fetchLook(lookK); drawLook(); break;
       case "topHide": loadTop(true, +v); drawPanel(); break;
-      case "scene": S.scene = v; drawScene(true); setMood("happy", 1200); zhora(); SND.sfx("magic", { vol: 0.5 }); redraw(); break;
+      case "scene": if(!KS.LIST.some(sc=>sc.id===v&&sceneOwned(sc)))break; S.scene = v; drawScene(true); setMood("happy", 1200); zhora(); SND.sfx("magic", { vol: 0.5 }); redraw(); break;
       case "buyScene": {
         const sc = KS.LIST.find((x) => x.id === v);
-        previewBuy({ title: "НОВЫЙ ФОН", cur: "likes", cost: sc.price, before: stageMock(S.scene), after: stageMock(sc.id),
+        if(!sc||sceneOwned(sc)||sc.tier>glowTier(S.stars))break;
+        previewBuy({ title: "НОВЫЙ ФОН", cur: sc.gem?undefined:"likes", cost: sc.price, before: stageMock(S.scene), after: stageMock(sc.id),
           lines: [`<b>${sc.name}</b>`, sc.desc, "Фон живой: всё двигается и мерцает", "Навсегда твой — меняй фоны бесплатно"],
-          run: () => { if (spendLikes(sc.price)) { S.ownedScenes.push(sc.id); S.scene = sc.id; drawScene(true); setMood("sparkle", 2000);
+          run: () => { if (!sceneOwned(sc)&&!(sc.tier>glowTier(S.stars))&&(sc.gem?spend(sc.price):spendLikes(sc.price))) { S.ownedScenes.push(sc.id); S.scene = sc.id; save();syncNow(); drawScene(true); setMood("sparkle", 2000);
             zhora(ZH_SCENE[sc.id]); confetti(); haptic("success"); toast(`«${sc.name}» — навсегда твой фон`); redraw(); } } });
         break;
       }
@@ -3576,6 +3610,8 @@
   });
   // «✨ Сияние»: магазин и примерка (glow.js). Примерка — на копии сохранения; покупка — как другие покупки за 💎/❤️
   if (window.KlavaGlowShop) KlavaGlowShop.init({
+    backgrounds(t){targetTier=t;wtab="scenes";goTab("wardrobe");drawPanel();$("panel").scrollTop=0},
+    scene(id){$("scene").innerHTML=KS.svg(id||S.scene)},
     S: () => S, copy: copyS, optsOf, applyWear, wow, starCost, previewBuy, spend, spendLikes, save,
     saveNow: () => { save(); syncNow(); }, redraw, drawKlava, drawPanel, toast, haptic, confetti,
     mood: (m, ms) => setMood(m, ms), sfx: (n) => SND.sfx(n, { vol: 0.4 }),

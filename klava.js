@@ -1691,9 +1691,11 @@
     const power=(o.hairTune?.[1]||0)/100;
     const top=Math.max(-70,headDome(o).top+28);
     let g="";
-    for(let i=0;i<Math.ceil(51*power);i++){
-      const x=176+(i*267%432), y=top+20+((i*i*29+i*71+11)%119)+Math.abs(x-392)*.38;
-      g+=star4(x,y,(5+i%5*2.7)*(.72+power*.52),i%3?"#FFFFFF":"#FFED92",'stroke="#ac5789" stroke-opacity=".42" stroke-width="1.7"');
+    for(let i=0;i<Math.ceil(24*power);i++){
+      const x=164+(i*179+34)%455, y=top+22+((i*47)%96)+Math.abs(x-392)*.36;
+      const z=(i%3===0?25:i%3===1?16:10)*(.74+power*.45);
+      g+='<g>'+star4(x,y,z*1.42,"#ffedbe",'opacity=".39"')+star4(x,y,z,"#fffefa",'stroke="#ae6597" stroke-width="2"')
+        +'<circle cx="'+(x+z*.72)+'" cy="'+(y-z*.7)+'" r="'+z*.16+'" fill="#fff7ac"/><animate attributeName="opacity" values=".52;1;.7;.52" dur="'+(1.6+i%4*.45)+'s" begin="-'+i*.43+'s" repeatCount="indefinite"/></g>';
     }
     return g;
   }
