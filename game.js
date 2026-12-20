@@ -1082,9 +1082,9 @@
   let boutiqueGroup=0,boutiqueTheme=-1;
   function winterShop(){
     const G=window.KlavaGlow;
-    return '<div class="card"><b>❄️ Зимний бутик</b><div class="sub">Новая коллекция · примеряй бесплатно<br>'+fmt(S.likes)+' ❤️ · '+fmt(S.glitter)+' 💎</div>'+
+    return '<div class="card"><b>❄️ Зимний бутик</b><div class="sub">По 20 вещей в разделе · примеряй бесплатно<br>'+fmt(S.likes)+' ❤️ · '+fmt(S.glitter)+' 💎</div>'+
     '<div class="gl-secs">'+['Все разделы',...themes].map((t,i)=>`<button class="gl-sc${boutiqueTheme===i-1?' on':''}" data-act="winterTheme" data-v="${i-1}">${t}</button>`).join('')+'</div>'+
-    (boutiqueTheme>=0?'':'<div class="gl-secs">'+G.collections.map(([cat],i)=>`<button class="gl-sc${i===boutiqueGroup?' on':''}" data-act="winterGroup" data-v="${i}">${cat}</button>`).join('')+'</div>')+
+    (boutiqueTheme>=0?'':'<div class="gl-secs">'+G.collections.map(([cat],i)=>`<button class="gl-sc${i===boutiqueGroup?' on':''}" data-act="winterGroup" data-v="${i}">${cat}<small>${G.boutique.filter(x=>x.group===i).length}</small></button>`).join('')+'</div>')+
     ['glitter','likes'].filter(cur=>G.boutique.some(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur)).map(cur=>`<h4 style="margin:12px 0 6px">${cur==='likes'?'❤️ За лайки':'💎 Особая коллекция'}</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px">${G.boutique.filter(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur).map(x=>`<button class="wr-it" data-act="winterItem" data-v="${x.id}"><i class="wr-th">${KI.thumbHTML(x.id)}</i><span>${x.name}</span><b style="font-size:12px">${S.items.includes(x.id)?wornId(x.id)?'Снять':'Надеть':fmt(x.price)+(cur==='likes'?' ❤️':' 💎')}</b></button>`).join('')}</div>`).join('')+'</div>';
   }
   function winterItem(id){
