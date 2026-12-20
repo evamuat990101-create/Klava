@@ -261,8 +261,8 @@
   // Подарок к каждой покупке: +25% блёсток и по 10 ❤️ за каждую купленную 💎, но не больше 10 000 ❤️.
   // Тот же расчёт в bot/worker.js: бот пишет игроку, сколько пришло, и кладёт подарок в кнопку «Не пришло? Забрать».
   const BONUS = { gl: 0.25, h: 10, hMax: 10000 };
-  const bonusOf = (p,rate=BONUS.gl) => ({ gl: Math.round(p.gl * rate), h: Math.min(BONUS.hMax, p.gl * BONUS.h) });
-  const bonusLine = (b) => [b.gl ? `+${fmt(b.gl)} 💎` : "", b.h ? `+${fmt(b.h)} ❤️` : ""].filter(Boolean).join(" и ");
+  const bonusOf = (p,rate=BONUS.gl) => ({ gl: Math.round(p.gl * rate), h: Math.min(BONUS.hMax, p.gl * BONUS.h)*(rate===2?3:1), co:rate===2?p.gl:0 });
+  const bonusLine = (b) => [b.gl ? `+${fmt(b.gl)} 💎` : "", b.h ? `+${fmt(b.h)} ❤️` : "",b.co?`+${fmt(b.co)} 🪙`:""].filter(Boolean).join(" и ");
   // демо-топ (?test): по игроку каждой ступени «Сияния» — видно все три короны (★12 божественная, ★7 золотая, ★3 розовая)
   const DEMO_TOP = [
     ["Ангелина", 100, 12], ["Ксюша 🌸", 100, 7], ["Лерочка", 100, 3], ["Мила_М", 96, 0], ["Настя К.", 88, 0], ["Вика 💅", 81, 0],
@@ -1073,12 +1073,13 @@
   const WT_OLD = { clothes: "things", acc: "looks" };   // старые названия разделов → новые
   const WRU = WR && WR.ui;   // плитки вещей, разделы и карточки образов — общие с окном гардероба (wardrobe.js)
   let wcat = "all", wrShow = "";   // раздел «Моих вещей»; вещь из сундука, которую только что надели (покажем её плитку)
-  let boutiqueGroup=0;
+  let boutiqueGroup=0,boutiqueTheme=-1;
   function winterShop(){
     const G=window.KlavaGlow;
     return '<div class="card"><b>❄️ Зимний бутик</b><div class="sub">Примеряй бесплатно · '+fmt(S.likes)+' ❤️ · '+fmt(S.glitter)+' 💎</div>'+
-    '<div class="gl-secs">'+G.collections.map(([cat],i)=>`<button class="gl-sc${i===boutiqueGroup?' on':''}" data-act="winterGroup" data-v="${i}">${cat}</button>`).join('')+'</div>'+
-    ['likes','glitter'].map(cur=>`<h4 style="margin:12px 0 6px">${cur==='likes'?'❤️ За лайки':'💎 Особая коллекция'}</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px">${G.boutique.filter(x=>x.group===boutiqueGroup&&x.cur===cur).map(x=>`<button class="wr-it" data-act="winterItem" data-v="${x.id}"><i class="wr-th">${KI.thumbHTML(x.id)}</i><span>${x.name}</span><b style="font-size:12px">${S.items.includes(x.id)?wornId(x.id)?'Снять':'Надеть':fmt(x.price)+(cur==='likes'?' ❤️':' 💎')}</b></button>`).join('')}</div>`).join('')+'</div>';
+    '<div class="gl-secs">'+['Все разделы',...themes].map((t,i)=>`<button class="gl-sc${boutiqueTheme===i-1?' on':''}" data-act="winterTheme" data-v="${i-1}">${t}</button>`).join('')+'</div>'+
+    (boutiqueTheme>=0?'':'<div class="gl-secs">'+G.collections.map(([cat],i)=>`<button class="gl-sc${i===boutiqueGroup?' on':''}" data-act="winterGroup" data-v="${i}">${cat}</button>`).join('')+'</div>')+
+    (boutiqueTheme>=0?['likes']:['likes','glitter']).map(cur=>`<h4 style="margin:12px 0 6px">${cur==='likes'?'❤️ За лайки':'💎 Особая коллекция'}</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px">${G.boutique.filter(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur).map(x=>`<button class="wr-it" data-act="winterItem" data-v="${x.id}"><i class="wr-th">${KI.thumbHTML(x.id)}</i><span>${x.name}</span><b style="font-size:12px">${S.items.includes(x.id)?wornId(x.id)?'Снять':'Надеть':fmt(x.price)+(cur==='likes'?' ❤️':' 💎')}</b></button>`).join('')}</div>`).join('')+'</div>';
   }
   function winterItem(id){
     const x=KlavaGlow.boutique.find(x=>x.id===id);if(!x)return;
@@ -1722,8 +1723,8 @@
     offsetWinter=res.time-Math.floor(Date.now()/1000);eventStatus=res;
     return res;
   }
-  const banner=()=>promo()?'<div class="gift-note">💎 +200% в подарок · До 31 декабря, 00:00 Тбилиси<br>В три раза больше алмазов на каждый пакет</div>':'';
-  const BATTLE_CARD='<button class="ml-tab" data-act="snow"><i>⚔️</i><span><b>Битва образов</b><small>5 этапов · призы и зал славы</small></span></button>';
+  const banner=()=>promo()?'<div class="gift-note">💎 +200% к алмазам и сердечкам ❤️<br>🪙 Монеты для «Цветочного» по размеру пакета<br>До 31 декабря, 00:00 МСК</div>':'';
+  const BATTLE_CARD='<button class="ml-tab" data-act="snow"><i>⚔️</i><span><b>Битва образов</b><small>Старт 21 декабря в 00:00 по Москве · 5 этапов</small></span></button>';
   function battlePic(look){
     if(!look)return '';
     const opts=optsOf(lookState(look),{full:true,mood:'normal',hairTune:look.tone||[50,0]});
@@ -1744,7 +1745,7 @@
       if(!stageView||action==="open"){
         const status=await winterCall({action:"status"});
         if(status.disabled)return modal("<p>Битва пока недоступна</p>"+close);
-        if(status.stage<1)return modal('<b>⚔️ Битва образов</b><p>Старт 21 декабря в 00:00 по Тбилиси.</p>'+close);
+        if(status.stage<1)return modal('<b>⚔️ Битва образов</b><p>Старт 21 декабря в 00:00 по Москве.</p>'+close);
         stageView=Math.min(5,status.stage);
       }
       if(action==="stage")stageView=value;
@@ -1768,7 +1769,7 @@
         h+='<p>Заявка публикует образ, а в топ-10 — имя из рейтинга. Даже если ты скрыта в топе. До конца приёма заявку можно заменить.</p>'+button("snowDress",0,"👗 Гардероб")+" "+button("snowJoin",0,res.own?"Заменить текущим":"Участвовать");
         if(res.total!=null)h+='<p>Участников — '+res.total+'</p>';
       }
-      h+='<p>🥇 500 💎 · 🥈 300 💎 · 🥉 150 💎<br>4–10 места по 50 💎 · Остальным 500 ❤️</p><details><summary>Даты и правила</summary>'+themes.map((t,i)=>`<p>${21+i*2}–${22+i*2} декабря · ${t}</p>`).join("")+'Первый день — подача, второй — голосование. Смена в 00:00 по Тбилиси. До 10 разных образов, кроме своего. При равенстве выше более ранняя заявка. Итоги остаются под номером этапа.</details><p>'+close+'</p>';
+      h+='<p>🥇 500 💎 · 🥈 300 💎 · 🥉 150 💎<br>4–10 места по 50 💎 · Остальным 500 ❤️</p><details><summary>Даты и правила</summary>'+themes.map((t,i)=>`<p>${21+i*2}–${22+i*2} декабря · ${t}</p>`).join("")+'Первый день — подача, второй — голосование. Смена в 00:00 по Москве. До 10 разных образов, кроме своего. При равенстве выше более ранняя заявка. Итоги остаются под номером этапа.</details><p>'+close+'</p>';
       modal('<div style="text-align:center">'+h+'</div>');snowTick();
     }catch(e){toast("Не удалось связаться с битвой. Попробуй ещё раз")}finally{winterBusy=false}
   }
@@ -2166,7 +2167,7 @@
   let winterQuote=false;
   async function shop(need) {
     if(srvOn())try{await winterCall({action:"status"})}catch{
-      if(Date.now()>=Date.parse("2026-12-21T00:00:00+04:00")&&Date.now()<Date.parse("2026-12-31T00:00:00+04:00"))return toast("Не удалось проверить бонус. Открой пополнение ещё раз");
+      if(Date.now()>=Date.parse("2026-12-21T00:00:00+03:00")&&Date.now()<Date.parse("2026-12-31T00:00:00+03:00"))return toast("Не удалось проверить бонус. Открой пополнение ещё раз");
       eventStatus=null
     }
     winterQuote=promo();const rate=winterQuote?2:BONUS.gl;
@@ -2218,8 +2219,13 @@
     });
   }
   // b: 1 в записи покупки — подарок к ней уже выдан (кнопка бота «Не пришло? Забрать» его не повторит)
+  function flowerBonus(st,n){
+    if(!n)return;
+    if(!st.fl||typeof st.fl!=="object")st.fl=KF?KF.fix(null):{coins:30};
+    st.fl.coins=Math.max(0,Math.floor(Number(st.fl.coins)||0))+n;
+  }
   function grant(p, demo) {
-    const b = bonusOf(p);
+    const b = bonusOf(p,demo&&promo()?2:BONUS.gl);flowerBonus(S,b.co);
     S.glitter += p.gl + b.gl; S.likes += b.h; S.spent.stars += p.stars;
     if (!demo) { S.pays.push({ p: p.id, t: Date.now(), r: null, b: 1 }); S.pays = S.pays.slice(-100); }
     save(); syncNow();
@@ -2264,17 +2270,18 @@
     } else if (g.k === "p") {
       // подарок к покупке (bg 💎, bh ❤️) есть только в ссылках бота с 08.12.2026 — к старым покупкам его не добавляем
       const b = { gl: Math.max(0, Math.min(1e5, Math.floor(Number(g.bg) || 0))), h: Math.max(0, Math.min(1e6, Math.floor(Number(g.bh) || 0))) };
+      b.co=(g.bc===g.g && b.gl===g.g*2)?g.bc:0;
       const hasB = b.gl + b.h > 0;
       // эта покупка уже в игре? Сначала ищем по номеру (кнопку уже нажимали), потом — начисленную окном оплаты:
       // такую же без номера, ближайшую по времени (±30 мин). b: 1 в записи — подарок к ней уже выдан.
       let twin = S.pays.find((x) => x.r === g.r) || null;
       if (!twin && b.gl!==g.g*2) for (const x of S.pays) if (!x.r && x.p === g.p && Math.abs(x.t - g.t * 1000) < 30 * MIN && (!twin || Math.abs(x.t - g.t * 1000) < Math.abs(twin.t - g.t * 1000))) twin = x;
       if (twin && hasB && !twin.b) {   // блёстки пришли, а подарок нет (покупали или жали кнопку в старой версии игры) — отдаём подарок
-        twin.r = g.r; twin.b = 1; S.glitter += b.gl; S.likes += b.h;
+        twin.r = g.r; twin.b = 1; twin.bg=b.gl;twin.bh=b.h;twin.bc=b.co;flowerBonus(S,b.co); S.glitter += b.gl; S.likes += b.h;
         SND.sfx("tada"); confetti(50); toast(`🎁 Подарок за покупку: ${bonusLine(b)}`);
       } else if (twin || S.claimed.includes(id)) { if (twin) twin.r = g.r; toast("Эта покупка уже в игре ✅"); }
       else {
-        S.glitter += g.g + b.gl; S.likes += b.h; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r, b: hasB ? 1 : 0, bg:b.gl });
+        flowerBonus(S,b.co);S.glitter += g.g + b.gl; S.likes += b.h; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r, b: hasB ? 1 : 0, bg:b.gl,bh:b.h,bc:b.co });
         SND.sfx("kaching"); confetti(40); toast(`+${fmt(g.g)} 💎${hasB ? ` и 🎁 ${bonusLine(b)}` : ""}`);
       }
     } else if (g.k === "a" || g.k === "a2") {   // подарок от автора игры (/gift в боте); "a2" — с монетками для «Цветочного»
@@ -2405,6 +2412,7 @@
       }
     }
     // «Цветочный»: купленные улучшения — вместе; не открывала остров — он целиком из другой копии
+    const copiedFlower=!isObj(dst.fl)&&isObj(src.fl);
     if (isObj(src.fl)) {
       if (!isObj(dst.fl)) { dst.fl = JSON.parse(JSON.stringify(src.fl)); got.n++; }
       else {
@@ -2439,11 +2447,15 @@
       const twin = x.r != null
         ? pays.find((y) => isObj(y) && y.r === x.r) || pays.find((y) => isObj(y) && y.r == null && near(y))
         : pays.find((y) => isObj(y) && (y.r == null ? y.p === x.p && (Number(y.t) || 0) === t : near(y)));
-      const b = bonusOf(P[x.p]); if(x.bg===P[x.p].gl*2)b.gl=x.bg;
+      const b = bonusOf(P[x.p]); if(x.bg===P[x.p].gl*2){
+        b.gl=x.bg;
+        if(x.bh===3*b.h)b.h=x.bh;
+        if(x.bc===P[x.p].gl&&x.b&&!copiedFlower&&!twin?.b)flowerBonus(dst,x.bc);
+      }
       if (!twin) { pays.push(Object.assign({}, x)); got.n++; give(P[x.p].gl + (x.b ? b.gl : 0), x.b ? b.h : 0); }
       else {
         if (x.r != null && twin.r == null) twin.r = x.r;   // как в applyGift: теперь эта запись — с номером покупки
-        if (x.b && !twin.b) { twin.b = 1; got.n++; give(b.gl, b.h); }   // покупка есть в обеих копиях, а подарок к ней пришёл в другой
+        if (x.b && !twin.b) { twin.b = 1; twin.bg=x.bg;twin.bh=x.bh;twin.bc=x.bc;got.n++; give(b.gl, b.h); }   // покупка есть в обеих копиях, а подарок к ней пришёл в другой
       }
       if (x.r != null) claim("p:" + x.r);
     }
@@ -3357,6 +3369,7 @@
       case "snowPrize":return season("prize");
       case "snowVote":{const [ticket,p]=v.split(",").map(Number);return season("vote",ticket,p)}
       case "snowPage":return season("view",0,+v);
+      case "winterTheme":boutiqueTheme=+v;drawPanel();return;
       case "winterGroup":boutiqueGroup=+v;drawPanel();return;
       case "winterItem":return winterItem(v);
       case "wtab": wtab = WT_OLD[v] || v; SND.sfx("click", { vol: 0.3 }); drawPanel(); break;

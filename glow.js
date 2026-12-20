@@ -254,6 +254,72 @@
     const h=r.tint,l=h===44?23:56;
     return 'grayscale(1) sepia(1) saturate(3.1) hue-rotate('+(h-48)+'deg) brightness('+(l===23?.65:1.02)+')';
   }
+  const themes26=["Розовый гламур","Тёмная королева","Снежная принцесса","Роскошная жизнь","Королева Нового года"];
+  const series26=["Роза","Аметист","Иней","Шампань","Омела"];
+  const atelier=[];
+  const coord26=[
+    [[17,191,305,230],[322,190,301,242],[624,187,290,253],[914,198,299,228],[1215,188,305,240]],
+    [[11,530,315,254],[328,530,291,348],[619,530,298,348],[917,530,288,348],[1209,530,326,348]],
+    [[7,76,311,206],[331,58,275,206],[621,54,298,218],[930,69,284,199],[1225,78,303,198]],
+    [[82,352,163,285],[388,340,157,298],[675,341,186,296],[1000,340,142,294],[1276,342,198,292]],
+    [[25,681,268,314],[315,681,298,313],[626,681,281,304],[928,685,285,308],[1238,681,271,309]]
+  ];
+  const bases26=[
+   [104,15,117,118,131,40,34,122,21],
+   [157,14,160,159,68,162,31,167,20],
+   [106,156,113,119,169,163,35,123,22],
+   [108,13,116,29,131,40,32,168,109],
+   [158,105,161,112,169,42,36,125,110]
+  ];
+  const labels26=["Корсет","Юбка","Тиара","Серьги","Сумка","Топ","Блуза","Мини","Низ","Колье","Туфли","Чулки","Заколка","Куртка"];
+  for(let z=0;z<5;z++)for(let premium of [true,false])for(let k=0;k<14;k++){
+    const n=([157,113,120,171,166][k]||bases26[z][k-5]),src=BY["y"+String(n).padStart(3,"0")];
+    const group={top:1,bottom:2,coat:3,legs:4,shoes:5,bag:6,ears:7,neck:7,head:8,hacc:9}[src.slot];
+    const id=(premium?"ycat":"cat")+z+"x"+k;
+    const name=(k===2&&z===0?"Бант":labels26[k])+" · "+series26[z];
+    const it={...src,group,id,name,theme26:z,design26:k,source:src.id,cur:premium?"glitter":"likes",tier:premium?1:0,price:premium?(k<2?20:k<5||k===13?15:10):[1150,1350,950,400,700,790,880,980,990,450,800,390,330,1400][k]};
+    if(k<5){
+      const p=coord26[k][z],parts={},img={f:k<2?"klava-couture.png":"klava-jewels.png",W:1536,H:1024,parts};
+      const place=(w,y,h,c=392)=>[...p,c-w/2,y,w,h];
+      if(k===0){parts.up=place([749,711,738,738,720][z],905,425);parts.bk=parts.up;}
+      if(k===1){parts.bottom=place([748,728,768,714,760][z],1240,[550,1030,990,1100,1040][z]);parts.bk=parts.bottom;}
+      if(k===2){img.anchor=true;parts.head=place(360,-97,240);}
+      if(k===3){const w=p[2]*135/p[3];parts.ears=place(w,494,135,124);parts.pair=place(w,494,135,660);}
+      if(k===4)parts.bag=place(195,1580,210,662);
+      it.img=img;it.crop26=p;it.fx26=premium?'none':'hue-rotate('+[22,-38,-29,-19,21][z]+'deg) saturate(.84) brightness(1.05)';
+    }else{
+      const hue=[328,276,199,39,153][z]+(premium?0:16)+(k%3-1)*7;
+      const light=[1.02,.68,1.15,1.08,.86][z]*(premium?1:1.1);
+      it.fx26='grayscale(1) sepia(.82) saturate('+(premium?3.4:2.2)+') hue-rotate('+(hue-48)+'deg) brightness('+light+')';
+    }
+    BY[id]=it;atelier.push(it);
+    if(premium)DATA.push(it);else boutique.push(it);
+  }
+  function coutureThumb(it){
+    const [x,y,w,h]=it.crop26;
+    return '<svg style="width:100%;height:100%;filter:'+it.fx26+'" viewBox="'+[x,y,w,h].join(" ")+'"><image href="'+it.img.f+'" width="1536" height="1024"/></svg>';
+  }
+  let theme26=-1;
+  const velvet26=[
+    [[10,57,317,241],[328,38,299,272],[627,27,289,290],[919,28,291,282],[1212,29,314,278]],
+    [[4,371,323,227],[327,371,289,227],[616,371,308,230],[924,371,296,230],[1220,371,315,231]],
+    [[42,650,252,344],[348,650,244,344],[650,649,244,344],[942,649,245,344],[1248,649,241,344]]
+  ];
+  for(let z=0;z<5;z++)for(const premium of [true,false])for(let j=0;j<3;j++){
+    const key=(premium?"ycat":"cat")+z+"x",src=BY[key+[0,1,10][j]],k=14+j;
+    const p=velvet26[j][z],parts={},img={f:"klava-velvet.png",W:1536,H:1024,parts};
+    const shape=(w,y,h)=>[...p,392-w/2,y,w,h];
+    if(j===0)parts.up=parts.bk=shape([740,700,688,673,716][z],z===0?921:857,z===0?416:487);
+    if(j===1)parts.bottom=parts.bk=shape([700,610,694,664,692][z],1242,[505,518,494,535,510][z]);
+    if(j===2)parts.shoes=parts.bk=shape(467,2210,689);
+    const it={...src,img,crop26:p,id:key+k,design26:k,name:["Бюстье","Плиссе","Сапоги"][j]+" · "+series26[z],price:premium?[20,15,15][j]:[990,1050,890][j],fx26:BY[key+0].fx26};
+    BY[it.id]=it;atelier.push(it);if(premium)DATA.push(it);else boutique.push(it);
+  }
+  atelier.sort((a,b)=>a.theme26-b.theme26||[15,14,4,3,2,16,1,0].indexOf(b.design26)-[15,14,4,3,2,16,1,0].indexOf(a.design26));
+  function capsuleHTML(){
+    const chip=(z,t)=>'<button class="gl-sc'+(theme26===z?' on':'')+'" data-act="glCapsule26" data-v="'+z+'">'+t+'</button>';
+    return '<div class="gl-secs runway-chips">'+chip(-1,'Все вещи')+themes26.map((t,z)=>chip(z,t)).join('')+'</div>';
+  }
   const has = (id) => !!BY[id];
   const byId = (id) => BY[id];
   const ofTier = (t) => DATA.filter((r) => r.tier === t);
@@ -314,6 +380,7 @@
     if (own && own.parts.includes(name)) cut = cut == null ? own.y : Math.min(cut, own.y);
     preload(r.id);
     const art=anchored(r,piece(r,p,cut,HOLE[r.source||r.id] && HOLE[r.source||r.id][name]),ctx && ctx.dome,p[5],name);
+    if(r.fx26)return r.fx26==='none'?art:'<g style="filter:'+r.fx26+'">'+art+'</g>';
     return r.source?`<g style="filter:${winterFilter(r)}">${art}</g>`:art;
   }
   // что рисовать, когда klava.js просит вещь без части (обувь, низ, сумку, серьги, очки, шапку…)
@@ -394,7 +461,8 @@
   }
   // превью вещи для плиток: клетка общего атласа уровня (одна картинка на уровень — не грузим листы вещей)
   function thumbHTML(id, cls) {
-    if(BY[id]?.source)return `<div style="width:100%;height:100%;filter:${winterFilter(BY[id])}">${thumbHTML(BY[id].source,cls)}</div>`;
+    if(BY[id]?.crop26)return coutureThumb(BY[id]);
+    if(BY[id]?.source)return `<div style="width:100%;height:100%;filter:${BY[id].fx26||winterFilter(BY[id])}">${thumbHTML(BY[id].source,cls)}</div>`;
     const r = BY[id], A = r && ATLAS[r.tier]; if (!A || typeof r.th !== "number") return `<div class="glt${cls ? " " + cls : ""}"></div>`;   // клетки нет — пустое место, не чужая вещь
     if (r.img?.star!=null) {
       const t=r.img.star;
@@ -511,7 +579,7 @@
       before:api.optsOf(state,{full:false}),after:api.optsOf(state,{full:false,hairColor:c,hairTune:choice}),
       lines:["Цвет и блёстки останутся у тебя навсегда.","Меняй яркость и количество блёсток бесплатно."],run:take});
   }
-  window.KlavaGlow = { boutique, collections, isDye, dyes, migrateDyes, tune, TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.source||r.id]); }, ofTier, hairs, art, extra, covers, footOf, backs, backsBk, dome, hairX, thumbHTML, preload, all: () => DATA.slice() };
+  window.KlavaGlow = { atelier, boutique, collections, isDye, dyes, migrateDyes, tune, TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.source||r.id]); }, ofTier, hairs, art, extra, covers, footOf, backs, backsBk, dome, hairX, thumbHTML, preload, all: () => DATA.slice() };
 
   // ================= магазин «✨ Сияние» =================
   // Смотреть и примерять можно всё. Покупать — вещи своего уровня Сияния и ниже. Примерка — на КОПИИ сохранения:
@@ -596,6 +664,7 @@
     return `<button class="${cls}" data-act="glCard" data-v="${r.id}"><div class="gl-th">${thumbHTML(r.id)}</div><b class="gl-nm">${r.name}</b>${tagHTML(r)}</button>`;
   }
   function gridHTML() {
+    if(theme26>=0)return '<div class="gl-grid" id="glGrid">'+atelier.filter(r=>r.tier===1&&r.theme26===theme26).map(cardHTML).join("")+'</div>';
     const sec = curSec();
     return (sec === "hair" ? palette() : "") + `<div class="gl-grid" id="glGrid">${ofTier(tierSel).filter((r) => r.sec === sec).map(cardHTML).join("")}</div>`;
   }
@@ -605,15 +674,15 @@
     if (!on) { dyePage = groupFor(ST().pick.hairColor); on = true; document.body.classList.add("gl-on"); probeCrowns(); setTimeout(() => { if (on) api.drawKlava(); }, 0); }
     if (tryId) setTimeout(drawBar, 0);
     // лента разделов после перерисовки — на том же месте, и выбранный раздел виден (иначе «Причёски» уезжают за край)
-    const old = document.querySelector("#panel .gl-secs"), sx = old && chipT === tierSel ? old.scrollLeft : 0;
+    const old = document.querySelector(theme26>=0?"#panel .runway-chips":"#panel .gl-secs:not(.runway-chips)"), sx = old && chipT === tierSel ? old.scrollLeft : 0;
     chipT = tierSel;
     Promise.resolve().then(() => showChip(sx));
-    return `<div class="gl-shop t${tierSel}">${headHTML()}${tiersHTML()}${chipsHTML()}${gridHTML()}`
+    return `<div class="gl-shop t${tierSel}">${headHTML()}${tiersHTML()}${capsuleHTML()}${theme26<0?chipsHTML():""}${gridHTML()}`
       + `<div class="gl-foot">Примерка бесплатная: нажми на вещь — Клава покажет её на себе. Вещи остаются навсегда. Купленные цвета и блёстки остаются навсегда.</div></div>`;
   }
   let chipT = 0;
   function showChip(sx) {
-    const s = document.querySelector("#panel .gl-secs"), c = s && s.querySelector(".gl-sc.on"); if (!c) return;
+    const s = document.querySelector(theme26>=0?"#panel .runway-chips":"#panel .gl-secs:not(.runway-chips)"), c = s && s.querySelector(".gl-sc.on"); if (!c) return;
     s.scrollLeft = sx || 0;
     const a = s.getBoundingClientRect(), b = c.getBoundingClientRect();
     if (b.left < a.left + 6) s.scrollLeft += b.left - a.left - 14;
@@ -623,7 +692,7 @@
   // выбрали уровень или раздел — начало сетки на виду. На низком экране (320×568) панель под Клавой ~110 px, и сетка
   // под лентой разделов оставалась ниже края; прокрутили далеко вниз — сетка уехала вверх. Тогда лента разделов — к верху панели
   function showGrid() {
-    const p = document.getElementById("panel"), s = p && p.querySelector(".gl-secs"), g = document.querySelector("#panel .gl-dye") || document.getElementById("glGrid"); if (!s || !g) return;
+    const p = document.getElementById("panel"), s = p && p.querySelector(theme26>=0?".runway-chips":".gl-secs:not(.runway-chips)"), g = document.querySelector("#panel .gl-dye") || document.getElementById("glGrid"); if (!s || !g) return;
     const P = p.getBoundingClientRect(), G = g.getBoundingClientRect(), d = s.getBoundingClientRect().top - P.top - 4;
     if (G.top < P.top || G.top > P.bottom - 70) p.scrollTop += G.top < P.top ? d : Math.min(d, G.top - (P.bottom - 70));
   }
@@ -757,6 +826,7 @@
   function act(a, v) {
     if (!api) return false;
     switch (a) {
+      case "glCapsule26":endTry(false);theme26=+v;if(theme26>=0)tierSel=1;api.drawKlava();refresh();showGrid();return true;
       case "glPalette": {
         const page = Number(v); if(!Number.isInteger(page)||!groups[page])return true;
         if (on && curSec()==="hair" && dyePage!==page) { dyePage=page; dye=null; updateDye(); }
@@ -773,7 +843,7 @@
       }
       case "glPaint": confirmDye(); return true;
       case "glTier": {
-        const t = Number(v) || 1; if (t === tierSel) return true;
+        const t = Number(v) || 1; if (t === tierSel && theme26<0) return true;theme26=-1;
         endTry(false); tierSel = t; api.drawKlava(); api.sfx("click"); refresh(); showGrid(); return true;
       }
       case "glSec": endTry(false); secSel[tierSel] = v; api.drawKlava(); api.sfx("click"); refresh(); showGrid(); return true;
