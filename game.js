@@ -1390,6 +1390,8 @@
   // Каждое задание — один раз на игрока (отметка в S.tasks). Новое задание — ещё одна строка; id потом не менять.
   // tg: 1 — ссылка на Телеграм (бот): открываем внутри Телеграма, задание «Открой бота», а не «Подпишись»
   const TASKS = [
+    { id:"yt_MJ0XCGOrUvk", icon:"🎬", name:"Видео №1 на YouTube", about:"Поставить лайк, сделать репост, посмотреть 30 секунд.", url:"https://youtu.be/MJ0XCGOrUvk?si=o6TMBloD1BWLSuGo", gl:20, wait:30000 },
+    { id:"yt_ZAGKlc3OaU4", icon:"🎬", name:"Видео №2 на YouTube", about:"Поставить лайк, сделать репост, посмотреть 30 секунд.", url:"https://youtu.be/ZAGKlc3OaU4?si=RgiqWhZ8Qbvixxxo", gl:20, wait:30000 },
     { id: "zina_yt", icon: "🧟‍♀️", name: "Подпишись на «Зину»", about: "Мультсериал про Зину-зомби на YouTube",
       url: "https://www.youtube.com/channel/UCNMm36otIlcQpLs8Vh5JMXA?sub_confirmation=1", gl: 20 },
     // 19.12: ещё 8 подписок и 2 бота, по 10 💎
@@ -1407,33 +1409,50 @@
   const TASK_WAIT = 6000;   // «Забрать» — не раньше чем через 6 секунд после перехода на канал
   const taskSt = (id) => { if (!S.tasks || typeof S.tasks !== "object" || Array.isArray(S.tasks)) S.tasks = {}; const v = S.tasks[id]; return v && typeof v === "object" ? v : {}; };
   const tasksNew = () => TASKS.some((t) => !taskSt(t.id).o);   // есть задание, которое ещё не открывала, — точка на «Бонусах»
-  // все задания — одной карточкой: невыполненные сверху (в своём порядке), выполненные — вниз
+  const taskDelay = t => t.wait || TASK_WAIT;
+  const taskSeconds = (t,st) => Math.max(0, Math.ceil((Number(st.o)+taskDelay(t)-Date.now())/1000));
+  let taskTimer;
+  function updateTaskTimers(){
+    clearTimeout(taskTimer);
+    let pending=false;
+    document.querySelectorAll(".tasks [data-act=taskGet]").forEach(btn=>{
+      const t=TASKS.find(x=>x.id===btn.dataset.v);
+      if(!t)return;
+      const sec=taskSeconds(t,taskSt(t.id));
+      btn.disabled=sec>0;
+      btn.textContent=sec>0 ? sec+" с" : "Забрать";
+      if(sec>0)pending=true;
+    });
+    if(pending)taskTimer=setTimeout(updateTaskTimers,500);
+  }
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)updateTaskTimers()});
+  window.addEventListener("pageshow",updateTaskTimers);
   function taskCards() {
-    const left = TASKS.filter((t) => !taskSt(t.id).d), done = TASKS.length - left.length;
-    const rows = [...left, ...TASKS.filter((t) => taskSt(t.id).d)].map((t) => {
-      const st = taskSt(t.id), wait = st.o && !st.d && Date.now() - st.o < TASK_WAIT;
-      const btn = st.d ? `<button class="btn" disabled>✓ Готово</button>`
-        : st.o ? `<button class="btn ready" data-act="taskGet" data-v="${t.id}"${wait ? " disabled" : ""}>+${t.gl} 💎</button>`
-        : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">${t.tg ? "Открыть" : "Подписаться"}</button>`;
-      const sub = st.d ? (t.tg ? `Награда получена 💖` : `Спасибо за подписку! Награда получена 💖`)
-        : st.o ? `${t.tg ? "Заглянула в бота?" : "Подписалась?"} Забирай награду! Открыть ещё раз — нажми сюда`
-        : t.about;
-      return `<div class="row tk${st.d ? " done" : ""}" data-act="taskGo" data-v="${t.id}"><div class="tk-i">${t.icon}</div><div class="pn"><b>${t.name} — +${t.gl} 💎</b><div class="sub">${sub}</div></div>${btn}</div>`;
+    const left=TASKS.filter(t=>!taskSt(t.id).d), done=TASKS.filter(t=>taskSt(t.id).d);
+    const rows=left.map(t=>{
+      const st=taskSt(t.id),sec=st.o?taskSeconds(t,st):0;
+      const btn=st.o ? `<button class="btn ready" data-act="taskGet" data-v="${t.id}"${sec?" disabled":""}>${sec?sec+" с":"Забрать"}</button>`
+        : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">${t.wait?"Смотреть":t.tg?"Открыть":"Подписаться"}</button>`;
+      return `<div class="row tk" data-act="taskGo" data-v="${t.id}"><div class="tk-i">${t.icon}</div><div class="pn"><b>${t.name} · +${t.gl} 💎</b><div class="sub">${t.about}</div>${st.o?'<span class="tk-again">Открыть ещё раз ↗</span>':""}</div>${btn}</div>`;
     }).join("");
-    const sum = left.reduce((a, t) => a + t.gl, 0);
-    return `<div class="card tasks"><div class="tk-hd"><b>📋 Задания за 💎</b><span>${sum ? `каждое — один раз · ещё +${sum} 💎` : `все выполнены 💖`}</span></div>${rows}</div>`;
+    const sum=left.reduce((a,t)=>a+t.gl,0);
+    clearTimeout(taskTimer);
+    taskTimer=setTimeout(updateTaskTimers,0);
+    const expanded=document.querySelector(".tasks details[open]")?" open":"";
+    const history=done.length?`<details class="tk-history"${expanded}><summary>Выполненные задания (${done.length})</summary>${done.map(t=>`<div class="row tk done"><div class="tk-i">${t.icon}</div><div class="pn"><b>${t.name}</b><div class="sub">✓ Получено ${t.gl} 💎</div></div></div>`).join("")}</details>`:"";
+    return `<div class="card tasks"><div class="tk-hd"><b>📋 Задания за 💎</b><span>${sum?"Ещё +"+sum+" 💎":"Все выполнены 💖"}</span></div>${rows}${history}</div>`;
   }
   function taskGo(id) {
     const t = TASKS.find((x) => x.id === id); if (!t) return;
     SND.sfx("click", { vol: 0.35 });
     if (t.tg && TG && TG.openTelegramLink) TG.openTelegramLink(t.url); else if (TG && TG.openLink) TG.openLink(t.url); else window.open(t.url, "_blank");
     const st = taskSt(id);
-    if (!st.o && !st.d) { S.tasks[id] = { o: Date.now() }; save(); setTimeout(() => { drawPanel(); markDaily(); }, TASK_WAIT + 200); }
+    if (!st.o && !st.d) { S.tasks[id] = { o: Date.now() }; save(); }
     drawPanel(); markDaily();
   }
   function taskGet(id) {
     const t = TASKS.find((x) => x.id === id), st = taskSt(id);
-    if (!t || st.d || !st.o || Date.now() - st.o < TASK_WAIT) return;
+    if (!t || st.d || !st.o || Date.now() - st.o < taskDelay(t)) return;
     S.tasks[id] = { o: st.o, d: Date.now() }; S.glitter += t.gl;
     save(); syncNow();   // в телефон, облако и боту — сразу
     try { SND.sfx("sparkle"); haptic("success"); zhora("Блёстки! Блёстки!"); toast(`+${t.gl} 💎 · ${t.name}`); } catch (e) { }
@@ -1687,9 +1706,11 @@
   // Игра отправляет боту свой «вау» и ★ (с подписью Телеграма) и получает два топа по 50. Последний топ хранится
   // на телефоне, чтобы вкладка открывалась сразу; обновляем не чаще раза в 30 с.
   const TOP_KEY = "klava_top_v1", LIKES_SEEN = "klava_likes_seen";
+  const byRank=(a,b)=>(+b.s||0)-(+a.s||0)||(!+a.s && ((+b.w||0)-(+a.w||0)))||(+b.l||0)-(+a.l||0);
   let topData = null;
   try { topData = JSON.parse(localStorage.getItem(TOP_KEY) || "null"); } catch (e) { }
   if (!topData || !Array.isArray(topData.top)) topData = null;   // испорченная копия топа — просто загрузим заново
+  if(topData)topData.top.sort(byRank);
   let topAt = 0, topBusy = false, topErr = false;
   const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const scoreText = (stars, w) => stars ? "★" + stars : w + "%";
@@ -1707,6 +1728,7 @@
       .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then((j) => {
         if (!j || !Array.isArray(j.top)) throw new Error("bad top");   // ответ без списка — как нет связи, старый топ не трогаем
+        j.top.sort(byRank);
         topData = Object.assign(j, { at: Date.now() }); topAt = Date.now();
         try { localStorage.setItem(TOP_KEY, JSON.stringify(topData)); } catch (e) { }
         if (hide === 1) toast("Тебя больше не видно в топе 🙈");
@@ -1815,9 +1837,10 @@
   const sameLeague = (r,stars) => (+r.s > 0) === (+stars > 0);
   function leagues(rows,demo=false) {
     return [1,0].map(stars=>{
-      const group=rows.filter(r=>sameLeague(r,stars)).slice(0,50);
+      const group=rows.filter(r=>sameLeague(r,stars)).sort(byRank).slice(0,50);
       const title=stars?"✨ Сияющие":"🏆 Обычный топ";
       return `<section class="card league"><div class="row"><b class="pn">${title}</b><span class="sub">${group.length} из 50</span></div>`+
+        `<div class="sub">${stars?"Выше тот, у кого больше звёзд Сияния.":"Выше тот, у кого больше % ВАУ."} При равенстве побеждает Клава с большим числом лайков 💖</div>`+
         (group.map((r,i)=>topRow(r,i,demo)).join("")||'<div class="sub">Пока нет участников</div>')+'</section>';
     }).join("");
   }
@@ -1984,6 +2007,7 @@
     for (const x of lookList) if (x.k === k && x !== r) x.l = l;   // строка в списке для стрелок, если топ уже обновился
     if (!r || r.l === l) return;
     r.l = l;
+    topData.top.sort(byRank); lookList.sort(byRank);
     try { localStorage.setItem(TOP_KEY, JSON.stringify(topData)); } catch (e) { }
     if (tab === "top") drawPanel();
   }

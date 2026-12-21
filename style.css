@@ -1708,3 +1708,11 @@ body.gl-try .salon { visibility: hidden; }
 .dy-tabs button[data-v="1"][aria-pressed=true] {background:linear-gradient(110deg,#c51362,#8425c6,#3043c9)}
 
 .pearl{display:grid;grid-template-columns:78px minmax(0,1fr) 42px;align-items:center;font-weight:700;font-size:13px;text-align:left;gap:5px}.pearl input{width:100%;accent-color:#9627ad;height:34px;touch-action:none;cursor:pointer;min-width:0}.pearl output{text-align:right}
+
+.tk-history {border-top:1.5px dashed var(--line);margin-top:6px}
+.tk-history summary {cursor:pointer;padding:13px 6px 7px;color:var(--pink);font-size:14px;font-weight:800}
+.tk-again {font-size:12px;font-weight:700;color:var(--pink)}
+.tasks .row.tk.done {opacity:1;cursor:default}
+.tasks .row.tk .pn {min-width:0;overflow-wrap:anywhere}
+.tasks .row.tk .btn:disabled {pointer-events:auto}
+@media(max-width:360px){.tasks .tk-i{display:none}.tasks .row.tk .btn{padding:6px;font-size:12px}}
