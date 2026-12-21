@@ -622,7 +622,7 @@
   }
   const stageOf = (w) => w >= 80 ? 3 : w >= 40 ? 2 : w >= 10 ? 1 : 0;
   // номера надетых вещей → сами вещи для рисунка
-  function wearOf(w) { const W = {}; if (KI && w) for (const k in w) { const it = KI.byId(w[k]); if (it) W[it.slot] = it; } return W; }
+  function wearOf(w) { const W = {}; if (KI && w) for (const k in w) { if(w[k]==="ynt204")continue; const it = KI.byId(w[k]); if (it) W[it.slot] = it; } return W; }
   function klavaOpts(extra) { return optsOf(S, Object.assign({ mood }, extra || {})); }
   // Волосы из сериала и голливудская улыбка — картинки внутри рисунка, а новая картинка появляется не в тот же миг.
   // Поэтому новый рисунок сначала лежит невидимым поверх старого и сменяет его, когда картинки готовы: Клава не мигает.
@@ -1124,9 +1124,9 @@
   let archiveView=false;
   const retired=id=>!!window.KlavaGlow?.archived?.(id);
   function panelThings() {
-    const haveArchive=S.items.some(retired);
+    const haveArchive=S.items.some(id=>id!=="ynt204"&&retired(id));
     if(!haveArchive)archiveView=false;
-    const list = WRU && KI ? WRU.mineOf(S.items.filter(id=>retired(id)===archiveView)) : [], n = WRU ? WRU.countOf(list) : { all: 0 };
+    const list = WRU && KI ? WRU.mineOf(S.items.filter(id=>id!=="ynt204"&&retired(id)===archiveView)) : [], n = WRU ? WRU.countOf(list) : { all: 0 };
     if (wcat !== "all" && wcat !== "outfits" && !n[wcat]) wcat = "all";
     const cats = (WRU ? WRU.CATS : [["all", "✨", "Всё"], ["outfits", "🧥", "Наряды"]]).filter(([k]) => k === "all" || k === "outfits" || n[k]);
     let h = (haveArchive?`<button class="btn mini" style="margin:5px 0" data-act="wrArchive">${archiveView?"← К моим вещам":"Архив покупок · "+S.items.filter(retired).length}</button>`:"")+`<div class="wr-bar"><div class="wr-tools"><button class="btn mini" data-act="wrUndress">🧺 Раздеть</button>
@@ -1305,7 +1305,7 @@
     save();
   }
   function wrRandom() {
-    const ids = WRU ? WRU.randomPick(S.items.filter(id=>retired(id)===archiveView)) : [];
+    const ids = WRU ? WRU.randomPick(S.items.filter(id=>id!=="ynt204"&&retired(id)===archiveView)) : [];
     if (!ids.length) { toast("Сначала открой сундук 🎁"); haptic("error"); return; }
     S.wear = {}; for (const id of ids) applyWear(S, id, true);
     SND.sfx("magic"); haptic("light"); wrSync(); setMood("sparkle", 1200); save();
@@ -2679,7 +2679,7 @@
     return "hoodie_dirty";
   }
   // надеть вещь (on=true — только надеть, иначе надеть/снять). Возвращает true, если теперь надета.
-  function applyWear(st, id, on) {
+  function applyWear(st, id, on) { if(id==="ynt204")return false;
     const it = KI && KI.byId(id); if (!it || !st.items.includes(id)) return false;
     const W = st.wear;
     if (W[it.slot] === id && !on) { delete W[it.slot]; return false; }
