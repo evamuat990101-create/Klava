@@ -1376,6 +1376,7 @@
   const coursesOn = () => tab === "earn" && etab === "courses";   // «Курсы» сейчас на экране
   const etabDot = (k) => k !== etab && (k === "courses" ? rafNew() : !loginInfo().claimed || tasksNew());
   function panelEarn() {
+    questList();
     const h = `<div class="subtabs two">${ETABS.map(([k, i, n]) => `<button class="${etab === k ? "on" : ""}${etabDot(k) ? " dot" : ""}" data-act="etab" data-v="${k}"><i>${i}</i>${n}</button>`).join("")}</div>`;
     if (etab === "courses") return h + panelAbout();
     return h + `<div class="card"><div class="row" data-act="daily"><div class="pn"><b>🎁 Награда за вход</b><div class="sub" id="dailySub"></div></div>
@@ -1406,6 +1407,69 @@
     { id: "bot_pozdrav", icon: "🎅", name: "Бот «Мультик-поздравление»", about: "Мультик с именем и фото ребёнка: Дед Мороз, Снегурочка, Клава", url: "https://t.me/multik_pozdrav_bot", gl: 10, tg: 1 },
     { id: "bot_nehumi", icon: "🤫", name: "Игра «НЕ ШУМИ!»", about: "Хоррор в Телеграме: крадись по заброшкам и не шуми — монстр всё слышит", url: "https://t.me/NeHumi_bot", gl: 10, tg: 1 },
   ];
+  const builtins=TASKS.slice(), taskEndpoint=BOT_API+'/tasks', taskBusy=new Set();
+  let questLoading=false, questSeen='', questTime=0;
+  async function questFetch(data) {
+    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
+    try{
+      const r=await fetch(taskEndpoint,{signal:ctl.signal,...(data?{method:"POST",keepalive:true,body:JSON.stringify({...data,d:TG.initData})}:{})});
+      if(!r.ok)throw Error(String(r.status));
+      return await r.json();
+    }finally{clearTimeout(timer)}
+  }
+  async function questList(force=false){
+    if(questLoading||(!force&&Date.now()-questTime<15000))return;
+    questLoading=true;questTime=Date.now();
+    try{
+      const j=await questFetch();
+      if(!Array.isArray(j.tasks))return;
+      const fresh=j.tasks.filter(t=>t&&Number.isSafeInteger(t.id)&&Number.isInteger(t.gl)&&t.gl>0&&t.gl<=10000&&Number.isInteger(t.wait)&&t.wait>=1000&&t.wait<=86400000&&typeof t.url==='string'&&/^https:\/\//i.test(t.url)&&typeof t.name==='string'&&typeof t.about==='string'&&typeof t.rev==='string');
+      const key=JSON.stringify(fresh);
+      if(key===questSeen)return;
+      questSeen=key;
+      const remote=fresh.map(t=>({...t,num:t.id,id:'botq_'+t.id,icon:'🎯',tg:/^https:\/\/t\.me\//i.test(t.url)}));
+      TASKS.splice(0,TASKS.length,...remote,...builtins);
+      if(tab==='earn'&&etab==='bonus')drawPanel();
+      markDaily();
+    }catch(e){/* retain the built-in list and the last successful response */}
+    finally{questLoading=false}
+  }
+  async function questAction(t,op){
+    const id=t.id;
+    if(taskBusy.has(id)||taskSt(id).d)return;
+    if(!TG?.initData){toast('Открой игру через Telegram');return}
+    taskBusy.add(id);
+    const k='klava_claim_'+(TG.initDataUnsafe?.user?.id||'local')+'_'+id;
+    try{
+      let token='';
+      if(op==='claim'){
+        try{token=localStorage.getItem(k)||''}catch{}
+        if(!token){
+          token=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+          try{localStorage.setItem(k,token)}catch{}
+        }
+      }
+      const j=await questFetch({id:t.num,rev:t.rev,op,token});
+      if(taskSt(id).d)return;
+      if(j.error==='changed'){toast('Задание изменилось. Обновляю список');questList(true);return}
+      if(j.error==='open'){delete S.tasks[id];save();toast('Открой задание ещё раз');return}
+      if(j.done){
+        const paid=op==='claim'&&Number.isInteger(j.gl)&&j.gl>0&&j.gl<=10000?j.gl:0;
+        S.tasks[id]={o:taskSt(id).o||Date.now(),d:Date.now(),amount:paid||null};
+        S.glitter+=paid;save();syncNow();
+        try{localStorage.removeItem(k)}catch{}
+        if(paid){SND.sfx('sparkle');haptic('success');toast('+'+paid+' 💎 · '+t.name)}
+        else toast('Награда уже получена');
+        redraw();return;
+      }
+      if(!Number.isFinite(j.remaining))throw Error();
+      S.tasks[id]={o:Date.now()-t.wait+Math.max(0,j.remaining)};save();
+    }catch(e){toast('Нет ответа от бота. Попробуй ещё раз')}
+    finally{taskBusy.delete(id);if(tab==='earn'&&etab==='bonus')drawPanel();markDaily()}
+  }
+  window.addEventListener('pageshow',()=>questList());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)questList()});
+  setInterval(()=>{if(!document.hidden&&tab==='earn'&&etab==='bonus')questList()},30000);
   const TASK_WAIT = 6000;   // «Забрать» — не раньше чем через 6 секунд после перехода на канал
   const taskSt = (id) => { if (!S.tasks || typeof S.tasks !== "object" || Array.isArray(S.tasks)) S.tasks = {}; const v = S.tasks[id]; return v && typeof v === "object" ? v : {}; };
   const tasksNew = () => TASKS.some((t) => !taskSt(t.id).o);   // есть задание, которое ещё не открывала, — точка на «Бонусах»
@@ -1432,27 +1496,30 @@
     const rows=left.map(t=>{
       const st=taskSt(t.id),sec=st.o?taskSeconds(t,st):0;
       const btn=st.o ? `<button class="btn ready" data-act="taskGet" data-v="${t.id}"${sec?" disabled":""}>${sec?sec+" с":"Забрать"}</button>`
-        : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">${t.wait?"Смотреть":t.tg?"Открыть":"Подписаться"}</button>`;
-      return `<div class="row tk" data-act="taskGo" data-v="${t.id}"><div class="tk-i">${t.icon}</div><div class="pn"><b>${t.name} · +${t.gl} 💎</b><div class="sub">${t.about}</div>${st.o?'<span class="tk-again">Открыть ещё раз ↗</span>':""}</div>${btn}</div>`;
+        : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">${t.num?"Открыть":t.wait?"Смотреть":t.tg?"Открыть":"Подписаться"}</button>`;
+      return `<div class="row tk" data-act="taskGo" data-v="${t.id}"><div class="tk-i">${t.icon}</div><div class="pn"><b>${esc(t.name)} · +${t.gl} 💎</b><div class="sub">${esc(t.about)}</div>${st.o?'<span class="tk-again">Открыть ещё раз ↗</span>':""}</div>${btn}</div>`;
     }).join("");
     const sum=left.reduce((a,t)=>a+t.gl,0);
     clearTimeout(taskTimer);
     taskTimer=setTimeout(updateTaskTimers,0);
     const expanded=document.querySelector(".tasks details[open]")?" open":"";
-    const history=done.length?`<details class="tk-history"${expanded}><summary>Выполненные задания (${done.length})</summary>${done.map(t=>`<div class="row tk done"><div class="tk-i">${t.icon}</div><div class="pn"><b>${t.name}</b><div class="sub">✓ Получено ${t.gl} 💎</div></div></div>`).join("")}</details>`:"";
+    const history=done.length?`<details class="tk-history"${expanded}><summary>Выполненные задания (${done.length})</summary>${done.map(t=>`<div class="row tk done"><div class="tk-i">${t.icon}</div><div class="pn"><b>${esc(t.name)}</b><div class="sub">✓ ${t.num&&!taskSt(t.id).amount?"Награда получена":"Получено "+(taskSt(t.id).amount||t.gl)+" 💎"}</div></div></div>`).join("")}</details>`:"";
     return `<div class="card tasks"><div class="tk-hd"><b>📋 Задания за 💎</b><span>${sum?"Ещё +"+sum+" 💎":"Все выполнены 💖"}</span></div>${rows}${history}</div>`;
   }
   function taskGo(id) {
     const t = TASKS.find((x) => x.id === id); if (!t) return;
     SND.sfx("click", { vol: 0.35 });
+    if(t.num){if(!TG?.initData){toast("Открой игру через Telegram");return}if(!taskSt(id).o)questAction(t,"open")}
     if (t.tg && TG && TG.openTelegramLink) TG.openTelegramLink(t.url); else if (TG && TG.openLink) TG.openLink(t.url); else window.open(t.url, "_blank");
     const st = taskSt(id);
+    if(t.num)return;
     if (!st.o && !st.d) { S.tasks[id] = { o: Date.now() }; save(); }
     drawPanel(); markDaily();
   }
   function taskGet(id) {
     const t = TASKS.find((x) => x.id === id), st = taskSt(id);
     if (!t || st.d || !st.o || Date.now() - st.o < taskDelay(t)) return;
+    if(t.num)return questAction(t,"claim");
     S.tasks[id] = { o: st.o, d: Date.now() }; S.glitter += t.gl;
     save(); syncNow();   // в телефон, облако и боту — сразу
     try { SND.sfx("sparkle"); haptic("success"); zhora("Блёстки! Блёстки!"); toast(`+${t.gl} 💎 · ${t.name}`); } catch (e) { }
@@ -3647,6 +3714,7 @@
   });
   drawSound();
   initTG();
+  questList();
   // имена в рамках топа меряем заново, когда догрузился шрифт и когда меняется ширина экрана
   const refit = () => { if (tab === "top") fitNames($("panel")); if (lookOn()) fitNames($("modal")); };
   try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit); } catch (e) { }
