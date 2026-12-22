@@ -487,6 +487,15 @@
     st.likes = Math.max(0, Number(st.likes) || 0); st.glitter = Math.max(0, Number(st.glitter) || 0);
     // гардероб: вещи только добавляются (номера не выбрасываем, даже незнакомые — вдруг каталог не загрузился)
     st.items = Array.isArray(st.items) ? [...new Set(st.items.filter((x) => typeof x === "string"))] : [];
+    // First ★20 release shifted the royal sets by one group. Preserve the original
+    // entry too, since that ID also denoted an archived dress before ★20.
+    for (const tier of [1,2,3]) {
+      const prefix='lx'+tier+'x', shifted=prefix+'1x49', original=prefix+'0x49', hair=prefix+'13x49';
+      if (!st.items.includes(shifted) || st.items.includes(original) || !st.ownedBeauty.includes('bHair:'+hair)) continue;
+      st.items.push(original);
+      if (st.wear?.dress===shifted) st.wear.dress=original;
+      if (Array.isArray(st.myLooks)) for (const look of st.myLooks) if (look?.w?.dress===shifted) look.w.dress=original;
+    }
     st.looks = Array.isArray(st.looks) ? st.looks : [];
     st.wear = st.wear && typeof st.wear === "object" && !Array.isArray(st.wear) ? st.wear : {};
     for (const k in st.wear) {   // надето только своё и только на своё место; платье не носят поверх верха и низа
