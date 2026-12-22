@@ -1,0 +1,28 @@
+.tg-diamond{--a:#fff7c8;--b:#a5eaff;--g:#d095fe;--o:#ab6631}
+.tg-diamond .tg-nf:before,.gl-head.t4,.gl-tp.tp4{background:linear-gradient(115deg,#fff5bd,#fac8fa,#fff,#b1f6ff,#fff5bd);background-size:230% 100%;animation:m20wave 4s linear infinite alternate}
+.tg-diamond .tg-nf:after{content:"✦";font:900 19px/17px Mont;color:#dc861f;text-shadow:1px 1px white}
+.m20c{width:43px;height:auto;filter:drop-shadow(0 1px 1px #ae61cd80)}
+.tg-cr .m20c{position:absolute;width:40px;left:-4px;bottom:0}
+.tl-cr .m20c{display:block;width:58px}
+.m20lead{position:absolute;bottom:-7px;left:-5px;color:#362032;background:linear-gradient(#fff8cd,#ffbc31);white-space:nowrap;border:1.6px solid #643723;border-radius:6px;font:900 9px/12px Mont;padding:0 3px;box-shadow:0 1px 0 white,0 0 7px #ffc342}
+.tl-cr .m20lead{font:900 12px/16px Mont}
+.top:has(.m20lead){padding-block:9px;background:linear-gradient(105deg,#fff1b9,transparent 88%)}
+.m20stage .tl-kl>svg{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 15px #ffd15c)}
+.m20dust{animation:m20dust 2s ease-in-out infinite alternate}
+.m20fx20{animation-duration:2.7s}.m20fx21{animation-duration:1.4s}.m20fx22{animation-duration:.85s}.m20fx23{animation-duration:3.3s}.m20fx24{animation-duration:1.8s}
+@keyframes m20dust{from{opacity:.32;transform:translateY(0)}to{opacity:1;transform:translateY(-5%)}}
+@keyframes m20wave{to{background-position:100% 0}}
+.gl-tp.tp4{grid-column:1/-1;min-height:43px;border-color:#995727}
+.gl-tp.tp4 span{flex-direction:row;align-items:center;gap:10px}
+.gl-tp.tp4 .m20c{width:40px}
+.gl-tp.tp4.on{box-shadow:0 0 0 2px #ed9c23}
+.m20hero{background:radial-gradient(ellipse at top,#68467c,#271b33);color:#fff3c4;text-align:center;border-radius:19px;padding:13px 6px;margin-bottom:9px;border:2px solid #dfb572;font-size:13px}
+.m20hero strong{font:900 19px Mont;letter-spacing:2px}
+.m20hero button{margin:5px 2px 0;vertical-align:middle;font:700 12px Fira;border:1px solid #efca8a;color:#fffbe9;border-radius:14px;padding:7px 11px;background:#513555}
+.m20hero button.stone{padding:0;width:28px;height:28px;border:2px solid white;margin:7px 4px}
+.m20hero button.stone.selected{box-shadow:0 0 0 3px #ffb435}
+.gl-shop.t4 .gl-card{border-color:#d6b781}
+.gl-shop.t4 .gl-card.try{border-color:#f64b97}
+.gl-shop.t4 .gl-th{background:linear-gradient(145deg,#ffefcf,#fff9fa 52%,#eedbff)}
+.gl-shop.t4 .gl-secs .on{background:#402849;color:#ffe7aa}
+@media(prefers-reduced-motion:reduce){.m20dust,.tg-diamond .tg-nf:before,.gl-head.t4,.gl-tp.tp4{animation:none}}

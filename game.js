@@ -4,6 +4,7 @@
 // Пока PAY_LINKS пустой или открыт ?test — оплата демо, звёзды не списываются.
 // Игра не ходит ни на какой свой сервер: оплата, подарки и сохранения идут через сам Телеграм.
 (function () {
+  if (!window.Maison || !window.KlavaGlowShop || window.KlavaGlow?.tierOf?.(20)!==4) { window.__bad?.(); return; }
   const A = window.KlavaArt;
   // звуки и голоса (sound.js); если файла нет — игра просто молчит
   const SND = window.KlavaSound || { sfx() { }, voice() { return 0; }, pick() { }, seq() { }, loop() { }, setMuted() { }, isMuted: () => true };
@@ -594,14 +595,14 @@
     return h ? `${h} ч ${m} мин` : m ? `${m} мин` : "меньше минуты";
   }
 
-  const starTitle = (n) => n >= 20 ? "Икона стиля" : n >= 10 ? "Звезда Мальдив" : n >= 5 ? "Звезда Москвы" : n >= 1 ? "Звезда района" : "";
+  const starTitle = (n) => n >= 20 ? "Богиня Сияния" : n >= 10 ? "Звезда Мальдив" : n >= 5 ? "Звезда Москвы" : n >= 1 ? "Звезда района" : "";
   // ступени «Сияния» (★), как на образце №11: корона и рамка имени в топе. ★1–4 — розовое, ★5–9 — золотое,
   // ★10 и выше — божественное (корона с крыльями). Пороги — как у титулов starTitle (5 и 10)
   const GLOW_TIERS = [null,
     { id: "pink", name: "Розовое сияние" },
     { id: "gold", name: "Золотое сияние" },
-    { id: "purple", name: "Божественное сияние" }];
-  const glowTier = (s) => { s = Math.floor(+s || 0); return s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0; };
+    { id: "purple", name: "Божественное сияние" },{id:"diamond", name:"Божественная роскошь"}];
+  const glowTier = (s) => { s = Math.floor(+s || 0); return s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0; };
 
   // ---------------- отрисовка Клавы ----------------
   // параметры рисунка для любого состояния: настоящего (S) или примерки перед покупкой
@@ -1338,16 +1339,16 @@
   }
   // фоны сцены — за ❤️, навсегда
   const KS = window.KlavaScenes;
-  const sceneOwned = (sc) => !sc.price || S.ownedScenes.includes(sc.id);
+  const sceneOwned = (sc) => sc.id==="m20sc10"?S.stars>=20:!sc.price || S.ownedScenes.includes(sc.id);
   let targetTier=0;
   function panelScenes() {
     let h = `<div class="hint">Куда отправить Клаву? Фоны навсегда · за ❤️ или 100 💎 за «Новогодний салют».</div><div class="scenes">`;
-    for (const sc of KS.LIST.slice().sort((a,b)=>targetTier?Number(b.tier===targetTier)-Number(a.tier===targetTier):0)) {
+    for (const sc of KS.LIST.filter(x=>x.id!=="m20sc10"||S.stars>=20).slice().sort((a,b)=>targetTier?Number(b.tier===targetTier)-Number(a.tier===targetTier):0)) {
       const on = S.scene === sc.id, owned = sceneOwned(sc);
       h += `<div class="scn ${on ? "on" : ""}"><div class="scn-th">${KS.svg(sc.id, { still: true })}</div>
         <b>${sc.name}</b><div class="sub">${sc.desc}</div>
         ${on ? `<span class="tag">✓ сейчас</span>` : owned ? `<button class="btn mini" data-act="scene" data-v="${sc.id}">Выбрать</button>`
-          : sc.tier>glowTier(S.stars)?`<span class="tag">🔒 ★${[0,1,5,10][sc.tier]}</span>`: `<button class="btn mini ${(sc.gem?S.glitter:S.likes) >= sc.price ? "ready" : ""}" data-act="buyScene" data-v="${sc.id}">${fmt(sc.price)} ${sc.gem?"💎":"❤️"}</button>`}</div>`;
+          : sc.tier>glowTier(S.stars)?`<span class="tag">🔒 ★${[0,1,5,10,20][sc.tier]}</span>`: `<button class="btn mini ${(sc.gem?S.glitter:S.likes) >= sc.price ? "ready" : ""}" data-act="buyScene" data-v="${sc.id}">${fmt(sc.price)} ${sc.gem?"💎":"❤️"}</button>`}</div>`;
     }
     return h + `</div>`;
   }
@@ -1942,7 +1943,7 @@
   const topPlace = (i) => (i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1);
   // ★-игрок: корона его ступени (вырезана из образца №11) с местом на значке (1–3 — медаль),
   // имя — в рамке-«пилюле» с украшением на конце (сердечко · золотое сердечко · крыло). Имя целиком, без «…» — fitNames
-  const topCrown = (i, t, cls) => `<span class="${cls}"><img src="assets/crown_${t.id}.webp" alt="" draggable="false"><i class="${i < 3 ? "md" : ""}">${topPlace(i)}</i></span>`;
+  const topCrown = (i, t, cls, row) => `<span class="${cls}">${t.id==="diamond"?Maison.crown("",row.me?S.m20stone:row.stone):`<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}${i===0?'<b class="m20lead">ТОП 1</b>':`<i class="${i < 3 ? "md" : ""}">${topPlace(i)}</i>`}</span>`;
   const topFrame = (name, you) => `<span class="tg-nf"><span class="tg-nm">${esc(name)}</span>${you ? `<em class="tg-you">ты</em>` : ""}</span>`;
   // строка топа; demo — демо-топ в ?test (в строках без ★ — номер, как раньше; имя «Ты» уже своё). Без ★ — точно как раньше
   function topRow(r, i, demo) {
@@ -1950,7 +1951,7 @@
     const act = r.k ? ` data-act="topLook" data-v="${esc(r.k)}"` : "";
     const tail = `${+r.l ? `<span class="lk">💖${fmt(+r.l)}</span>` : ""}<span class="w">${scoreText(r.s, r.w)}</span>${r.k ? `<span class="go">›</span>` : ""}`;
     if (!t) return `<${tag} class="top ${r.me ? "me" : ""}"${act}><span class="n">${demo ? i + 1 : topPlace(i)}</span><span class="who">${esc(r.n)}${r.me && !demo ? " · ты" : ""}</span>${tail}</${tag}>`;
-    return `<${tag} class="top tg tg-${t.id} ${r.me ? "me" : ""}"${act}>${topCrown(i, t, "n tg-cr")}<span class="who tg-nw">${topFrame(r.n, r.me && !demo)}</span>${tail}</${tag}>`;
+    return `<${tag} class="top tg tg-${t.id} ${r.me ? "me" : ""}"${act}>${topCrown(i, t, "n tg-cr",r)}<span class="who tg-nw">${topFrame(r.n, r.me && !demo)}</span>${tail}</${tag}>`;
   }
   // имя в рамке — целиком: кегль 14 → 11 px (в окне игрока 19 → 15), не влезло — в две строки поровну; многоточия нет.
   // Измерения и правки — пачками по всему списку (сброс → замер → кегль → перенос → выравнивание строк)
@@ -2033,7 +2034,7 @@
   let lookFull = false;
   try { lookFull = localStorage.getItem("klava_look_full") === "1"; } catch (e) { }
   function lookPic(st) {
-    try { return `<div class="tl-stage${lookFull ? " full" : ""}">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { mood: "normal", live: true, full: lookFull }))}</div>`
+    try { return `<div class="tl-stage${st.stars>=20?" m20stage":""}${lookFull ? " full" : ""}">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { mood: "normal", live: true, full: lookFull }))}</div>`
       + `<button class="tl-zoom" data-act="lookZoom">${lookFull ? "🔍 Крупно" : "👗 Во весь рост"}</button></div>`; }
     catch (e) { console.warn("look", e); return lookNote("Не получилось нарисовать эту Клаву 🙈"); }
   }
@@ -2101,13 +2102,14 @@
       ? `<button class="tl-arr l" data-act="lookGo" data-v="${esc(list[(i + n - 1) % n].k)}" aria-label="Предыдущий игрок">‹</button>`
         + `<button class="tl-arr r" data-act="lookGo" data-v="${esc(list[(i + 1) % n].k)}" aria-label="Следующий игрок">›</button>` : "";
     const sc = +r.s || 0, sheet = lookOn() && $("modal").firstElementChild;
-    sig = r.k + "|" + sig + (lookFull ? "|full" : "");
+    sig = r.k + "|" + i + "|" + sc + "|" + sig + (lookFull ? "|full" : "");
     if (sheet && sig === lookSig && sheet.querySelector(".tl-foot")) { sheet.querySelector(".tl-foot").innerHTML = foot; return; }   // та же Клава — только кнопка
     lookSig = sig;
     const t = GLOW_TIERS[glowTier(sc)];   // ★-игрок: большая корона, имя в рамке и название ступени
     const rank = list.slice(0,i).filter(x=>sameLeague(x,r.s)).length;
+    if(sc>=20&&!r.me){const head=lookCache.get(r.k)?.look?.wear?.head; if(/^ym20queen[0-4]$/.test(head))r.stone=Number(head.slice(-1))}
     const head = t
-      ? `<div class="tl-h tg tg-${t.id}">${topCrown(rank, t, "tl-cr")}<span class="tg-nw">${topFrame(r.n, r.me)}</span></div>`
+      ? `<div class="tl-h tg tg-${t.id}">${topCrown(rank, t, "tl-cr",r)}<span class="tg-nw">${topFrame(r.n, r.me)}</span></div>`
       : `<div class="tl-h"><span class="tl-n">${topPlace(rank)}</span><b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>`;
     const html = `<div class="tl">
       ${head}
@@ -2224,6 +2226,7 @@
     markDaily();   // «Бонусы»: награда за вход и розыгрыш — сразу, не ждать полсекунды
   }
   function redraw() {
+    Maison.gift(S);
     save();
     for (const f of [drawKlava, drawHud, drawSalon, drawPanel, markWardrobe, drawCareBadge, () => { if (KH && KH.isOpen()) KH.refresh(); }, () => { if (WR && WR.isOpen()) WR.refresh(); }, () => { if (C2 && C2.isOpen()) C2.refresh(); }, () => { if (KC && KC.isOpen()) KC.refresh(); }, () => { if (KF && KF.isOpen()) KF.refresh(); }]) { try { f(); } catch (e) { console.error(e); } }
   }
@@ -2774,6 +2777,7 @@
     const it = KI && KI.byId(id); if (!it || !st.items.includes(id)) return false;
     const W = st.wear;
     if (W[it.slot] === id && !on) { delete W[it.slot]; return false; }
+    if(it.maison&&it.parts){Maison.equip(st,it);if(st===S)drawScene(true);return true}
     if(it.royal){
       st.wear={dress:id}; st.pick.bHair=it.coif; st.pick.acc={}; st.pick.hairColor="#FF8CC4";
       st.scene=it.bg;
