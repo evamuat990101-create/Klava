@@ -856,7 +856,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   const ownedR = (r) => (r.sec === "hair" ? (ST().ownedBeauty || []).includes("bHair:" + r.hair) : (ST().items || []).includes(r.id));
   const wornR = (r) => (r.sec === "hair" ? ST().pick.bHair === r.hair : !!ST().wear && ST().wear[r.slot] === r.id);
   const curSym = (r) => (r.cur === "likes" ? "❤️" : "💎");
-  const priceTxt = (r) => `${fmt(r.price)} ${curSym(r)}`;
+  const cost24=r=>r.bonus24&&ownedR(BY[r.bonus24])?r.price-BY[r.bonus24].price:r.price;
+  const priceTxt = (r) => `${fmt(cost24(r))} ${curSym(r)}`;
   // лицо и голова — примерка крупным планом (бюст), остальное — в полный рост
   const BUST = { head: 1, hacc: 1, jewel: 1, eyes: 1, hair: 1 };
 
@@ -1097,9 +1098,9 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     const hair = r.sec === "hair";
     api.previewBuy({
       title: "✨ СИЯНИЕ", cls: bust ? "glw" : "full glw", cur: L ? "likes" : undefined,   // glw — на низком экране Клавы «до/после» ниже (style.css)
-      before: api.optsOf(S, v), after: api.optsOf(tryState(r), Object.assign({}, v, { mood: "happy" })), cost: r.price,
+      before: api.optsOf(S, v), after: api.optsOf(tryState(r), Object.assign({}, v, { mood: "happy" })), cost: cost24(r),
       lines: [`<b>«${r.name}»</b> · ${SEC[r.sec].i} ${SEC[r.sec].n} · ${TIERS[r.tier].lab}`,
-        r.maison&&r.parts?"Платье, обувь, сумка и украшения можно носить отдельно."+(r.royal?" Также входят причёска и фон.":""):r.royal?"В комплекте платье, причёска с украшением и фон. При надевании фон меняется автоматически.":r.covers && r.covers.length ? "Образ целиком: надевается сразу, снимает верх и низ" : "",
+        r.key24&&r.royal?"Цельный образ, отдельная корона и фон. При надевании фон меняется автоматически.":r.bonus24?"Цельный образ. Отдельно получишь вещь «"+BY[r.bonus24].name+"».":r.maison&&r.parts?"Платье, обувь, сумка и украшения можно носить отдельно."+(r.royal?" Также входят причёска и фон.":""):r.royal?"В комплекте платье, причёска с украшением и фон. При надевании фон меняется автоматически.":r.covers && r.covers.length ? "Образ целиком: надевается сразу, снимает верх и низ" : "",
         hair ? "Примерка оттенка бесплатна. Окрашивание оплачивается отдельно." : "",
         hair ? "Твоё навсегда — в Салоне → «Бьюти-процедуры» → «Причёски»" : "Твоё навсегда — в Гардеробе → «Мои вещи»"],
       run: () => {
@@ -1107,9 +1108,9 @@ const archived=id=>!!BY[id]&&!hasArt(id);
         if (ownedR(x)) return;   // уже куплено (двойное нажатие, вторая вкладка) — второй раз не списываем
         if(x.hidden||!Maison.available(x))return api.toast("Витрина обновилась");
         if (myTier() < x.tier) return barAct("lock");
-        if (L ? !api.spendLikes(x.price) : !api.spend(x.price)) return;
+        if (L ? !api.spendLikes(x.price) : !api.spend(cost24(x))) return;
         if (hair) { S2.ownedBeauty.push("bHair:" + x.hair); S2.pick.bHair = x.hair; }
-        else { if (!S2.items.includes(x.id)) S2.items.push(x.id); api.applyWear(S2, x.id, true); }
+        else { if (!S2.items.includes(x.id)) S2.items.push(x.id); if(x.bonus24&&!S2.items.includes(x.bonus24))S2.items.push(x.bonus24); api.applyWear(S2, x.id, true); }
         tryId = "";
         api.saveNow();   // потратили валюту — сразу в сохранение и боту
         endTry(false);

@@ -2007,7 +2007,8 @@
     if (GL && W.coat) g.push(GL.art(W.coat, { part: "up" }));
     if (W.bag && IT) g.push(IT.art(W.bag, { full })); else if (GL && !W.hideLookBag) g.push(GL.extra(W, "bag", gc));
     const held = GL && full ? (W.hand ? GL.art(W.hand, gc) : GL.extra(W, "hand", gc)) : "";   // кисть ниже пояса: по пояс не видно
-    if (held) g.push(held + handOver());   // в руках (Сияние): игрушка, телефон…
+    const wand24=full&&!o.backBody&&(W.hand?.key24?held:!W.hand&&W.dress?.key24?.startsWith("d16_")?GL.art(Maison.all["yk24p16_"+W.dress.i],gc):"");
+    if (held&&!wand24) g.push(held + handOver());   // в руках (Сияние): игрушка, телефон…
     if (o.overBody) g.push(o.overBody);   // поверх одежды, под волосами (фартук цветочницы)
     if (HX && HX.over) g.push(HX.over(hc, hd, hl));
     if (W.neck && IT) g.push(IT.art(W.neck, { full })); else { if (o.neck) g.push(necklace(o.neck)); if (GL) g.push(GL.extra(W, "neck", gc)); }
@@ -2106,8 +2107,9 @@
     if (X.fx === "zzz") g.push(careZzz());   // спит: «Zz» поверх волос и шляпок
     // live — главная Клава на экране: моргает сама, каждый раз в своём ритме (иногда дважды подряд); уставшая моргает медленно (и не дважды)
     const slow = !!(CR && CR.tired);
-    const live = o.live ? ` class="kl-live${!slow && Math.random() < 0.3 ? " kl-2" : ""}${slow ? " kl-slow" : ""}" style="--bl:${(3.6 + Math.random() * 2.4).toFixed(2)}s;--bd:-${(Math.random() * 3).toFixed(2)}s"` : "";
-    return retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone);
+    if(wand24)g.push(wand24+handOver());
+    const live = o.live ? ` class="kl-live${!slow && Math.random() < 0.3 ? " kl-2" : ""}${slow ? " kl-slow" : ""}" style="${W.dress?.key24&&W.dress.royal?"overflow:visible;":""}--bl:${(3.6 + Math.random() * 2.4).toFixed(2)}s;--bd:-${(Math.random() * 3).toFixed(2)}s"` : "";
+    return retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}${!live&&W.dress?.key24&&W.dress.royal?' style="overflow:visible"':""}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone);
   }
   const VIEW = "-110 -170 1004 1490";
   const AURA_DEFS = `<defs><radialGradient id="aura"><stop offset="0" stop-color="#FFE9A8" stop-opacity="0.95"/><stop offset="0.6" stop-color="#FFD1EA" stop-opacity="0.5"/><stop offset="1" stop-color="#FFD1EA" stop-opacity="0"/></radialGradient></defs>`;
