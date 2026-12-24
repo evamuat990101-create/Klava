@@ -1423,6 +1423,10 @@
   // Каждое задание — один раз на игрока (отметка в S.tasks). Новое задание — ещё одна строка; id потом не менять.
   // tg: 1 — ссылка на Телеграм (бот): открываем внутри Телеграма, задание «Открой бота», а не «Подпишись»
   const TASKS = [
+    // 24.12: ролик Зины «Мармеладка» на трёх площадках; look: 1 — кнопка «Смотреть»
+    { id: "yt_BC8mpl5q4yw", icon: "🎬", name: "Видео №3 на YouTube", about: "Поставить лайк, сделать репост и посмотреть 30 секунд.", url: "https://www.youtube.com/shorts/BC8mpl5q4yw", gl: 10, look: 1 },
+    { id: "ig_DhVh5buvRzt", icon: "📸", name: "Видео в Instagram", about: "Поставить лайк, сделать репост и посмотреть 30 секунд.", url: "https://www.instagram.com/reel/DhVh5buvRzt/", gl: 10, look: 1 },
+    { id: "tt_7722893833024982292", icon: "🎵", name: "Видео в TikTok", about: "Поставить лайк, сделать репост и посмотреть 30 секунд.", url: "https://www.tiktok.com/@zinazombie/video/7722893833024982292", gl: 10, look: 1 },
     { id:"yt_MJ0XCGOrUvk", icon:"🎬", name:"Видео №1 на YouTube", about:"Поставить лайк, сделать репост, посмотреть 30 секунд.", url:"https://youtu.be/MJ0XCGOrUvk?si=o6TMBloD1BWLSuGo", gl:20, look:1 },
     { id:"yt_ZAGKlc3OaU4", icon:"🎬", name:"Видео №2 на YouTube", about:"Поставить лайк, сделать репост, посмотреть 30 секунд.", url:"https://youtu.be/ZAGKlc3OaU4?si=RgiqWhZ8Qbvixxxo", gl:20, look:1 },
     { id: "zina_yt", icon: "🧟‍♀️", name: "Подпишись на «Зину»", about: "Мультсериал про Зину-зомби на YouTube",
@@ -1532,7 +1536,7 @@
       const st=taskSt(t.id),sec=st.o?taskSeconds(t,st):0;
       const btn=st.o ? `<button class="btn ready" data-act="taskGet" data-v="${t.id}"${sec?" disabled":""}>${taskBtn(sec)}</button>`
         : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">${t.num||t.tg?"Открыть":t.look?"Смотреть":"Подписаться"}</button>`;
-      return `<div class="row tk" data-act="taskGo" data-v="${t.id}"><div class="tk-i">${t.icon}</div><div class="pn"><b>${esc(t.name)} · +${t.gl} 💎</b><div class="sub">${esc(t.about)}</div>${st.o?'<span class="tk-again">Открыть ещё раз ↗</span>':""}</div>${btn}</div>`;
+      return `<div class="row tk" data-act="taskGo" data-v="${t.id}"><div class="tk-i">${t.icon}</div><div class="pn"><b>${esc(t.name)} · +${t.gl}&nbsp;💎</b><div class="sub">${esc(t.about)}</div>${st.o?'<span class="tk-again">Открыть ещё раз ↗</span>':""}</div>${btn}</div>`;
     }).join("");
     const sum=left.reduce((a,t)=>a+t.gl,0);
     clearTimeout(taskTimer);
