@@ -1281,7 +1281,7 @@
     return imgCache[src];
   }
   async function inlineImages(svg) {
-    const srcs = [...new Set([...svg.matchAll(/href="(assets\/[^"]+)"/g)].map((m) => m[1]))];
+    const srcs = [...new Set([...svg.matchAll(/href="((?!data:|blob:|https?:|#)[^"]+\.(?:webp|png|jpe?g))"/g)].map((m) => m[1]))];   // все картинки: и assets/, и листы «Сияния» рядом с index.html
     for (const s of srcs) { try { const d = await dataUrl(s + "?v=" + VER); svg = svg.split(`href="${s}"`).join(`href="${d}"`); } catch (e) { } }
     return svg;
   }

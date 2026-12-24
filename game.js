@@ -502,7 +502,8 @@
       const it = KI && KI.byId(st.wear[k]);
       if (!st.items.includes(st.wear[k]) || (it && it.slot !== k)) delete st.wear[k];
     }
-    if (st.wear.dress) { delete st.wear.top; delete st.wear.bottom; }
+    fixHalves(st.wear);
+    if (st.sep !== undefined && (!st.sep || typeof st.sep !== "object" || Array.isArray(st.sep))) delete st.sep;   // 24.12: прежние верх и низ (applyWear)
     // «Мои образы»: только целые записи, без повторов id; доступно ли то, что в образе, проверяется, когда его надевают (fitLook)
     const mlIds = new Set();
     st.myLooks = (Array.isArray(st.myLooks) ? st.myLooks : []).filter((L) => L && typeof L === "object" && typeof L.id === "string" && L.id
@@ -1159,7 +1160,12 @@
   // верха или платья из сундука; цвет надетого — бесплатно (10 цветов)
   const outOwned = (o) => (o.price ? S.ownedOutfits.includes(o.id) : wow() >= o.wow);
   const outOn = (o) => S.pick.outfit === o.id && !S.wear.top && !S.wear.dress;
-  function putOutfit(st, v) { st.pick.outfit = v; delete st.wear.top; delete st.wear.dress; if (DRESSY.includes(v)) delete st.wear.bottom; }
+  function putOutfit(st, v) {
+    const had = st.wear.dress; sepKeep(st);
+    st.pick.outfit = v; delete st.wear.top; delete st.wear.dress;
+    if (DRESSY.includes(v)) delete st.wear.bottom;
+    else if (had && !st.wear.bottom) { const own = sepBack(st, "bottom"); if (own) st.wear.bottom = own; }   // сняли образ — вернулся свой низ
+  }
   function outfitsHTML() {
     return `<div class="hint">Одежда на вау не влияет — только на красоту. Наряды из новых серий появятся здесь на 48 часов.</div>
       <div id="wrColors">${colorsHTML()}</div><div class="wr-grid wr-in">${OUTFITS.map(outTile).join("")}</div>`;
@@ -1401,8 +1407,8 @@
   // Каждое задание — один раз на игрока (отметка в S.tasks). Новое задание — ещё одна строка; id потом не менять.
   // tg: 1 — ссылка на Телеграм (бот): открываем внутри Телеграма, задание «Открой бота», а не «Подпишись»
   const TASKS = [
-    { id:"yt_MJ0XCGOrUvk", icon:"🎬", name:"Видео №1 на YouTube", about:"Поставить лайк, сделать репост, посмотреть 30 секунд.", url:"https://youtu.be/MJ0XCGOrUvk?si=o6TMBloD1BWLSuGo", gl:20, wait:30000 },
-    { id:"yt_ZAGKlc3OaU4", icon:"🎬", name:"Видео №2 на YouTube", about:"Поставить лайк, сделать репост, посмотреть 30 секунд.", url:"https://youtu.be/ZAGKlc3OaU4?si=RgiqWhZ8Qbvixxxo", gl:20, wait:30000 },
+    { id:"yt_MJ0XCGOrUvk", icon:"🎬", name:"Видео №1 на YouTube", about:"Поставить лайк, сделать репост, посмотреть 30 секунд.", url:"https://youtu.be/MJ0XCGOrUvk?si=o6TMBloD1BWLSuGo", gl:20, look:1 },
+    { id:"yt_ZAGKlc3OaU4", icon:"🎬", name:"Видео №2 на YouTube", about:"Поставить лайк, сделать репост, посмотреть 30 секунд.", url:"https://youtu.be/ZAGKlc3OaU4?si=RgiqWhZ8Qbvixxxo", gl:20, look:1 },
     { id: "zina_yt", icon: "🧟‍♀️", name: "Подпишись на «Зину»", about: "Мультсериал про Зину-зомби на YouTube",
       url: "https://www.youtube.com/channel/UCNMm36otIlcQpLs8Vh5JMXA?sub_confirmation=1", gl: 20 },
     // 19.12: ещё 8 подписок и 2 бота, по 10 💎
@@ -1480,11 +1486,14 @@
   window.addEventListener('pageshow',()=>questList());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)questList()});
   setInterval(()=>{if(!document.hidden&&tab==='earn'&&etab==='bonus')questList()},30000);
-  const TASK_WAIT = 6000;   // «Забрать» — не раньше чем через 6 секунд после перехода на канал
+  const TASK_WAIT = 60000;   // проверка — ровно минута, потом «Забрать»; выполненное задание исчезает (с 24.12 одинаково для всех)
   const taskSt = (id) => { if (!S.tasks || typeof S.tasks !== "object" || Array.isArray(S.tasks)) S.tasks = {}; const v = S.tasks[id]; return v && typeof v === "object" ? v : {}; };
-  const tasksNew = () => TASKS.some((t) => !taskSt(t.id).o);   // есть задание, которое ещё не открывала, — точка на «Бонусах»
-  const taskDelay = t => t.wait || TASK_WAIT;
-  const taskSeconds = (t,st) => Math.max(0, Math.ceil((Number(st.o)+taskDelay(t)-Date.now())/1000));
+  // точка на «Бонусах»: есть задание, которое ещё не открывала, или награда, которую пора забрать
+  const tasksNew = () => TASKS.some((t) => { const st = taskSt(t.id); return !st.d && (!st.o || !taskSeconds(t, st)); });
+  const taskDelay = t => t.num ? t.wait : TASK_WAIT;   // у заданий из бота минуту считает сервер
+  // часы на телефоне перевели назад — ждём не дольше обычной проверки
+  const taskSeconds = (t,st) => { if (+st.o > Date.now()) st.o = Date.now(); return Math.max(0, Math.ceil((Number(st.o)+taskDelay(t)-Date.now())/1000)); };
+  const taskBtn = sec => sec > 0 ? "Проверка " + sec + " с" : "Забрать";
   let taskTimer;
   function updateTaskTimers(){
     clearTimeout(taskTimer);
@@ -1494,7 +1503,7 @@
       if(!t)return;
       const sec=taskSeconds(t,taskSt(t.id));
       btn.disabled=sec>0;
-      btn.textContent=sec>0 ? sec+" с" : "Забрать";
+      btn.textContent=taskBtn(sec);
       if(sec>0)pending=true;
     });
     if(pending)taskTimer=setTimeout(updateTaskTimers,500);
@@ -1502,19 +1511,17 @@
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)updateTaskTimers()});
   window.addEventListener("pageshow",updateTaskTimers);
   function taskCards() {
-    const left=TASKS.filter(t=>!taskSt(t.id).d), done=TASKS.filter(t=>taskSt(t.id).d);
+    const left=TASKS.filter(t=>!taskSt(t.id).d);   // выполненные исчезают совсем (отметка о награде остаётся в S.tasks)
     const rows=left.map(t=>{
       const st=taskSt(t.id),sec=st.o?taskSeconds(t,st):0;
-      const btn=st.o ? `<button class="btn ready" data-act="taskGet" data-v="${t.id}"${sec?" disabled":""}>${sec?sec+" с":"Забрать"}</button>`
-        : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">${t.num?"Открыть":t.wait?"Смотреть":t.tg?"Открыть":"Подписаться"}</button>`;
+      const btn=st.o ? `<button class="btn ready" data-act="taskGet" data-v="${t.id}"${sec?" disabled":""}>${taskBtn(sec)}</button>`
+        : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">${t.num||t.tg?"Открыть":t.look?"Смотреть":"Подписаться"}</button>`;
       return `<div class="row tk" data-act="taskGo" data-v="${t.id}"><div class="tk-i">${t.icon}</div><div class="pn"><b>${esc(t.name)} · +${t.gl} 💎</b><div class="sub">${esc(t.about)}</div>${st.o?'<span class="tk-again">Открыть ещё раз ↗</span>':""}</div>${btn}</div>`;
     }).join("");
     const sum=left.reduce((a,t)=>a+t.gl,0);
     clearTimeout(taskTimer);
     taskTimer=setTimeout(updateTaskTimers,0);
-    const expanded=document.querySelector(".tasks details[open]")?" open":"";
-    const history=done.length?`<details class="tk-history"${expanded}><summary>Выполненные задания (${done.length})</summary>${done.map(t=>`<div class="row tk done"><div class="tk-i">${t.icon}</div><div class="pn"><b>${esc(t.name)}</b><div class="sub">✓ ${t.num&&!taskSt(t.id).amount?"Награда получена":"Получено "+(taskSt(t.id).amount||t.gl)+" 💎"}</div></div></div>`).join("")}</details>`:"";
-    return `<div class="card tasks"><div class="tk-hd"><b>📋 Задания за 💎</b><span>${sum?"Ещё +"+sum+" 💎":"Все выполнены 💖"}</span></div>${rows}${history}</div>`;
+    return `<div class="card tasks"><div class="tk-hd"><b>📋 Задания за 💎</b><span>${sum?"Ещё +"+sum+" 💎":"Все выполнены 💖"}</span></div>${left.length?'<div class="sub">Проверка идёт минуту, потом забирай награду.</div>':'<div class="sub">Новые задания появятся здесь.</div>'}${rows}</div>`;
   }
   function taskGo(id) {
     const t = TASKS.find((x) => x.id === id); if (!t) return;
@@ -1528,7 +1535,7 @@
   }
   function taskGet(id) {
     const t = TASKS.find((x) => x.id === id), st = taskSt(id);
-    if (!t || st.d || !st.o || Date.now() - st.o < taskDelay(t)) return;
+    if (!t || st.d || !st.o || taskSeconds(t, st) > 0) return;
     if(t.num)return questAction(t,"claim");
     S.tasks[id] = { o: st.o, d: Date.now() }; S.glitter += t.gl;
     save(); syncNow();   // в телефон, облако и боту — сразу
@@ -1755,7 +1762,7 @@
       const best = (S.games[g.id] || {}).best;
       const fresh = g.isNew && !(S.games[g.id] || {}).plays;
       h += `<div class="gcard" data-act="play" data-v="${g.id}">${fresh ? `<span class="new">NEW</span>` : ""}<div class="gi">${g.icon}</div><b>${g.name}</b><div class="sub">${g.desc}</div>
-        <div class="gm">до ${g.max} ❤️${best ? ` · рекорд ${best}` : ""}</div>
+        <div class="gm">${best ? `рекорд ${fmt(best)} ❤️` : "без лимита ❤️"}</div>
         <button class="btn ready" data-act="play" data-v="${g.id}">▶ Играть</button></div>`;
     }
     return h + `</div>`;
@@ -1763,7 +1770,7 @@
   // игра закончилась: лайки сразу в копилку, счётчик «добежит», когда игрок вернётся к Клаве
   function gameEnd(id, hearts) {
     const g = KG.LIST.find((x) => x.id === id);
-    const got = Math.max(0, Math.min(g.max, Math.round(hearts || 0)));
+    const got = Math.max(0, Math.round(+hearts || 0));   // без потолка: всё, что заработала, — её (с 24.12)
     const old = (S.games[id] || {}).best || 0;
     S.games[id] = { best: Math.max(old, got), plays: ((S.games[id] || {}).plays || 0) + 1 };
     S.likes += got; save();
@@ -1771,7 +1778,7 @@
     const record = got > old && old > 0;
     SND.sfx(got >= g.max * 0.5 ? "fanfare" : got > 0 ? "coins" : "sad_trombone", { vol: 0.5 });
     if (record) SND.voice("k_record", 0.7);
-    return { got, best: Math.max(old, got), record, max: g.max };
+    return { got, best: Math.max(old, got), record };
   }
   function gameClosed(got) {
     SND.sfx("whoosh", { vol: 0.4 });
@@ -1780,8 +1787,9 @@
   }
 
   // ---------------- настоящий топ ----------------
-  // Игра отправляет боту свой «вау» и ★ (с подписью Телеграма) и получает два топа по 50. Последний топ хранится
+  // Игра отправляет боту свой «вау» и ★ (с подписью Телеграма) и получает два топа по 100 (с 24.12). Последний топ хранится
   // на телефоне, чтобы вкладка открывалась сразу; обновляем не чаще раза в 30 с.
+  const TOP_SIZE = 100;
   const TOP_KEY = "klava_top_v1", LIKES_SEEN = "klava_likes_seen";
   const byRank=(a,b)=>(+b.s||0)-(+a.s||0)||(!+a.s && ((+b.w||0)-(+a.w||0)))||(+b.l||0)-(+a.l||0);
   let topData = null;
@@ -1914,9 +1922,9 @@
   const sameLeague = (r,stars) => (+r.s > 0) === (+stars > 0);
   function leagues(rows,demo=false) {
     return [1,0].map(stars=>{
-      const group=rows.filter(r=>sameLeague(r,stars)).sort(byRank).slice(0,50);
+      const group=rows.filter(r=>sameLeague(r,stars)).sort(byRank).slice(0,TOP_SIZE);
       const title=stars?"✨ Сияющие":"🏆 Обычный топ";
-      return `<section class="card league"><div class="row"><b class="pn">${title}</b><span class="sub">${group.length} из 50</span></div>`+
+      return `<section class="card league"><div class="row"><b class="pn">${title}</b><span class="sub">${group.length} из ${TOP_SIZE}</span></div>`+
         `<div class="sub">${stars?"Выше тот, у кого больше звёзд Сияния.":"Выше тот, у кого больше % ВАУ."} При равенстве побеждает Клава с большим числом лайков 💖</div>`+
         (group.map((r,i)=>topRow(r,i,demo)).join("")||'<div class="sub">Пока нет участников</div>')+'</section>';
     }).join("");
@@ -1941,8 +1949,8 @@
       h += `<div class="card"><div class="row"><div class="pn"><b>Тебя не видно в топе</b><div class="sub">Другие игроки не видят твоё имя, счёт и Клаву.</div></div><button class="btn mini" data-act="topHide" data-v="0">Показать меня</button></div></div>`;
     } else {
       if (!d.top.some((r) => r.me)) {
-        const own=d.top.filter(r=>sameLeague(r,S.stars)), last=own[49];
-        if(last) h += `<div class="card"><div class="sub">Ты пока вне своей первой полусотни. У тебя ${scoreText(S.stars,wow())}, у 50-го места — ${scoreText(last.s,last.w)}.</div></div>`;
+        const own=d.top.filter(r=>sameLeague(r,S.stars)), last=own[TOP_SIZE-1];
+        if(last) h += `<div class="card"><div class="sub">Ты пока вне первой сотни. У тебя ${scoreText(S.stars,wow())}, у ${TOP_SIZE}-го места — ${scoreText(last.s,last.w)}.</div></div>`;
       }
       if (+me.l) h += `<div class="card"><b>💖 Твою Клаву лайкнули: ${fmt(+me.l)}</b><div class="sub">Лайки ставят игроки, которые смотрят топ.</div></div>`;
       h += `<div class="card"><div class="row"><div class="pn"><b>В топе видно твоё имя и твою Клаву</b><div class="sub">Имя и первую букву фамилии из Телеграма. Клаву — картинкой, как аватарку.</div></div><button class="btn mini" data-act="topHide" data-v="1">Скрыть меня</button></div></div>`;
@@ -2781,11 +2789,18 @@
     for (const id of ["leather", "blazer", "sweater", "hoodie"]) { const o = OUTFITS.find((x) => x.id === id); if (o.price ? st.ownedOutfits.includes(id) : wowOf(st) >= o.wow) return id; }
     return "hoodie_dirty";
   }
+  const HALF = { top: "bottom", bottom: "top" };
   // надеть вещь (on=true — только надеть, иначе надеть/снять). Возвращает true, если теперь надета.
   function applyWear(st, id, on) { if(id==="ynt204")return false;
     const it = KI && KI.byId(id); if (!it || !st.items.includes(id)) return false;
     const W = st.wear;
-    if (W[it.slot] === id && !on) { delete W[it.slot]; return false; }
+    if (W[it.slot] === id && !on) {
+      delete W[it.slot];
+      if (it.slot === "dress") for (const s in HALF) { const own = !W[s] && sepBack(st, s); if (own) W[s] = own; }   // сняла образ — вернулось то, что было до него
+      if (it.slot === "top" && W.coat && isLook(W.dress)) delete W.coat;   // под курткой снова открылся верх образа, а поверх образа её не носят
+      return false;
+    }
+    sepKeep(st);
     if(it.maison&&it.parts){Maison.equip(st,it);if(st===S)drawScene(true);return true}
     if(it.royal){
       st.wear={dress:id}; st.pick.bHair=it.coif; st.pick.acc={}; st.pick.hairColor="#FF8CC4";
@@ -2797,16 +2812,46 @@
     }
     W[it.slot] = id;
     // образ из «✨ Сияния» снимает ещё и то, что нарисовано на его картинке (covers: верхняя одежда, обувь, чулки, сумка)
-    if (it.slot === "dress") { delete W.top; delete W.bottom; for (const s of it.covers || []) if (s !== "dress") delete W[s]; }
-    if (it.slot === "top" || it.slot === "bottom") delete W.dress;
-    else if (W.dress && W.dress !== id && lookCovers(KI.byId(W.dress), it.slot)) delete W.dress;   // надела то, что нарисовано на образе, — образ снимается
+    if (it.slot === "dress") { delete W.top; delete W.bottom; if (isLook(id)) delete W.coat; for (const s of it.covers || []) if (s !== "dress") { delete W[s]; if (s === "head" || s === "ears" || s === "neck") delete st.pick.acc[s]; } }
+    // 24.12: обувь, сумка, корона, украшения и вещь в руке меняются прямо на образе: такая же вещь, нарисованная на нём, прячется
+    // при рисовании (klava.js, glow.js, maison.js). Одежду поверх образа не надевают: платье и цельный образ снимаются целиком,
+    // а у раздельного (верх и низ — две вещи, halves.js) меняется только своя половина
+    const other = HALF[it.slot];
+    if (other && W.dress && (W[other] || !halfStays(W.dress, other))) {
+      delete W.dress;
+      if (!W[other]) { const own = sepBack(st, other, true); if (own) W[other] = own; }   // вторая половина — своя, а не джинсы новой Клавы
+    }
+    if (it.slot === "coat" && !W.top && isLook(W.dress)) {   // куртка встаёт на место верха образа: под ней — свой верх
+      const own = sepBack(st, "top", true);
+      if (!own || W.bottom || !halfStays(W.dress, "bottom")) delete W.dress;
+      for (const s in HALF) if (!W[s] && !(s === "bottom" && W.dress)) { const o = sepBack(st, s, true); if (o) W[s] = o; }
+    }
     if (it.slot === "bottom" && !W.top && DRESSY.includes(st.pick.outfit)) st.pick.outfit = bestTop(st);
     if (it.slot === "head" || it.slot === "ears" || it.slot === "neck") delete st.pick.acc[it.slot];
     return true;
   }
-  // образ Сияния закрывает это место, и его не заменить отдельной вещью: обувь, чулки или сумка нарисованы на самой картинке.
-  // Если художник вырезал их отдельной частью (img.parts[slot]) — своя вещь просто ляжет вместо неё, образ останется
-  function lookCovers(d, slot) { return !!(d && d.covers && d.covers.includes(slot) && !(d.img && d.img.parts && d.img.parts[slot])); }
+  // образ целиком (а не просто платье): верхняя одежда на нём уже есть или не нужна
+  function isLook(id) { const d = id && KI.byId(id); return !!d && (d.sec === "look" || d.sec === "legend" || (d.covers || []).includes("coat")); }
+  // может ли от образа остаться только верх или только низ
+  function halfStays(id, slot) { const G = window.KlavaGlow, d = id && KI && KI.byId(id); return !!(d && G && G.canHalf && G.canHalf(d, slot)); }
+  // вместе с образом живёт только одна своя половина и только у раздельного; остальное — ошибка в сохранении
+  function fixHalves(W) {
+    if (!W.dress) return;
+    const keep = W.top && !W.bottom && halfStays(W.dress, "bottom") ? "top" : W.bottom && !W.top && halfStays(W.dress, "top") ? "bottom" : "";
+    for (const s of ["top", "bottom"]) if (s !== keep) delete W[s];
+  }
+  // st.sep — последние отдельные верх и низ. any: своих прежних нет — взять лучшую из купленных
+  function sepKeep(st) { for (const s in HALF) if (st.wear[s]) { if (!st.sep || typeof st.sep !== "object") st.sep = {}; st.sep[s] = st.wear[s]; } }
+  function sepBack(st, slot, any) {
+    const fit = (id) => { const r = typeof id === "string" && id !== "ynt204" && st.items.includes(id) ? KI.byId(id) : null; return r && r.slot === slot ? r : null; };
+    const was = st.sep && st.sep[slot];
+    if (fit(was)) return was;
+    if (!any) return "";
+    const rank = (r) => (r.t === "y" ? 10 + (r.tier || 0) : { s: 1, g: 2, d: 3 }[r.t] || 0);
+    let best = "", top = -1;
+    for (const id of st.items) { const r = fit(id); if (r && rank(r) >= top) { best = id; top = rank(r); } }
+    return best;
+  }
   function wearItem(id, on) { const r = applyWear(S, id, on); save(); drawKlava(); return r; }
   function applyLook(st, L) { st.wear = {}; for (const id of L.items) applyWear(st, id, true); }
   function lookWear(lid) {   // как сидит образ (для картинки), даже если он ещё не куплен
@@ -2919,7 +2964,7 @@
       const id = W[s], it = KI && KI.byId(id);
       if (typeof id === "string" && st.items.includes(id) && (!KI || (it && it.slot === s))) wear[s] = id; else miss++;
     }
-    if (wear.dress) { delete wear.top; delete wear.bottom; const d = KI && KI.byId(wear.dress); for (const s in wear) if (s !== "dress" && lookCovers(d, s)) delete wear[s]; }
+    fixHalves(wear);   // обувь, сумка, корона… живут вместе с образом, верх или низ — только с раздельным
     const makeup = L.m && typeof L.m === "object" && !Array.isArray(L.m) ? JSON.parse(JSON.stringify(L.m)) : {};
     return { pick, makeup, wear, miss };
   }

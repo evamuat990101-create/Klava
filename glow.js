@@ -608,10 +608,66 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   //   вырезаем его между полами от воротника вниз, чтобы был виден надетый верх; края пол обводим, как на картинке
   const OWN = { y019: { y: 1290, parts: ["low", "bk"] } };
   const HOLE = {};   // y110 — окно вырезано на самой картинке (17.12, refit.py)
+  // SHOD — обувь, нарисованная прямо на цельном образе (уровни 1–3): когда надета своя, на картинке образа вырезается окно по форме
+  //   туфли. cut — [сумма x для второй ноги, контур левой туфли]; over — ноги перед юбкой: своя обувь рисуется поверх образа (у брюк —
+  //   под ними); fill — чем закрыть подол за окном: [часть картинки, куда x y w h, откуда x y w h, 1 — и с другой стороны];
+  //   front — то же, но поверх ног;
+  //   sock — цвет чулка до ступни [цвет, на обеих ногах ли]
+  const SHOD = {
+    y003: { cut: [790, "280 2686 330 2700 352 2740 372 2780 388 2800 390 2890 148 2890 150 2800 186 2775 205 2735 232 2700"] },
+    y007: { cut: [788, "292 2646 335 2655 362 2690 380 2724 395 2745 395 2876 166 2876 166 2784 186 2748 206 2700 232 2665 262 2649"] },
+    y010: { cut: [787, "287 2608 322 2622 350 2655 370 2695 382 2722 396 2745 396 2868 158 2868 158 2756 180 2736 196 2690 222 2645 250 2618"] },
+    y087: { cut: [803, "307 2616 350 2630 378 2665 392 2700 405 2740 405 2870 180 2870 180 2800 194 2740 204 2700 226 2655 262 2624"] },
+    y090: { cut: [789, "294 2632 334 2645 362 2680 378 2712 396 2730 396 2870 146 2870 146 2736 178 2730 196 2690 224 2655 258 2637"] },
+    y099: { cut: [790, "292 2733 340 2748 368 2775 382 2800 384 2850 166 2850 164 2800 196 2768 236 2745"] },
+    y139: { cut: [787, "250 2704 368 2704 378 2730 386 2770 386 2872 250 2872 252 2790 242 2768 250 2735"], front: [["low", 238, 2700, 150, 62, 238, 2636, 150, 62]] },
+    y140: { cut: [792, "226 2258 391 2258 397 2300 397 2868 236 2868 244 2700 234 2600 224 2500 218 2420 208 2380 208 2300"], over: true, fill: [["low", 206, 2258, 44, 222, 144, 2258, 44, 222, 1]] },
+    y141: { cut: [786, "258 2598 382 2598 390 2680 395 2740 395 2868 236 2868 236 2760 244 2690 240 2640"], over: true, sock: ["#f6e6f5", true] },
+    y142: { cut: [792, "248 2619 388 2619 392 2680 388 2720 394 2760 394 2886 242 2886 240 2740 226 2726 226 2690"], over: true, fill: [["bkf", 350, 2598, 92, 147, 350, 2598, 92, 147], ["low", 226, 2612, 58, 186, 164, 2612, 58, 186, 1]], sock: ["#61394f", false] },
+    y148: { cut: [799, "256 2486 382 2486 388 2540 400 2546 401 2700 401 2876 232 2876 236 2706 204 2702 202 2600 208 2553 254 2546"], over: true, fill: [["low", 350, 2486, 98, 150, 380, 2390, 38, 90]], front: [["low", 196, 2484, 94, 154, 196, 2330, 94, 154, 1]] },
+    y149: { cut: [787, "202 2562 394 2562 394 2640 394 2720 394 2870 200 2870 200 2760 190 2726 194 2690 206 2660 202 2620"], over: true, fill: [["low", 196, 2560, 74, 86, 180, 2472, 60, 86, 1], ["low", 346, 2560, 96, 88, 362, 2470, 64, 88]], sock: ["#fbecfa", true] },
+    y145: { cut: [790, "290 2582 330 2592 352 2620 374 2650 395 2680 395 2868 186 2868 186 2700 205 2650 228 2612 255 2588"] },
+  };
+  // окно в шлейфе y142 вокруг ноги закрывает подол со спины (раньше сквозь него был виден фон)
+  const GAP = { y142: [["bkf", 420, 2036, 90, 474, 420, 2036, 90, 474], ["low", 573, 2036, 72, 472, 573, 2036, 72, 472, 0, 573], ["low", 370, 2036, 31, 472, 370, 2036, 31, 472, 0, 401]] };
+  const shodOf = (it) => { const r = it && BY[it.id]; return (r && SHOD[r.source || r.id]) || null; };
+  const shoesOver = (it) => !!(shodOf(it) || {}).over;
+  // контуры обеих туфель (окна в картинке образа)
+  function shodPath({ cut: [sum, pts] }) {
+    const n = pts.split(" ").map(Number), q = []; for (let i = 0; i < n.length; i += 2) q.push([n[i] > sum / 2 - 6 ? sum / 2 : n[i], n[i + 1]]);   // окна сходятся ровно посередине
+    return [q, q.map(([x, y]) => [sum - x, y])].map((l) => "M" + l.map((v) => v.join(" ")).join("L") + "Z").join("");
+  }
+  // куски картинки образа: подол за окнами (позади ног) или край юбки (поверх)
+  function bits(r, list, sum) {
+    const P = r.img.parts;
+    const s = (list || []).map(([part, x, y, w, h, sx, sy, sw, sh, two, flip]) => {
+      const p = P[part]; if (!p) return "";
+      const z = p[2] / p[6], cut = (x, sx) => piece(r, [p[0] + (sx - p[4]) * z, p[1] + (sy - p[5]) * z, sw * z, sh * z, x, y, w, h]);
+      return flip ? `<g transform="matrix(-1 0 0 1 ${2 * flip} 0)">${cut(x, sx)}</g>` : cut(x, sx) + (two ? cut(sum - x - w, sum - sx - sw) : "");   // flip — отражение от края: цвет продолжается без шва
+    }).join("");
+    return s && r.source ? `<g style="filter:${winterFilter(r)}">${s}</g>` : s;
+  }
+  function hem(r, own) {
+    const k = r.source || r.id, D = own && SHOD[k];
+    return r.img && r.img.parts ? bits(r, GAP[k]) + (D ? bits(r, D.fill, D.cut[0]) : "") : "";
+  }
+  // образ с окнами вместо нарисованной обуви; чулок — до самой ступни
+  function shodArt(r, ctx) {
+    const D = shodOf(r), id = "shod" + (++GID), win = shodPath(D), top = Number(D.cut[1].split(" ")[1]) - 4;
+    const sock = D.sock ? ((l) => l + (D.sock[1] ? MIRROR(l) : ""))(`<path d="M266 ${top}L280 2640L285 2712H352L354 2600L355 ${top}Z" fill="${D.sock[0]}"/><path d="M${top > 2610 ? 276 : 270} ${top}L280 2640L285 2712M352 2712L354 2600L354 ${top}" fill="none" stroke="#3a2634" stroke-width="8"/>`) : "";
+    return `<clipPath id="${id}"><path clip-rule="evenodd" d="M-800 -800H1600V3600H-800Z${win}"/></clipPath>${sock}<g clip-path="url(#${id})">${art(r, { ...ctx, shod: false })}</g>${ctx.under ? "" : bits(r, D.front, D.cut[0])}`;
+  }
   // вещь целиком или её часть — как IT.art(it, ctx) в items.js: ctx.part "low" / "up", ctx.back — вид со спины, ctx.dome — макушка
+  function atelierArt(r, ctx) {
+    const s=Lux.art(r,ctx);
+    if(r.id==='lx2x0x49'&&s)return s.replaceAll('viewBox="724 0 724 724"','viewBox="0 0 724 724"').replaceAll('href="royals.png" width="2172"','href="versailles.webp" width="724"');
+    return r.royal&&s?s.replaceAll("royals.png","couture.webp"):s;
+  }
   function art(it, ctx) {
     const r = typeof it === "string" ? BY[it] : it && BY[it.id];
-    if(r?.maison)return Maison.render(r,ctx);
+    if (ctx?.shod && ctx.part === "low" && shodOf(r)) return shodArt(r, ctx);
+    // у «Сияния 20» и ателье своей картинки со спины нет: со спины — отражённый перед; для 3D-карточки (paper) — как спереди, она отражает сама
+    if(r?.maison||r?.custom){const s=r.maison?Maison.render(r,ctx):atelierArt(r,ctx);return s&&ctx?.back&&!ctx.paper?MIRROR(s):s}
     if(r?.drop&&r.slot==='dress'){
       if(ctx?.part!=='up'){
        const base=draw(r,'low',ctx);
@@ -627,7 +683,6 @@ const archived=id=>!!BY[id]&&!hasArt(id);
       }
       return end?draw(r,'low',ctx,end):"";
     }
-    if(r?.custom){const s=Lux.art(r,ctx);if(r.id==='lx2x0x49'&&s)return s.replaceAll('viewBox="724 0 724 724"','viewBox="0 0 724 724"').replaceAll('href="royals.png" width="2172"','href="versailles.webp" width="724"');return r.royal&&s?s.replaceAll("royals.png","couture.webp"):s}
     if (!r || !r.img) return "";
     ctx = ctx || {};
     const P = r.img.parts, part = ctx.part || (r.sec === "jewel" ? r.slot : MAIN[r.sec]);
@@ -649,10 +704,42 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     if (ctx.under && part === "low" && P.bkf) return draw(r, "bkf", ctx);   // низ со спины в полный рост — свой, а не перед
     return draw(r, part, ctx);
   }
+  // ---------------- раздельные образы (24.12) ----------------
+  // Верх и низ нарисованы на одной картинке, но это две вещи: свой верх встаёт вместо верха образа, свой низ — вместо низа.
+  // Границы — в halves.js. Кого там нет (платья, комбинезоны, пальто) — цельные: их верх и низ не меняются по отдельности
+  const HALVES = window.KLAVA_HALVES || {}, f1 = (n) => Math.round(n * 100) / 100;
+  const halfRow = (it) => { const r = it && BY[it.id]; return (r && r.slot === "dress" && !r.royal && HALVES[r.key24 ? r.key24 : r.source || r.id]) || null; };
+  // может ли от образа остаться одна половина: which — "top" или "bottom"
+  const canHalf = (it, which) => { const h = halfRow(it); return !!h && (which === "top" || h[1] !== 0); };
+  // какая половина образа видна при этих вещах: "top" — надет свой низ, "bottom" — свой верх, "" — образ целиком
+  const halfOf = (W) => !W || !W.dress || !W.top === !W.bottom ? "" : W.top ? (canHalf(W.dress, "bottom") ? "bottom" : "") : canHalf(W.dress, "top") ? "top" : "";
+  function half(it, which, ctx) {
+    const r = BY[it.id], h = halfRow(r), back = !!(ctx && ctx.back), own = !r.maison;
+    // со спины у «Сияния 20» — отражённый перед (отражаем в конце), у остальных своя картинка: её зеркалим под ту же границу и обратно
+    const c = { ...ctx, back: back && own }, flip = back && (own || !ctx.paper), piece = (part) => { const s = art(r, { ...c, part }); return s && back && own ? MIRROR(s) : s; };
+    const s = which === "bottom" ? piece("low") + piece("up") : piece(ctx.part);
+    if (!s) return "";
+    const [line, runs] = ((which === "bottom" && h[1]) || h[0]).split("|"), p = line.split(" "), y = (q) => q.split(",")[1], id = "hv" + (++GID), INK = "#33212b";
+    const cut = (g) => `<g clip-path="url(#${id})">${g}</g>`;
+    let out = `<clipPath id="${id}"><path d="M-900,${y(p[0])} L${p.join(" ")} L1700,${y(p[p.length - 1])} V${which === "top" ? -900 : 3700} H-900 Z"/></clipPath>`;
+    if (which === "bottom" && h[2]) {   // низ был спрятан под длинным верхом — дорисовываем его до талии
+      const [col, up, a, b, yb] = h[2], m = (1300 + yb) / 2, d = `M236,1300 Q392,1318 548,1300 Q${b - 4},${m} ${b},${yb + 14} H${a} Q${a + 4},${m} 236,1300 Z`;
+      out += `<linearGradient id="${id}g"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset=".16" stop-color="#000" stop-opacity="0"/><stop offset=".84" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient><clipPath id="${id}b"><path d="${d}"/></clipPath>`
+        + `<path d="${d}" fill="${col}"/>` + (up ? `<g clip-path="url(#${id}b)"><g transform="${up > 0 ? `translate(0 ${-up})` : `translate(0 1290) scale(1 ${f1((yb - 1290) / 5)}) translate(0 ${up - yb})`}">${s}</g></g>` : "") + `<path d="${d}" fill="url(#${id}g)"/>`
+        + (yb > 1370 ? `<path d="M${236 - (236 - a) * .3},1346 Q392,1364 ${548 + (b - 548) * .3},1346" fill="none" stroke="${INK}" stroke-width="4" opacity=".6"/>` : "")
+        + `<path d="M${a},${yb + 14} Q${a + 4},${m} 236,1300 Q392,1318 548,1300 Q${b - 4},${m} ${b},${yb + 14}" fill="none" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>`;
+      out += cut(s);
+    } else {
+      // на правый рукав заходил бант юбки — вместо этого рукава отражённый левый
+      out += which === "top" && h[3] ? `<clipPath id="${id}l"><path d="M-900 -900H1700V1200H556V3700H-900Z"/></clipPath><clipPath id="${id}r"><path d="M-900 1200H228V3700H-900Z"/></clipPath><g clip-path="url(#${id}l)">${cut(s)}</g>` + MIRROR(`<g clip-path="url(#${id}r)">${cut(s)}</g>`) : cut(s);
+      if (runs && ctx.part !== "low") for (const q of runs.split(",")) { const [i, j] = q.split("-").map(Number); out += `<path d="M${p.slice(i, j + 1).join(" L")}" fill="none" stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`; }
+    }
+    return flip ? MIRROR(out) : out;
+  }
   // часть образа для места, которое не занято своей вещью: обувь, чулки, сумка, ободок… (если художник вырезал их отдельно)
   function extra(W, slot, ctx) {
     const d = W && W.dress, r = d && BY[d.id];
-    if(r?.maison)return "";
+    if(r?.maison){const s=Maison.part(r,slot,W,ctx||{});return s&&ctx?.back&&!ctx.paper?MIRROR(s):s}
     if(r?.custom&&r.sec==="look"&&!r.royal&&!W[slot]&&["neck","ears","hacc"].slice(0,r.tier).includes(slot))return Lux.art({...r,sec:slot,slot},ctx);
     if(r?.royal&&["ears","neck","head"].includes(slot))return Lux.art({...r,royal:false,sec:slot,slot},ctx);
     if (!r || r.slot === slot || (W[slot] && W[slot] !== d) || !r.img.parts[slot]) return "";
@@ -661,7 +748,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   // цвет ступни в чулках и гольфах (своих или из образа) — для обуви с открытым подъёмом
   function footOf(W) {
     const r = W && (W.legs ? BY[W.legs.id] : W.dress && BY[W.dress.id]);
-    return (r && r.img && r.img.foot) || "";
+    const D = W && !W.legs && W.dress && W.shoes && shodOf(W.dress);
+    return (r && r.img && r.img.foot) || (D && D.sock && D.sock[1] ? D.sock[0] : "");
   }
   // образ закрывает это место (его вещь нарисована на картинке образа) — своё по умолчанию там не рисуем
   function covers(W, slot) {
@@ -672,6 +760,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   // крылья и всё, что за спиной, у надетых вещей
   function backs(W, ctx) {
     let s = Maison.wings(W?.dress);
+    const D = W && W.dress && BY[W.dress.id]; if (D && !D.maison && !D.custom) s += hem(D, !!W.shoes);
     if (W) for (const k in W) { const r = W[k] && BY[W[k].id]; if (r && r.img.parts.back && !(ctx && ctx.under && r.img.parts.wbk)) s += draw(r, "back", ctx); }   // under — подложка вида со спины: свои крылья сзади есть (wbk)
     return s;
   }
@@ -684,6 +773,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   // причёска-картинка в формате причёсок klava.js (HAIRX): back — за спиной, front — чёлка и пряди у лица, view — со спины.
   // Цвет у неё свой, с картинки: краска для волос её не меняет
   const HXC = {};
+  // у этих картинок со спины вырезан прямоугольник под шею: [цвет волос, x0, x1, y0, y1] — туда кладём пряди
+  const HOLES = { y137: ["#b1e3c5", 200, 584, 735, 1560], y172: ["#4d2d3d", 190, 594, 620, 1450], y174: ["#4f1c28", 190, 594, 708, 1520], y175: ["#abcdd1", 200, 584, 772, 1600], y177: ["#51304b", 200, 584, 710, 1440] };
   function hairX(style) {
     const r = HAIR[style];if(r?.maison)return Maison.hair(r,hairX(r.root)); if (!r || !r.img) return null;
     if(r.custom){
@@ -698,16 +789,19 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     if(r.nova!=null){
       const swatch=['#572e21','#d1ab92','#a74820','#241f51'][r.nova-240];
       const layer=c=>tint(draw(r,'front'),c);
-      return HXC[style]||(HXC[style]={img:true,glow:true,long:true,dome:r.dome,front:layer,back:c=>r.id==='ynt240'||r.id==='ynt242'?tint('<ellipse cx="392" cy="441" rx="269" ry="326" fill="'+(r.id==='ynt240'?'#382023':'#8a371b')+'"/>',c):"",view:c=>{
-        const color=isDye(c?.[0])?c[1]:swatch;
-        return '<ellipse cx="392" cy="413" rx="271" ry="309" fill="'+color+'"/>'+MIRROR(layer(c))
-      }});
+      // волосы за головой у крашеной причёски: тень того же цвета (серый через ту же краску)
+      const dyed=c=>isDye(Array.isArray(c)?c[0]:c), oval=(cy,rx,ry,own,c)=>tint('<ellipse cx="392" cy="'+cy+'" rx="'+rx+'" ry="'+ry+'" fill="'+(dyed(c)?'#4d4d4d':own)+'"/>',c);
+      return HXC[style]||(HXC[style]={img:true,glow:true,long:true,dome:r.dome,front:layer,back:c=>r.id==='ynt240'||r.id==='ynt242'?oval(441,269,326,r.id==='ynt240'?'#382023':'#8a371b',c):"",
+        view:c=>oval(413,271,309,swatch,c)+MIRROR(layer(c))+KlavaArt.backCap(dyed(c)?c[1]:swatch,420,255,325)});
     }
     return HXC[style] || (HXC[style] = {
       img: true, long: true, glow: true, dome: r.dome,
       back: c => tint(draw(r, "back"),c),
       front: c => tint(draw(r, "front"),c),
-      view: c => tint(r.img.parts.bk ? draw(r, "bk") : MIRROR(draw(r, "back")),c),
+      view: c => {
+        const g = HOLES[style], d = Array.isArray(c) ? c : [c, c];
+        return (g ? KlavaArt.backFill(isDye(d[0]) ? d[1] : g[0], ...g.slice(1)) : "") + tint(r.img.parts.bk ? draw(r, "bk") : MIRROR(draw(r, "back")), c);
+      },
     });
   }
   // превью вещи для плиток: клетка общего атласа уровня (одна картинка на уровень — не грузим листы вещей)
@@ -844,7 +938,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
       before:api.optsOf(state,{full:false}),after:api.optsOf(state,{full:false,hairColor:c,hairTune:choice}),
       lines:["Цвет и блёстки останутся у тебя навсегда.","Меняй яркость и количество блёсток бесплатно."],run:take});
   }
-  window.KlavaGlow = { archived, atelier:prior, boutique, collections, isDye, dyes, migrateDyes, tune, TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.source||r.id]); }, ofTier, hairs, art, extra, covers, footOf, backs, backsBk, dome, hairX, thumbHTML, preload, all: () => showcase.slice() };
+  window.KlavaGlow = { archived, atelier:prior, boutique, collections, isDye, dyes, migrateDyes, tune, TIERS, SECS, SEC, tierOf, has, byId, ownBottom: (it) => { const r = it && BY[it.id]; return !!(r && OWN[r.source||r.id]); }, ofTier, hairs, art, canHalf, halfOf, half, shodOf, extra, covers, footOf, shoesOver, backs, backsBk, dome, hairX, thumbHTML, preload, all: () => showcase.slice() };
 
   // ================= магазин «✨ Сияние» =================
   // Смотреть и примерять можно всё. Покупать — вещи своего уровня Сияния и ниже. Примерка — на КОПИИ сохранения:
@@ -1079,7 +1173,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     if (!ownedR(r)) return;
     if (r.sec === "hair") S.pick.bHair = put ? r.hair : "";
     else if (put) api.applyWear(S, r.id, true);
-    else if (S.wear[r.slot] === r.id) delete S.wear[r.slot];
+    else if (S.wear[r.slot] === r.id) api.applyWear(S, r.id, false);   // снять — тем же правилом, что в гардеробе
     api.sfx("pop");
     if (!put) tryId = "";
     api.saveNow();
@@ -1100,7 +1194,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
       title: "✨ СИЯНИЕ", cls: bust ? "glw" : "full glw", cur: L ? "likes" : undefined,   // glw — на низком экране Клавы «до/после» ниже (style.css)
       before: api.optsOf(S, v), after: api.optsOf(tryState(r), Object.assign({}, v, { mood: "happy" })), cost: cost24(r),
       lines: [`<b>«${r.name}»</b> · ${SEC[r.sec].i} ${SEC[r.sec].n} · ${TIERS[r.tier].lab}`,
-        r.key24&&r.royal?"Цельный образ, отдельная корона и фон. При надевании фон меняется автоматически.":r.bonus24?"Цельный образ. Отдельно получишь вещь «"+BY[r.bonus24].name+"».":r.maison&&r.parts?"Платье, обувь, сумка и украшения можно носить отдельно."+(r.royal?" Также входят причёска и фон.":""):r.royal?"В комплекте платье, причёска с украшением и фон. При надевании фон меняется автоматически.":r.covers && r.covers.length ? "Образ целиком: надевается сразу, снимает верх и низ" : "",
+        r.key24&&r.royal?"Цельный образ, отдельная корона и фон. При надевании фон меняется автоматически.":r.bonus24?(canHalf(r,"top")?"Верх и низ образа можно менять по отдельности.":"Цельный образ.")+" Отдельно получишь вещь «"+BY[r.bonus24].name+"».":r.maison&&r.parts?"Платье, обувь, сумка и украшения можно носить отдельно."+(r.royal?" Также входят причёска и фон.":""):r.royal?"В комплекте платье, причёска с украшением и фон. При надевании фон меняется автоматически.":r.covers && r.covers.length ? (canHalf(r,"top")?"Верх и низ образа можно менять по отдельности, обувь, сумку и украшения — тоже":"Надевается целиком. Обувь, сумку и украшения можно менять на свои") : "",
         hair ? "Примерка оттенка бесплатна. Окрашивание оплачивается отдельно." : "",
         hair ? "Твоё навсегда — в Салоне → «Бьюти-процедуры» → «Причёски»" : "Твоё навсегда — в Гардеробе → «Мои вещи»"],
       run: () => {

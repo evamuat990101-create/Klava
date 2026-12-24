@@ -20,7 +20,8 @@
     { id: "nails", icon: "💅", name: "Маникюр", desc: "Жми, когда кисточка над ногтем. Ровно — больше лайков.", maxP: 150 },
     { id: "cake", icon: "🎂", name: "Свадебный торт", desc: "Ставь коржи ровно друг на друга — торт на свадьбу бывшего.", maxP: 180 },
   ];
-  LIST.forEach((g) => (g.max = toHearts(g.maxP)));   // 50 / 60 / 60 / 60 · 60 / 60 / 67 / 50 / 50 / 60 ❤️
+  // отличный результат: от половины этого числа — фанфары и конфетти. Потолка нет: сколько заработала, столько и забирает (с 24.12)
+  LIST.forEach((g) => (g.max = toHearts(g.maxP)));
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -158,7 +159,7 @@
       if (!matches(grid).size) { grid[r1][c1] = a; grid[r2][c2] = b; pos(a, r1, c1); pos(b, r2, c2); await wait(190); busy = false; if (over) finish(); return; }
       let m;
       while ((m = matches(grid)).size) {
-        got += m.size; hud.score(Math.min(got, 200)); api.haptic("light");
+        got += m.size; hud.score(got); api.haptic("light");
         m.forEach((k) => { const g = grid[Math.floor(k / N)][k % N]; g.node.style.opacity = "0"; pos(g, g.r, g.c, " scale(0.3)"); });
         await wait(180);
         m.forEach((k) => { const g = grid[Math.floor(k / N)][k % N]; g.node.remove(); grid[g.r][g.c] = null; });
@@ -200,7 +201,7 @@
       if (left <= 0) { clearInterval(timer); over = true; if (!busy) finish(); }
     }, 250);
     let finished = false;
-    function finish() { if (finished) return; finished = true; end({ score: Math.min(got, 200), title: "ВРЕМЯ!", text: `Кристалликов собрано: ${got}` }); }
+    function finish() { if (finished) return; finished = true; end({ score: got, title: "ВРЕМЯ!", text: `Кристалликов собрано: ${got}` }); }
     function stop() { clearInterval(timer); over = true; finished = true; }
     return stop;
   };
@@ -733,7 +734,7 @@
     const s = screen(); s.dataset.g = id;
     s.innerHTML = `<div class="gs-in">
       <div class="gs-top"><button class="gs-x" id="gsQuit">✕ Закрыть</button><div class="gs-name"><i>${g.icon}</i><b>${g.name}</b></div></div>
-      <div class="gs-st"><span class="gs-t">⏱ <b id="mgT"></b></span><span class="gs-s"><b id="mgS">0</b> ❤️ <small>из ${g.max}</small></span></div>
+      <div class="gs-st"><span class="gs-t">⏱ <b id="mgT"></b></span><span class="gs-s"><b id="mgS">0</b> ❤️</span></div>
       <div class="mg-area gs-area" id="mgA"></div></div>`;
     s.classList.remove("in"); void s.offsetWidth; s.classList.add("in");
     let shownS = 0;
@@ -759,7 +760,7 @@
     box.innerHTML = `<div class="gs-card"><div class="big-t">${res.title}</div>
       <div class="gs-got">+<b id="gsGot">0</b> ❤️</div>
       <div class="sub">${res.text}</div>
-      ${r.record ? `<div class="gs-rec">🏆 Новый рекорд!</div>` : `<div class="sub">Рекорд: ${r.best} ❤️ из ${r.max}</div>`}
+      ${r.record ? `<div class="gs-rec">🏆 Новый рекорд!</div>` : `<div class="sub">Рекорд: ${r.best} ❤️</div>`}
       <button class="btn big" id="gsAgain">▶ Ещё раз</button>
       <button class="btn big dark" id="gsBack">← К Клаве</button></div>`;
     s.appendChild(box);
