@@ -177,6 +177,8 @@ function catalog(BY,HAIR,DATA){
  }
  for(let i=0;i<20;i++)add({id:'ym20wand'+i,i,sec:'hand',slot:'hand',tier:4,t:'y',kind:'glow',maison:true,week:Math.floor(i/5),name:'Жезл · '+short[i],price:45+5*(i%5),cur:'glitter',img:{parts:{}}})
  for(let i=0;i<5;i++)add({id:'ym20queen'+i,i,slot:'head',sec:'head',tier:4,t:'y',kind:'glow',maison:true,hidden:true,name:'Корона · '+['Лёд','Роза','Аметист','Изумруд','Янтарь'][i],price:0,cur:'glitter',img:{parts:{}}})
+ // корона за 7 дней подряд (24.12) — в самом конце: в магазине её нет, номер не менять
+ add({id:'yday7',day7:true,i:0,slot:'head',sec:'head',tier:1,t:'y',kind:'glow',maison:true,hidden:true,name:'Корона семи дней',price:0,cur:'glitter',img:{parts:{}}})
  Object.assign(BY,all)
 }
 const ink='#412938',white='#fffaf4'
@@ -210,6 +212,7 @@ function garment(r,ctx){
 }
 function render(r,ctx={}){
  if(r.key24)return art24(r,ctx)
+ if(r.day7)return '<g transform="translate(216 '+Math.max(-184,(ctx.dome?.top??0)-174)+') scale(2.2)">'+crown7().replace(/^<svg[^>]+>/,'').replace('</svg>','')+'</g>'
  let {slot,i}=r
  const royal=r.royal&&ctx.part==='up'&&tile(r)?garment(r,ctx):''
  if(tile(r)&&!(r.royal&&ctx.part==='up'))return garment(r,ctx)
@@ -288,6 +291,28 @@ function crown(cls='',j=0){
  each(2,q=>'<g transform="'+(q?'translate(120 0) scale(-1 1)':'')+'">'+P('M41 70Q8 68 6 45L19 50Q3 37 3 20Q18 36 36 34L52 70','#fbfcff','#674070',3)+P('M38 68L21 13L46 39L60 10L60 71Z','url(#'+id+')','#674070',3)+C(21,13,5,color,'#614160',3)+'</g>')+
  P('M28 60L60 66L92 60L90 74Q60 82 30 74Z','url(#'+id+')','#63344d',3)+P('M60 5L81 42L60 70L39 42Z',color,'#673b64',4)+P('M60 8L60 40L42 42Z','#fff','none')+P('M60 40L77 42L60 65Z','#533679','none',0,'opacity=".5"')+each(2,j=>C(36+j*48,68,4,color,white,2))+'<g class="m20dust">'+P('M74 2L77 13L89 17L77 20L74 31L71 20L59 17L71 13',white,'#e7ad49',1)+'</g></svg>'
 }
+// «Корона семи дней»: семь зубцов, семь камней — по одному за каждый день. n — сколько уже горит (окно «Награда за вход»)
+const gems7=['#ff5f9e','#ff9a45','#ffd23f','#43cf8f','#45c2ff','#7f80ff','#c76bff']
+const tips7=[[13,45],[32,29],[55,18],[80,9],[105,18],[128,29],[147,45]]
+function crown7(cls='',n=7){
+ const id='day7'+(++serial),edge='#674070',far=j=>j===3?9:j===2||j===4?7.6:j===1||j===5?6.8:6
+ const pts=tips7.map(([x,y],j)=>[x,y+far(j)])
+ let d='M20 93L'+pts[0].join(' ')
+ for(let j=1;j<7;j++){const [ax,ay]=pts[j-1],[bx,by]=pts[j],mx=(ax+bx)/2,my=Math.max(ay,by)+(j===1||j===6?16:24);d+='Q'+(ax+(mx-ax)*.7)+' '+my+' '+mx+' '+my+'Q'+(bx+(mx-bx)*.7)+' '+my+' '+bx+' '+by}
+ d+='L140 93Q80 107 20 93Z'
+ const gem=([x,y],j)=>{
+  const s=far(j),on=j<n,c=on?gems7[j]:'#e6dce3',o='M'+x+' '+(y-s*1.25)+'L'+(x+s)+' '+(y-s*.1)+'L'+x+' '+(y+s*1.3)+'L'+(x-s)+' '+(y-s*.1)+'Z'
+  return P(o,c,on?edge:'#a893a3',2.6)+(on?P('M'+x+' '+(y-s*1.25)+'L'+x+' '+(y+s*.15)+'L'+(x-s)+' '+(y-s*.1)+'Z','#fff','none',0,'opacity=".62"')+P('M'+x+' '+(y+s*1.3)+'L'+x+' '+(y+s*.15)+'L'+(x+s)+' '+(y-s*.1)+'Z',shade(c,-.28),'none',0,'opacity=".6"'):'')
+ }
+ return '<svg class="day7 '+cls+'" viewBox="0 0 160 112" aria-label="Корона семи дней">'+
+ '<defs><linearGradient id="'+id+'" x2=".25" y2="1"><stop stop-color="#fffdf0"/><stop offset=".36" stop-color="#ffe894"/><stop offset=".6" stop-color="#f0a93c"/><stop offset=".8" stop-color="#fff3c0"/><stop offset="1" stop-color="#cf8436"/></linearGradient></defs>'+
+ P(d,'url(#'+id+')',edge,3.2)+
+ each(6,j=>{const x=(tips7[j][0]+tips7[j+1][0])/2,y=j===0||j===5?77:71;return C(x,y,3,'#fff','#c98a4a',1.4)})+
+ P('M20 86Q80 100 140 86L139 96Q80 111 21 96Z','url(#'+id+')',edge,3)+
+ each(7,j=>{const x=32+j*16,y=94.4-Math.pow((x-80)/60,2)*5.6+1.2;return j===3?P('M80 90.5L86 96L80 101.5L74 96Z',n>=7?'#ff5f9e':'#e6dce3',edge,1.8):C(x,y,2.7,'#fff','#c98a4a',1.3)})+
+ tips7.map(gem).join('')+
+ (n>=7?'<g class="m20dust">'+P('M118 4L120.4 11L127 13.4L120.4 15.8L118 23L115.6 15.8L109 13.4L115.6 11Z','#fffaf4','#e7ad49',1)+'</g>':'')+'</svg>'
+}
 function wings(r){
  if(r?.key24)return ""
  if(!r?.maison||!r.royal||r.i===25)return ''
@@ -336,5 +361,5 @@ const remains=()=>{
  const minutes=Math.ceil((Date.UTC(2026,11,20,21)+(week()+1)*604800000-Date.now())/60000)
  return Math.floor(minutes/1440)+' д. '+Math.floor(minutes%1440/60)+' ч. '+minutes%60+' мин.'
 }
-return {part,glove,wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,gift,equip,stones}
+return {part,glove,wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
 })()

@@ -30,12 +30,14 @@
     TG = w; TG.ready(); TG.expand();
     try { TG.setHeaderColor("#FFF0F6"); TG.setBackgroundColor("#FFF0F6"); } catch (e) { }
     // сначала сверяем копии сохранения (телефон, облако, бот), потом подарки и награда за вход — уже на верном прогрессе
-    syncStart().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); dailyIfNeeded(); rafStart(); });
+    syncStart().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); if (!duelStart()) dailyIfNeeded(); rafStart(); });
     try { TG.onEvent("deactivated", flushAll); } catch (e) { }   // игру свернули в Телеграме — отправить сохранение
     if (adOn()) { drawPanel(); setTimeout(() => adLoad().catch(() => { }), 3000); }   // скрипт рекламы — заранее, чтобы ролик открывался быстрее
   }
   window.__tgLoaded = initTG;
   const HOUR = 3600000;   // настоящий час в миллисекундах
+  // Прокат (с 24.12): образ «Сияния 20» на сутки — цена в 💎 и срок (rentTake)
+  const RENT_GL = 100, RENT_MS = 24 * HOUR;
   const TEST = /[?&]test\b/.test(location.search);
   // в тест-режиме своё сохранение: перевод часов не трогает настоящий прогресс и серию входов
   const SAVE = TEST ? "klava_proto_test" : "klava_proto_v1";
@@ -498,9 +500,13 @@
     }
     st.looks = Array.isArray(st.looks) ? st.looks : [];
     st.wear = st.wear && typeof st.wear === "object" && !Array.isArray(st.wear) ? st.wear : {};
-    for (const k in st.wear) {   // надето только своё и только на своё место; платье не носят поверх верха и низа
+    if (st.rent !== undefined && !rentOn(st)) {   // сутки образа кончились, пока игра была закрыта: Клава снова в своём
+      const r = isObj(st.rent) && KI && KI.byId(st.rent.id);
+      if (rentEnd(st) && r) addNote(`⏳ Сутки прошли — образ «${r.name}» вернулся в «Сияние»`);
+    }
+    for (const k in st.wear) {   // надето только своё (или взятое на сутки) и только на своё место; платье не носят поверх верха и низа
       const it = KI && KI.byId(st.wear[k]);
-      if (!st.items.includes(st.wear[k]) || (it && it.slot !== k)) delete st.wear[k];
+      if (!hasItem(st, st.wear[k]) || (it && it.slot !== k)) delete st.wear[k];
     }
     fixHalves(st.wear);
     if (st.sep !== undefined && (!st.sep || typeof st.sep !== "object" || Array.isArray(st.sep))) delete st.sep;   // 24.12: прежние верх и низ (applyWear)
@@ -543,6 +549,13 @@
         if (!isNewPlayer) addNote("✨ Обновление: новый раздел «Сияние», Дом — в меню, Цветочный и Герои — в «Играх», Курсы — в «Бонусах»");
       }
     } catch (e) { console.warn("migrate upd1216", e); }
+    // 24.12: прокат образов, дуэль подруг, корона за 7 дней — один раз сказать тем, кто уже играет
+    try {
+      if (!st.mig.upd1224) {
+        st.mig.upd1224 = 1;
+        if (!isNewPlayer) addNote("✨ Новое: образы LUXURY на день, дуэль подруг и корона за 7 дней подряд");
+      }
+    } catch (e) { console.warn("migrate upd1224", e); }
     // 16.12 «Дом»: уход — новый ключ S.care. Нет его — создаём из старого S.home (сытость Жоры, настроение Клавы), остальные шкалы 80%;
     // есть — только чиним (числа 0…100, сон не дольше 15 минут). S.home не трогаем: там альбом и «Счастливый день».
     // clock() здесь ещё нельзя (объявлен ниже) — время считаем так же, как он
@@ -974,7 +987,7 @@
 
   function panelProc() {
     const w = wow();
-    let h = w >= 100 ? ch2Card() : "";
+    let h = startCard() + (w >= 100 ? ch2Card() : "");
     h += `<div class="hint">Улучшай всё сразу — у Зои хватит рук на все процедуры, были бы ❤️.${LIVE ? "" : " Прототип: оплата не настоящая."}</div>`;
     h += w >= 100
       ? `<div class="card star"><div class="row"><div><b>★ Сияние ${S.stars} → ${S.stars + 1}</b><div class="sub">Потолка нет. Каждая ★ — свечение, титул и рамка в топе.</div></div>
@@ -1117,7 +1130,7 @@
       <i>${S.wrSeen ? "Открыть" : "NEW"}</i></button>`;
     h+='<button class="ml-tab" data-act="wtab" data-v="'+(wtab==="winter"?"things":"winter")+'"><i>🛍️</i><span><b>'+(wtab==="winter"?"Назад в гардероб":"Зимний бутик")+'</b><small>100 вещей · ❤️ и 💎</small></span></button>';
     if(wtab==="winter")return h+winterShop();
-    h+=BATTLE_CARD;
+    h = rentCard() + h + (LIVE ? `<div class="ml-two"><button class="ml-tab" data-act="snow"><i>⚔️</i><span><b>Битва образов</b><small>до 30 декабря</small></span></button>${DUEL_TAB}</div>` : BATTLE_CARD);
     const nl = S.myLooks.length;   // «Мои образы» — отдельной широкой кнопкой над разделами: так её видно сразу
     h += `<button class="ml-tab ${wtab === "mine" ? "on" : ""}" data-act="wtab" data-v="mine"><i>💾</i><span><b>Мои образы</b><small>${nl
       ? `сохранено: ${nl}` : "сохраняй образы и надевай в одно касание"}</small></span>${S.mlSeen ? "" : `<em class="new">НОВОЕ</em>`}</button>`;
@@ -1399,6 +1412,7 @@
         <button class="btn" id="dailyBtn" data-act="daily">Забрать</button></div></div>
       ${taskCards()}
       ${adCard()}
+      ${duelCard()}
       ${refCard()}`;
   }
 
@@ -1667,10 +1681,10 @@
   // Друг открыл игру по ссылке. В прототипе только запоминаем, кто позвал; в настоящей игре сервер
   // проверит, что игрок новый и это не он сам, начислит пригласившей +300 ❤️ и +10 💎 и бот пришлёт ей сообщение.
   function checkInvite(param) {
-    const m = /^ref_([A-Za-z0-9]+)$/.exec(param || "");
-    if (!m || !S || S.refBy || m[1] === S.refCode || !isNewPlayer) return;
-    S.refBy = m[1]; save();
-    setTimeout(() => toast("Тебя пригласила подруга 💌"), 1500);
+    const m = /^(?:ref_([A-Za-z0-9]+)|duel_([0-9a-z]+)_[0-9a-f]+)$/.exec(param || ""), by = m && (m[1] || m[2]);   // новенькая по вызову на дуэль — тоже приглашённая
+    if (!by || !S || S.refBy || by === S.refCode || !isNewPlayer) return;
+    S.refBy = by; save();
+    if (m[1]) setTimeout(() => toast("Тебя пригласила подруга 💌"), 1500);
   }
   // чтобы бот мог прислать «Забрать +100 ❤️», ему нужно разрешение писать игроку
   function askWrite() {
@@ -1679,6 +1693,154 @@
       if (LIVE && u && !u.allows_write_to_pm && TG.isVersionAtLeast("6.9")) TG.requestWriteAccess();
     } catch (e) { }
   }
+  // ---------------- дуэль подруг (с 24.12) ----------------
+  // «Вызвать подругу» — ссылка t.me/…/play?startapp=duel_<мой id>_<ключ от бота>. Подруга видит мою Клаву и отвечает своим образом:
+  // обеим ❤️ (считает бот: с одной подругой — раз в сутки, за первые DUEL_PAID дуэлей в день). Проигравших нет — Жора даёт каждой звание.
+  // S.duel = { k — мой ключ для ссылки, sent — уже вызывала, got — номера дуэлей, за которые ❤️ получены }
+  const DUEL_H = 200, DUEL_PAID = 5, DUEL_LS = "klava_duel_in", DUELS = /[?&]duels=1/.test(location.search);
+  const DUEL_T = [["Кр-р-расотка дня", "Звезда р-р-района"], ["Сама нежность", "Сама дер-р-рзость"], ["Кор-р-ролева подиума", "Муза Жор-р-ры"],
+    ["Огонь!", "Бомба!"], ["Икона стиля", "Гор-р-рдость Зои"], ["Пр-р-ринцесса Мальдив", "Хозяйка бала"]];
+  let duelIn = null, duelBusy = false, duelNew = 0, duelDaily = false;   // duelIn — вызов без ответа; duelNew — ответы подруг, которых ещё не видела; duelDaily — награда за вход ждёт за окном дуэли
+  const duelSt = () => { if (!isObj(S.duel)) S.duel = {}; if (!Array.isArray(S.duel.got)) S.duel.got = []; return S.duel; };
+  const duelGot = (id) => isObj(S.duel) && Array.isArray(S.duel.got) && S.duel.got.includes(id);
+  function duelPay(d) {   // ❤️ за дуэль — один раз на её номер
+    const h = Math.max(0, Math.min(1000, Math.floor(Number(d.h) || 0)));
+    if (frozen || !h || !Number.isSafeInteger(d.id) || duelGot(d.id)) return 0;
+    const D = duelSt(); D.got = D.got.concat(d.id).slice(-200); S.likes += h;
+    save(); syncNow();
+    return h;
+  }
+  function duelKeep(d) { duelIn = d; try { if (d) localStorage.setItem(DUEL_LS, JSON.stringify({ p: d.p, n: d.n, t: Date.now() })); else localStorage.removeItem(DUEL_LS); } catch (e) { } drawChips(); }
+  function duelCard() {
+    if (!LIVE) return "";
+    return `<div class="card duel"><div class="row"><div class="duel-i">👯‍♀️</div><div class="pn"><b>Дуэль подруг — обеим +${DUEL_H} ❤️</b>
+        <div class="sub">Вызови подругу: она увидит твою Клаву и ответит своим образом. Проигравших нет!</div></div></div>
+      <div class="refbtns"><button class="btn" data-act="duelCall">📲 Вызвать подругу</button><button class="btn" data-act="duelMine">${duelNew ? "🔴 " : ""}Мои дуэли</button></div>
+      <div class="sub">С каждой подругой — раз в день, ❤️ — за ${DUEL_PAID} дуэлей в день. Новенькая подруга — ещё и ${REF_PRIZE}.</div></div>`;
+  }
+  const DUEL_TAB = `<button class="ml-tab" data-act="duelCall"><i>👯‍♀️</i><span><b>Дуэль подруг</b><small>обеим +${DUEL_H} ❤️</small></span></button>`;
+  async function duelCall() {
+    if (!srvOn()) return toast("Открой игру в Телеграме — там можно вызвать подругу");
+    if (duelBusy) return;
+    duelBusy = true;
+    try {
+      const D = duelSt();
+      if (!D.k) {
+        const x = await srvCall("/duel", { op: "key" });
+        if (!x || !/^[0-9a-f]{8}$/.test(x.k)) throw new Error("key");
+        duelSt().k = x.k;
+      }
+      duelSt().sent = 1; save(); srvPush();   // подруга увидит Клаву такой, какая она сейчас
+      askWrite();   // чтобы бот мог написать, когда подруга ответит
+      const link = `${BOT_APP}?startapp=duel_${myId().toString(36)}_${S.duel.k}`;
+      const text = `⚔️ Вызываю тебя на дуэль образов! Посмотри на мою Клаву и покажи свою — обеим +${DUEL_H} ❤️`;
+      TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text));
+    } catch (e) { console.warn("duel", e); toast("Нет ответа от бота — попробуй ещё раз"); }
+    duelBusy = false;
+  }
+  // пришла по вызову подруги (или вернулась к нему кружком ⚔️ на сцене)
+  async function duelOpen(p) {
+    const m = /^duel_([0-9a-z]{1,13})_([0-9a-f]{8})$/.exec(p || "");
+    if (!m || !srvOn() || duelBusy) return;
+    duelBusy = true;
+    try {
+      const x = await srvCall("/duel", { op: "see", a: m[1], k: m[2] });
+      duelBusy = false;
+      if (x.self) return duelMine();
+      if (x.gone || (!x.look && !x.done)) { duelKeep(null); toast("Этот вызов уже не действует"); return duelNext(); }
+      if (x.done) { duelKeep(null); return duelShow(x); }   // сегодня с ней уже была дуэль
+      duelKeep({ p, a: m[1], k: m[2], n: String(x.n || "Подруга"), look: x.look, h: x.h });
+      duelAsk();
+    } catch (e) { console.warn("duel", e); duelBusy = false; toast("Вызов подруги не загрузился — проверь интернет"); duelNext(); }
+  }
+  function duelPic(st, tone) {
+    const o = optsOf(st, Object.assign({ full: true, mood: "normal" }, tone ? { hairTune: tone } : {}));
+    return `<div class="duel-p">${KS.svg(KS.LIST.some((x) => x.id === st.scene) ? st.scene : "room", { still: true })}<div>${A.klavaSVG(o)}</div></div>`;
+  }
+  function duelPair(his, n, own, t) {   // подруга слева, я справа
+    const tone = (L) => (Array.isArray(L && L.tone) ? L.tone : [50, 0]);
+    return `<div class="duel-2"><div>${duelPic(lookState(his), tone(his))}<b>${esc(n)}</b>${t ? `<em>${t[0]}</em>` : ""}</div><i>VS</i>
+      <div>${own ? duelPic(lookState(own), tone(own)) : duelPic(S)}<b>Ты</b>${t ? `<em>${t[1]}</em>` : ""}</div></div>`;
+  }
+  function duelAsk() {
+    const d = duelIn; if (!d) return;
+    if (!d.look) return duelOpen(d.p);   // после перезапуска образ подруги — ещё раз от бота
+    modal(`<div class="duel-m"><div class="big-t">ТЕБЯ ВЫЗЫВАЮТ!</div><div class="sub"><b>${esc(d.n)}</b> зовёт на дуэль образов. Покажи свою Клаву${d.h ? ` — обеим +${d.h} ❤️` : ""}</div>
+      ${duelPair(d.look, d.n)}
+      <button class="btn big" id="duelBtn" data-act="duelGo">⚔️ Ответить этим образом</button>
+      <button class="btn big duel-w" data-act="duelDress">👗 Сначала переодеться</button>
+      <button class="btn link" data-act="close">Потом</button></div>`, "full");
+  }
+  async function duelGo() {
+    const d = duelIn; if (!d || duelBusy || !srvOn()) return;
+    duelBusy = true; { const b = $("duelBtn"); if (b) { b.disabled = true; b.textContent = "Отправляю…"; } }
+    try {
+      const mk = isObj(S.makeup) ? S.makeup : {};
+      let s = JSON.stringify({ pick: S.pick, lv: S.lv, wear: S.wear, makeup: mk, stars: S.stars, scene: S.scene, course: S.course, hairDyes: S.hairDyes });
+      if (s.length > 250000) s = JSON.stringify({ pick: S.pick, lv: S.lv, wear: S.wear, makeup: Object.assign({}, mk, { paint: [] }), stars: S.stars, scene: S.scene, course: S.course, hairDyes: S.hairDyes });
+      const x = await srvCall("/duel", { op: "go", a: d.a, k: d.k, s });
+      duelBusy = false;
+      if (x.error) { duelKeep(null); closeModal(); toast(x.error); return duelNext(); }
+      if (x.gone || !x.look) { duelKeep(null); closeModal(); toast("Этот вызов уже не действует"); return duelNext(); }
+      duelKeep(null); duelShow(x);
+    } catch (e) { console.warn("duel", e); duelBusy = false; toast("Ответ не дошёл — попробуй ещё раз"); const b = $("duelBtn"); if (b) { b.disabled = false; b.textContent = "⚔️ Ответить этим образом"; } }
+  }
+  function duelShow(x) {   // итог: две Клавы, звания от Жоры и ❤️
+    const got = duelPay(x), T = DUEL_T[x.id % DUEL_T.length], f = Math.floor(x.id / DUEL_T.length) % 2 ? [T[1], T[0]] : T;
+    const t = x.me ? [f[1], f[0]] : f;   // вызвавшая и ответившая видят одно и то же
+    modal(`<div class="duel-m"><div class="big-t">ДУЭЛЬ!</div>${duelPair(x.look, x.n, x.own, t)}
+      <div class="duel-r">${got ? `Победила дружба: <b>+${fmt(got)} ❤️</b>` : x.h ? "❤️ за эту дуэль уже у тебя" : "Дуэль для красоты: ❤️ за сегодня уже все твои"}</div>
+      <div class="say"><b>ЖОРА:</b> ${got ? "Кр-р-расота! Обе хор-р-роши! Ещё! Ещё!" : "Кр-р-расотки! Обе!"}</div>
+      ${duelNew > 0 ? `<button class="btn big" data-act="duelMine">Смотреть следующую</button>` : `<button class="btn big" data-act="duelCall">📲 Вызвать ещё подругу</button>`}
+      <button class="btn link" data-act="close">Закрыть</button></div>`, "full");
+    if (got) { confetti(); haptic("success"); SND.sfx("tada"); }
+    redraw();
+  }
+  async function duelOne(id) {
+    if (duelBusy || !srvOn()) return; duelBusy = true;
+    try {
+      const x = await srvCall("/duel", { op: "one", id });
+      duelBusy = false;
+      if (x.gone || !x.look || !x.own) { toast("Этой дуэли уже нет"); return; }
+      duelShow(x);
+    } catch (e) { duelBusy = false; toast("Нет ответа от бота — попробуй ещё раз"); }
+  }
+  async function duelMine() {   // непросмотренные ответы — сразу по одному, иначе список
+    if (!srvOn()) return toast("Открой игру в Телеграме — там твои дуэли");
+    if (duelBusy) return; duelBusy = true;
+    try {
+      const x = await srvCall("/duel", { op: "list" }), L = Array.isArray(x.list) ? x.list : [];
+      duelBusy = false;
+      const left = L.filter((d) => d.h > 0 && !duelGot(d.id));
+      duelNew = Math.max(0, left.length - 1);
+      if (left.length) return duelOne(left[left.length - 1].id);
+      const day = (t) => new Date(t * 1000).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+      modal(`<div class="duel-m"><div class="big-t">МОИ ДУЭЛИ</div>${L.length ? L.map((d) => `<div class="row duel-l" data-act="duelOne" data-v="${+d.id}"><div class="pn"><b>${esc(d.n || "Подруга")}</b><div class="sub">${day(+d.at)} · ${d.me ? "вызвала ты" : "вызвала подруга"}${d.h ? ` · +${+d.h} ❤️` : ""}</div></div><button class="btn mini">Смотреть</button></div>`).join("")
+        : `<div class="sub">Пока ни одной. Вызови подругу — обе получите по ${DUEL_H} ❤️</div>`}
+        <button class="btn big" data-act="duelCall">📲 Вызвать подругу</button><button class="btn link" data-act="close">Закрыть</button></div>`);
+    } catch (e) { duelBusy = false; toast("Дуэли не загрузились — проверь интернет"); duelNext(); }
+  }
+  // запуск игры: true — открываем дуэль, награда за вход подождёт, пока окно закроют
+  function duelStart() {
+    const p = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || "";
+    if (!srvOn() || frozen) return false;
+    if (/^duel_/.test(p)) { duelDaily = true; duelOpen(p); return true; }
+    try {   // вызов, на который не ответила (сутки), — кружком на сцене
+      const x = JSON.parse(localStorage.getItem(DUEL_LS) || "null");
+      if (x && /^duel_/.test(x.p) && Date.now() - x.t < DAY) { duelIn = { p: x.p, n: String(x.n || "Подруга") }; drawChips(); }
+    } catch (e) { }
+    if (DUELS) {
+      try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { }
+      duelDaily = true; duelMine(); return true;
+    }
+    if (isObj(S.duel) && S.duel.sent) srvCall("/duel", { op: "list" }).then((x) => {   // подруга ответила, пока нас не было
+      duelNew = (Array.isArray(x.list) ? x.list : []).filter((d) => d.h > 0 && !duelGot(d.id)).length;
+      if (duelNew) { drawChips(); markDaily(); toastWhenFree("⚔️ Подруга ответила на твою дуэль!", 1500); }
+    }).catch(() => { });
+    return false;
+  }
+  function duelNext() { if (!duelDaily) return; duelDaily = false; setTimeout(dailyIfNeeded, 700); }   // после дуэли — награда за вход
+
   const DEMO_FRIENDS = ["Ксюша 🌸", "Лерочка", "Мила_М", "Настя К.", "Вика 💅", "Даша", "Алина_W"];
   // обновляет только таймеры на кнопках, без перерисовки панели (иначе нажатие может потеряться)
   function updateEarn() {
@@ -1689,7 +1851,7 @@
     db.classList.toggle("ready", !li.claimed);
     $("dailySub").textContent = li.claimed
       ? `Ты заходишь ${li.streakToday} ${daysWord(li.streakToday)} подряд · новая в 04:00 МСК`
-      : `День ${li.cycleDay} из 7${li.cycleDay === 7 ? " · + билет на Мальдивы 🎫" : ""}`;
+      : `День ${li.cycleDay} из 7${li.cycleDay === 7 ? " · + билет на Мальдивы 🎫" : crownLeft() ? ` · до короны 👑 ${8 - li.cycleDay} ${daysWord(8 - li.cycleDay)}` : ""}`;
   }
 
   function dailyModal(justGot) {
@@ -1697,7 +1859,7 @@
     const cells = LOGIN.map((amt, i) => {
       const day = i + 1;
       const st = day < li.cycleDay || (day === li.cycleDay && li.claimed) ? "done" : day === li.cycleDay ? "today" : "";
-      return `<div class="day ${st} ${day === 7 ? "d7" : ""}"><span>День ${day}</span><b>${amt} ❤️</b>${day === 7 ? "<em>+ 🎫 билет</em>" : ""}${st === "done" ? "<i>✓</i>" : ""}</div>`;
+      return `<div class="day ${st} ${day === 7 ? "d7" : ""}"><span>День ${day}</span><b>${amt} ❤️</b>${day === 7 ? `<em>+ 🎫 билет${crownLeft() ? " + 👑" : ""}</em>` : ""}${st === "done" ? "<i>✓</i>" : ""}</div>`;
     }).join("");
     const head = li.claimed
       ? `<div class="sub">${justGot || ""}Ты заходишь <b>${li.streakToday} ${daysWord(li.streakToday)} подряд</b></div>`
@@ -1706,10 +1868,93 @@
         : `<div class="sub">${li.streakToday > 1 ? `Ты заходишь <b>${li.streakToday} ${daysWord(li.streakToday)} подряд</b>` : "Заходи каждый день — награда растёт"}</div>`;
     const btn = li.claimed
       ? `<div class="next">Следующая награда через <b>${untilReset()}</b><br>в 04:00 по Москве</div><button class="btn big" data-act="close">Отлично</button>`
-      : `<button class="btn big" data-act="claim">Забрать ${LOGIN[li.cycleDay - 1]} ❤️${li.cycleDay === 7 ? " + 🎫" : ""}</button>`;
-    modal(`<div class="daily"><div class="big-t">НАГРАДА ЗА ВХОД</div>${head}<div class="days">${cells}</div>${btn}
+      : `<button class="btn big" data-act="claim">Забрать ${LOGIN[li.cycleDay - 1]} ❤️${li.cycleDay === 7 ? " + 🎫" + (crownLeft() ? " + 👑" : "") : ""}</button>`;
+    modal(`<div class="daily"><div class="big-t">НАГРАДА ЗА ВХОД</div>${head}${crownStrip(li)}<div class="days">${cells}</div>${btn}
       <div class="fine">🎫 Билет на Мальдивы — один бесплатный уровень любой процедуры, сразу и без провала.<br>Пропустишь день — серия начнётся сначала.</div>
       ${TEST ? `<button class="btn link" data-act="dayTest">⏩ Тест: перевести часы на +1 день</button>` : ""}</div>`);
+  }
+
+  // ---------------- корона за 7 дней подряд (с 24.12) ----------------
+  // Камень в короне — за каждый день подряд; на седьмой она навсегда в гардеробе (вещь yday7, maison.js). Даётся один раз, билет 🎫 — как и был
+  const DAY7 = "yday7";
+  const crownLeft = () => !!(KI && KI.byId(DAY7)) && !S.items.includes(DAY7);   // ещё не получила
+  const crownDays = (li) => Math.min(7, li.claimed ? li.streakToday : li.streakToday - 1);   // сколько камней уже горит
+  function crownStrip(li) {
+    if (!crownLeft()) return "";
+    const n = crownDays(li), left = 7 - n;
+    return `<div class="d7c"><div class="d7c-p">${Maison.crown7("", n)}</div><div class="d7c-t"><b>Корона семи дней</b>${n >= 7
+      ? `<span>Все семь камней горят!</span><button class="btn mini ready" data-act="crownGet">👑 Забрать корону</button>`
+      : `<span>Камень за каждый день подряд. ${n ? `Горит ${n} из 7, ${left === 1 ? "остался" : "осталось"} ${left} ${daysWord(left)}` : "Собери семь — и корона твоя навсегда"}</span>`}</div></div>`;
+  }
+  function crownModal(got) {
+    const T = copyS(); applyWear(T, DAY7, true);
+    modal(`<div class="ms crown-m"><div class="big-t">КОРОНА ТВОЯ!</div><div class="mini-k">${A.klavaSVG(optsOf(T, { mood: "sparkle" }))}</div>
+      <div class="sub">${got ? `<b>${got}</b><br>` : ""}Семь дней подряд — и «Корона семи дней» твоя навсегда</div>
+      <button class="btn big" data-act="crownWear">👑 Надеть корону</button><button class="btn link" data-act="close">Потом — она в Гардеробе</button></div>`);
+    confetti(); haptic("success"); SND.sfx("fanfare");
+  }
+  function crownGet() {   // серия уже семь дней, а корону ещё не дали (заходила до обновления)
+    const li = loginInfo(); if (!crownLeft() || !li.claimed || li.streakToday < 7) return;
+    S.items.push(DAY7); save(); syncNow(); redraw(); crownModal();
+  }
+
+  // ---------------- подарок за первые шаги (с 24.12) ----------------
+  // Новенькая (и та, что ещё не дошла до 40% вау) за три шага выбирает образ «Сияния» себе навсегда. Шаги видны по самому сохранению.
+  // Один раз: S.mig.start — какой образ выбрала (mergeOwned переносит отметку между копиями); S.mig.startOn — подарок уже предложили
+  const START_LOOKS = ["y004", "y001", "y005", "y009"], START_WOW = 40;
+  let startPick = "", startAsked = false;
+  const startOn = () => !frozen && !!KI && !!S.mig && !S.mig.start && (!!S.mig.startOn || (wow() < START_WOW && !S.items.some((id) => isLook(id)))) && START_LOOKS.every((id) => KI.byId(id));
+  const startSteps = () => [
+    { ok: !!S.login && S.login.lastDay !== null, t: "Забери ❤️ за вход", a: "daily", b: "Забрать" },
+    { ok: totalLv() > 0 || Object.keys(S.jobs).length > 0, t: "Начни процедуру у Зои", a: "startZoya", b: "К Зое" },
+    { ok: Object.values(S.games).some((g) => g && g.plays > 0), t: "Сыграй в любую игру", a: "goTab", v: "games", b: "Играть" }];
+  const startReady = () => startSteps().every((x) => x.ok);
+  function startCard() {
+    if (!startOn()) return "";
+    const st = startSteps(), n = st.filter((x) => x.ok).length;
+    return `<div class="card start"><div class="start-h"><b>🎁 Образ в подарок</b><span>${n} из 3</span></div>
+      <div class="start-l">${START_LOOKS.map((id) => `<i>${KI.thumbHTML(id)}</i>`).join("")}</div>
+      ${n === 3 ? `<button class="btn big pulse" data-act="startGo">Выбрать образ</button>`
+        : `<div class="sub">Три шага — и один из этих образов твой навсегда</div>` + st.map((x, i) => `<div class="start-s ${x.ok ? "ok" : ""}"><em>${x.ok ? "✓" : i + 1}</em><span>${x.t}</span>${x.ok ? "" : `<button class="btn mini ready" data-act="${x.a}" data-v="${x.v || ""}">${x.b}</button>`}</div>`).join("")}</div>`;
+  }
+  function startModal() {
+    if (!startOn() || !startReady()) return;
+    const pics = START_LOOKS.map((id) => {
+      const T = copyS(); T.items.push(id); applyWear(T, id, true);
+      return `<button class="start-k ${startPick === id ? "on" : ""}" data-act="startPick" data-v="${id}"><div>${A.klavaSVG(optsOf(T, { full: true, mood: "happy" }))}</div><b>${KI.byId(id).name}</b></button>`;
+    }).join("");
+    modal(`<div class="start-m"><div class="big-t">ТВОЙ ПОДАРОК</div><div class="sub">Выбери один образ — он твой навсегда</div><div class="start-g">${pics}</div>
+      <button class="btn big" id="startBtn" data-act="startTake" ${startPick ? "" : "disabled"}>${startPick ? `Забрать «${KI.byId(startPick).name}»` : "Нажми на образ"}</button>
+      <button class="btn link" data-act="close">Выберу позже</button></div>`, "full");
+  }
+  function startChoose(id) {
+    if (!START_LOOKS.includes(id)) return;
+    startPick = id; SND.sfx("pop", { vol: 0.5 }); haptic("light");
+    document.querySelectorAll(".start-k").forEach((b) => b.classList.toggle("on", b.dataset.v === id));
+    const b = $("startBtn"); if (b) { b.disabled = false; b.textContent = `Забрать «${KI.byId(id).name}»`; }
+  }
+  function startTake() {
+    const id = startPick, r = KI && KI.byId(id);
+    if (!r || !START_LOOKS.includes(id) || !startOn() || !startReady()) return;
+    S.mig.start = id; if (!S.items.includes(id)) S.items.push(id);
+    applyWear(S, id, true); save(); syncNow();   // в телефон, облако и боту — сразу
+    closeModal(); goTab("wardrobe"); redraw(); confetti(); haptic("success"); SND.sfx("tada"); setMood("sparkle", 2500); zhora("Кр-р-расота!");
+    toast(`«${r.name}» — твой навсегда! Он в «Моих вещах» 💖`, 4000);
+  }
+  function startTick() {   // все шаги сделаны — позвать к подарку (один раз за запуск, когда экран свободен)
+    if (!startOn() || (TG && !synced)) return;
+    if (!S.mig.startOn) { S.mig.startOn = 1; save(); redraw(); return; }
+    if (startAsked || !startReady() || !rafQuiet()) return;
+    startAsked = true; startPick = ""; redraw(); startModal();
+  }
+  // кружки на сцене слева: подарок за первые шаги — видно с любой вкладки
+  function drawChips() {
+    const el = $("stageChips"); if (!el) return;
+    let h = "";
+    if (startOn()) { const n = startSteps().filter((x) => x.ok).length; h += `<button class="st-chip ${n === 3 ? "hot" : ""}" data-act="startGo">🎁 ${n === 3 ? "Забрать" : n + "/3"}</button>`; }
+    if (duelIn) h += `<button class="st-chip duel" data-act="duelAsk">⚔️ Ответить: ${esc(Array.from(duelIn.n).slice(0, 9).join(""))}</button>`;
+    if (duelNew) h += `<button class="st-chip hot" data-act="duelMine">⚔️ Ответ подруги!</button>`;
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
   }
 
   function dailyIfNeeded() { if (!frozen && !loginInfo().claimed && $("modal").hidden) dailyModal(); }   // старая версия «заморожена» — награду не предлагаем
@@ -1721,7 +1966,10 @@
     S.likes += amt; SND.sfx("coins");
     let got = `+${amt} ❤️`;
     if (li.cycleDay === 7) { S.tickets = (S.tickets || 0) + 1; got += " и 🎫 билет на Мальдивы"; zhora("Мальдивы! Мальдивы!"); }
+    const crown = li.streakToday >= 7 && crownLeft();
+    if (crown) S.items.push(DAY7);
     redraw();
+    if (crown) { syncNow(); return crownModal(got); }
     dailyModal(`<b>${got}</b><br>`);
   }
 
@@ -2245,7 +2493,7 @@
   function redraw() {
     Maison.gift(S);
     save();
-    for (const f of [drawKlava, drawHud, drawSalon, drawPanel, markWardrobe, drawCareBadge, () => { if (KH && KH.isOpen()) KH.refresh(); }, () => { if (WR && WR.isOpen()) WR.refresh(); }, () => { if (C2 && C2.isOpen()) C2.refresh(); }, () => { if (KC && KC.isOpen()) KC.refresh(); }, () => { if (KF && KF.isOpen()) KF.refresh(); }]) { try { f(); } catch (e) { console.error(e); } }
+    for (const f of [drawKlava, drawHud, drawSalon, drawPanel, drawChips, markWardrobe, drawCareBadge, () => { if (KH && KH.isOpen()) KH.refresh(); }, () => { if (WR && WR.isOpen()) WR.refresh(); }, () => { if (C2 && C2.isOpen()) C2.refresh(); }, () => { if (KC && KC.isOpen()) KC.refresh(); }, () => { if (KF && KF.isOpen()) KF.refresh(); }]) { try { f(); } catch (e) { console.error(e); } }
   }
 
   // ---------------- модальные окна ----------------
@@ -2792,7 +3040,7 @@
   const HALF = { top: "bottom", bottom: "top" };
   // надеть вещь (on=true — только надеть, иначе надеть/снять). Возвращает true, если теперь надета.
   function applyWear(st, id, on) { if(id==="ynt204")return false;
-    const it = KI && KI.byId(id); if (!it || !st.items.includes(id)) return false;
+    const it = KI && KI.byId(id); if (!it || !hasItem(st, id)) return false;
     const W = st.wear;
     if (W[it.slot] === id && !on) {
       delete W[it.slot];
@@ -2801,7 +3049,7 @@
       return false;
     }
     sepKeep(st);
-    if(it.maison&&it.parts){Maison.equip(st,it);if(st===S)drawScene(true);return true}
+    if(it.maison&&it.parts){if(st.items.includes(id))Maison.equip(st,it);else rentEquip(st,it);if(st===S)drawScene(true);return true}
     if(it.royal){
       st.wear={dress:id}; st.pick.bHair=it.coif; st.pick.acc={}; st.pick.hairColor="#FF8CC4";
       st.scene=it.bg;
@@ -2882,6 +3130,91 @@
   }
   function wearLook(lid) { const L = KI.LOOKS.find((x) => x.id === lid); if (!L || !S.looks.includes(lid)) return; applyLook(S, L); save(); drawKlava(); if (WR) WR.refresh(); }
   function undress() { S.wear = {}; save(); drawKlava(); }
+
+  // ---------------- прокат: образ на сутки (с 24.12) ----------------
+  // Полный образ «Сияния 20» можно взять на сутки за RENT_GL 💎, пока до ★20 далеко. S.rent = { id, until, was }.
+  // В S.items он НЕ попадает: там только купленное навсегда, по нему сверяются копии сохранения (progOf, mergeOwned).
+  // was — что было надето до него: сутки кончатся — Клава снова в своём
+  function rentNow(st) { return Date.now() + (TEST ? Number(st && st.timeShift) || 0 : 0); }   // clock() при загрузке сохранения ещё нельзя
+  function rentOn(st) {   // действует ли сейчас; часы на телефоне перевели назад — дольше суток всё равно не продлится
+    const R = st && st.rent; if (!isObj(R) || typeof R.id !== "string") return null;
+    const left = (Number(R.until) || 0) - rentNow(st);
+    return left > 0 && left <= RENT_MS + HOUR ? R : null;
+  }
+  function rentIds(id) { const r = KI && KI.byId(id); return r && r.maison && r.parts ? [id].concat(r.parts) : [id]; }   // образ и его обувь, сумка, украшения
+  function hasItem(st, id) { if (st.items.includes(id)) return true; const R = rentOn(st); return !!R && rentIds(R.id).includes(id); }
+  function rentEquip(st, it) {   // образ с обувью и сумкой: на Клаву — всё, в купленное — ничего
+    const T = { items: st.items.slice(), wear: st.wear, pick: JSON.parse(JSON.stringify(st.pick)), ownedScenes: [], ownedBeauty: [] };
+    Maison.equip(T, it); st.wear = T.wear; delete st.pick.acc.neck;
+  }
+  // снять взятое и вернуть то, что было до него; true — что-то из взятого и правда было надето.
+  // За сутки могла переодеться в своё: тогда прежнее возвращается только на места, где стояли взятые вещи, — не поверх её платья
+  function rentStrip(st, R) {
+    if (!isObj(R) || !isObj(st.wear)) return false;
+    const ids = rentIds(R.id), W = st.wear, was = isObj(R.was) ? R.was : {}, gone = [];
+    for (const k in W) if (ids.includes(W[k]) && !st.items.includes(W[k])) { delete W[k]; gone.push(k); }
+    if (!gone.length) return false;
+    const full = gone.includes("dress"), half = full && !!(W.top || W.bottom || W.coat);   // half — вместо верха или низа взятого образа было своё
+    for (const k in was) if (!W[k] && st.items.includes(was[k]) && (full || gone.includes(k)) && !(half && k === "dress")) W[k] = was[k];
+    if (half && KI) for (const s in HALF) if (!W[s]) { const own = sepBack(st, s, true); if (own) W[s] = own; }
+    fixHalves(W);
+    return true;
+  }
+  function rentEnd(st) { const R = st.rent; delete st.rent; return rentStrip(st, R); }
+  const rentMine = () => Object.fromEntries(Object.entries(S.wear).filter(([, x]) => S.items.includes(x)));   // своё из надетого
+  const rentWorn = () => { const R = rentOn(S); return !!R && S.wear.dress === R.id; };
+  const rentLeft = () => { const R = rentOn(S); return R ? waitText(R.until - clock()) : ""; };
+  // можно взять: полный образ «Сияния 20», пока сам уровень закрыт. Легенды (своя корона, причёска и фон) и подарок за ★20 — нет.
+  // На младших уровнях образ навсегда стоит 15–45 💎 — прокат там не предлагаем
+  function rentable(r) {
+    return !!r && r.tier === 4 && r.sec === "look" && r.slot === "dress" && !r.royal && !r.hidden && r.id !== "ym20look25" && Maison.available(r)
+      && glowTier(S.stars) < r.tier && !S.items.includes(r.id) && (rentOn(S) || {}).id !== r.id;
+  }
+  function rentModal(id) {
+    const r = KI && KI.byId(id); if (!rentable(r) || frozen) return;
+    const T = copyS(), cur = rentOn(S), was = cur && KI.byId(cur.id), have = S.glitter, enough = have >= RENT_GL;
+    T.items.push(id); applyWear(T, id, true);
+    modal(`<div class="pv"><div class="pv-t">👗 ОБРАЗ НА ДЕНЬ</div>
+      <div class="pv-k"><div class="pv-c"><div class="pv-l">Сейчас</div>${A.klavaSVG(optsOf(S, { full: true }))}</div><div class="pv-a">→</div>
+        <div class="pv-c after"><div class="pv-l">На 24 часа</div>${A.klavaSVG(optsOf(T, { full: true, mood: "happy" }))}</div></div>
+      <ul class="pv-list"><li><b>«${r.name}»</b> — твой на 24 часа, в топе Клаву тоже увидят в нём</li>
+        <li>Потом она снова наденет своё</li>${was ? `<li>«${was.name}» закончится раньше: на день — только один образ</li>` : ""}
+        <li>Навсегда — с ★20 за ${fmt(r.price)} 💎</li></ul>
+      <div class="pv-price">Цена: <b>${fmt(RENT_GL)} 💎</b> <span>(${rub(RENT_GL)})</span><br>
+        ${enough ? `У тебя ${fmt(have)} 💎 → останется <b>${fmt(have - RENT_GL)} 💎</b>` : `У тебя ${fmt(have)} 💎 — не хватает <b>${fmt(RENT_GL - have)} 💎</b>`}</div>
+      ${enough ? `<button class="btn big gl" data-act="rentGl" data-v="${id}">Надеть на день за ${RENT_GL} 💎</button>`
+        : `<button class="btn big gl" data-act="needGl" data-v="${RENT_GL - have}">Пополнить алмазы</button>`}
+      <button class="btn link" data-act="close">Не сейчас</button></div>`, "full");
+  }
+  function rentTake(id) {
+    const r = KI && KI.byId(id); if (frozen || !rentable(r) || !spend(RENT_GL)) return;
+    const cur = rentOn(S), was = cur && isObj(cur.was) && rentWorn() ? cur.was : rentMine();   // берёт второй подряд — вернётся то, что было до первого
+    S.wear = rentMine();
+    S.rent = { id, until: clock() + RENT_MS, was };
+    applyWear(S, id, true);
+    save(); syncNow();   // в телефон, облако и боту — сразу
+    if (window.KlavaGlowShop && KlavaGlowShop.done) KlavaGlowShop.done();   // примерка в «Сиянии» кончилась — Клава и правда в нём
+    closeModal(); confetti(); haptic("success"); SND.sfx("tada"); setMood("sparkle", 2000); zhora("Кр-р-расота!");
+    toast(`«${r.name}» — твой на 24 часа 💖`); redraw();
+  }
+  function rentWear(on) {   // взятое: надеть снова или снять (срок идёт)
+    const R = rentOn(S); if (!R) return;
+    if (on) { R.was = rentMine(); applyWear(S, R.id, true); } else rentStrip(S, R);
+    SND.sfx(on ? "pop" : "flip", { vol: 0.5 }); haptic("light"); save(); redraw();
+  }
+  function rentCard() {   // «Гардероб»: взятый образ и сколько ему осталось
+    const R = rentOn(S), r = R && KI && KI.byId(R.id); if (!r || S.items.includes(r.id)) return "";   // за это время купила навсегда
+    const on = rentWorn();
+    return `<div class="card rent"><div class="row"><div class="rent-i">⏳</div><div class="pn"><b>«${r.name}» на день</b><div class="sub">Ещё <span id="rentLeft">${rentLeft()}</span></div></div>
+      <button class="btn mini ${on ? "" : "ready"}" data-act="rentWear" data-v="${on ? "" : 1}">${on ? "Снять" : "Надеть"}</button></div></div>`;
+  }
+  function rentTick() {   // раз в полсекунды: таймер на карточке; сутки кончились — вернуть своё
+    if (!S.rent || frozen) return;
+    if (rentOn(S)) { const el = $("rentLeft"); if (el) el.textContent = rentLeft(); return; }
+    if (inGame()) return;
+    const off = rentEnd(S); save(); redraw();
+    if (off) toastWhenFree("⏳ Сутки прошли — Клава снова в своём. Новый образ на день — в «Сиянии»");
+  }
   // старый гардероб: без вещей из сундуков, которые закрыли бы примеряемое
   function wearWithout(slots) { const w = Object.assign({}, S.wear); for (const k of slots) delete w[k]; return wearOf(w); }
 
@@ -2962,7 +3295,7 @@
     const wear = {}, W = L.w || {};
     for (const s of Object.keys(W)) {
       const id = W[s], it = KI && KI.byId(id);
-      if (typeof id === "string" && st.items.includes(id) && (!KI || (it && it.slot === s))) wear[s] = id; else miss++;
+      if (typeof id === "string" && hasItem(st, id) && (!KI || (it && it.slot === s))) wear[s] = id; else miss++;
     }
     fixHalves(wear);   // обувь, сумка, корона… живут вместе с образом, верх или низ — только с раздельным
     const makeup = L.m && typeof L.m === "object" && !Array.isArray(L.m) ? JSON.parse(JSON.stringify(L.m)) : {};
@@ -3628,6 +3961,20 @@
       case "taskGo": taskGo(v); break;
       case "taskGet": taskGet(v); break;
       case "ad": watchAd(); break;
+      case "crownGet": crownGet(); break;
+      case "crownWear": applyWear(S, DAY7, true); save(); closeModal(); setMood("sparkle", 2000); SND.sfx("magic"); redraw(); break;
+      case "startGo": if (startReady()) { startPick = ""; startModal(); } else { closeModal(); goTab("proc"); } break;
+      case "startPick": startChoose(v); break;
+      case "startTake": startTake(); break;
+      case "startZoya": {   // к первой процедуре, на которую хватает ❤️
+        closeModal(); if (tab !== "proc") goTab("proc");
+        const c = $("panel").querySelector('[data-act="zoya"]:not(.poor)') || $("panel").querySelector('[data-act="zoya"]');
+        if (c) c.scrollIntoView({ behavior: "smooth", block: "center" });
+        break;
+      }
+      case "rent": rentModal(v); break;
+      case "rentGl": rentTake(v); break;
+      case "rentWear": rentWear(!!v); break;
       case "claim": claimLogin(); break;
       case "dayTest": S.timeShift = (S.timeShift || 0) + DAY; save(); redraw(); dailyModal(); break;
       case "ticket":
@@ -3654,7 +4001,13 @@
       case "packSure": confirmPack(+v, true); break;
       case "pay": pay(PACKS[+v]); break;
       case "terms": if (TG) TG.openLink(TERMS_URL); else window.open(TERMS_URL, "_blank"); break;
-      case "close": closeModal(); checkMilestones(); break;
+      case "duelCall": duelCall(); break;
+      case "duelMine": duelNew = 0; drawChips(); duelMine(); break;
+      case "duelOne": duelOne(+v); break;
+      case "duelAsk": duelAsk(); break;
+      case "duelGo": duelGo(); break;
+      case "duelDress": closeModal(); goTab("wardrobe"); toast("Наряжай Клаву! Потом нажми ⚔️ слева на сцене", 4000); break;
+      case "close": closeModal(); checkMilestones(); duelNext(); break;
       default:   // кнопки магазина «✨ Сияние» (glow.js): data-act="gl…", которых нет выше
         if (/^gl/.test(a) && window.KlavaGlowShop && KlavaGlowShop.act) { try { KlavaGlowShop.act(a, v, el); } catch (e) { console.error(e); } }
     }
@@ -3703,6 +4056,8 @@
     markDaily();
     markHungry();
     careTick();
+    rentTick();
+    startTick();
     try { ch2Tick(); if (tab === "proc") updateCh2Card(); } catch (e) { console.error(e); }
     const ph = rafPhase();
     if (ph !== rafPh) { rafPh = ph; markWardrobe(); if (coursesOn()) drawPanel(); }
@@ -3717,7 +4072,7 @@
   function rafNew() { return (rafPhase() === "open" && !rafLs("seen")) || rafPrizeLeft().length > 0; }   // приём идёт, а «Курсы» не открывала, или приз ждёт
   function markDaily() {
     const b = document.querySelector('.tabs button[data-tab="earn"]');
-    if (b) b.classList.toggle("dot", !loginInfo().claimed || rafNew() || tasksNew());
+    if (b) b.classList.toggle("dot", !loginInfo().claimed || rafNew() || tasksNew() || duelNew > 0);
     document.querySelectorAll('[data-act="etab"]').forEach((x) => x.classList.toggle("dot", etabDot(x.dataset.v)));
   }
 
@@ -3767,6 +4122,7 @@
     backgrounds(t){targetTier=t;wtab="scenes";goTab("wardrobe");drawPanel();$("panel").scrollTop=0},
     scene(id){$("scene").innerHTML=KS.svg(id||S.scene)},
     S: () => S, copy: copyS, optsOf, applyWear, wow, starCost, previewBuy, spend, spendLikes, save,
+    rentable, rent: rentModal, rentId: () => (rentOn(S) || {}).id || "", rentLeft, rentWear, rentGl: RENT_GL,
     saveNow: () => { save(); syncNow(); }, redraw, drawKlava, drawPanel, toast, haptic, confetti,
     mood: (m, ms) => setMood(m, ms), sfx: (n) => SND.sfx(n, { vol: 0.4 }),
   });

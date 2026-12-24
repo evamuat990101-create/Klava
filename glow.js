@@ -1023,6 +1023,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   function tagHTML(r) {
     if(r.id==="ym20look25"&&!ownedR(r))return '<i class="gl-pr gm">🎁 За ★20</i>';
     if (wornR(r)) return `<i class="gl-pr on">надето</i>`;
+    if (api.rentId() === r.id) return `<i class="gl-pr own">на день ✓</i>`;
     if (ownedR(r)) return `<i class="gl-pr own">твоё ✓</i>`;
     return `<i class="gl-pr ${r.cur === "likes" ? "lk" : "gm"}">${myTier() < r.tier ? "🔒 " : ""}${priceTxt(r)}</i>`;
   }
@@ -1046,7 +1047,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   function maisonPanel(){
     const sec=curSec(), s=ST()
     return '<div class="m20hero"><strong>✦ LUXURY ✦</strong><br>'+
-      (myTier()===4?'Надеть корону · выбери камень<br>'+Maison.stones.map((c,j)=>'<button class="stone '+((s.m20stone||0)===j?'selected':'')+'" data-act="glStone" data-v="'+j+'" aria-label="'+['Лёд','Роза','Аметист','Изумруд','Янтарь'][j]+'" style="background:'+c+'"></button>').join('')+'<br>«Первый бал» и короны в гардеробе':'Примерка открыта · покупки с ★20')+
+      (myTier()===4?'Надеть корону · выбери камень<br>'+Maison.stones.map((c,j)=>'<button class="stone '+((s.m20stone||0)===j?'selected':'')+'" data-act="glStone" data-v="'+j+'" aria-label="'+['Лёд','Роза','Аметист','Изумруд','Янтарь'][j]+'" style="background:'+c+'"></button>').join('')+'<br>«Первый бал» и короны в гардеробе':'Образ на день — '+api.rentGl+' 💎<br>Навсегда — с ★20')+
       '<br><button data-act="glBg">Фоны</button><button data-act="glSec" data-v="hand">Коллекция недели</button><button data-act="glSec" data-v="legend">Легенды</button>'+
       (sec==='hand'?'<br>До смены витрины · <span id="m20time">'+Maison.remains()+'</span>':'')+'</div>'+chipsHTML()+gridHTML()
   }
@@ -1150,19 +1151,21 @@ const archived=id=>!!BY[id]&&!hasArt(id);
       const sl = document.querySelector(".salon");
       if (sl && window.ResizeObserver && !barRO) { barRO = new ResizeObserver(placeBar); barRO.observe(sl); }
     }
-    const own = ownedR(r), worn = wornR(r), my = myTier(), s = Number(ST().stars) || 0;
+    const own = ownedR(r), worn = wornR(r), my = myTier(), s = Number(ST().stars) || 0, lent = !own && my < r.tier && api.rentId() === r.id;   // lent — взят на сутки; с ★20 его можно сразу купить
     let btn;
-    if (own) btn = worn ? `<button class="gl-bb off" data-gl="off">Снять</button>` : `<button class="gl-bb wear" data-gl="wear">Надеть</button>`;
+    if (own || lent) btn = worn ? `<button class="gl-bb off" data-gl="off">Снять</button>` : `<button class="gl-bb wear" data-gl="wear">Надеть</button>`;
+    else if (api.rentable(r)) btn = `<button class="gl-bb buy gm" data-gl="rent">На день · ${api.rentGl} 💎</button>`;
     else if (my < r.tier) btn = `<button class="gl-bb lock" data-gl="lock">🔒 Нужно ★${TIERS[r.tier].from} · у тебя ★${s}</button>`;
     else btn = `<button class="gl-bb buy ${r.cur === "likes" ? "lk" : "gm"}" data-gl="buy">Купить за ${priceTxt(r)}</button>`;
     bar.className = `gl-bar t${r.tier}${bar.classList.contains("low") ? " low" : ""}`;
-    bar.innerHTML = `<div class="gl-bth">${thumbHTML(r.id)}</div><div class="gl-bn"><small>${own ? (worn ? "надето ✓" : "твоё ✓") : "примерка"}</small><b>${r.name}</b></div>${btn}<button class="gl-bx" data-gl="x" aria-label="Закрыть примерку">✕</button>`;
+    bar.innerHTML = `<div class="gl-bth">${thumbHTML(r.id)}</div><div class="gl-bn"><small>${own ? (worn ? "надето ✓" : "твоё ✓") : lent ? "ещё " + api.rentLeft() : my < r.tier && api.rentable(r) ? "навсегда — с ★" + TIERS[r.tier].from : "примерка"}</small><b>${r.name}</b></div>${btn}<button class="gl-bx" data-gl="x" aria-label="Закрыть примерку">✕</button>`;
     placeBar();
   }
   function barAct(a) {
     const r = tryId && BY[tryId]; if (!r) return;
     if (a === "x") { api.sfx("click"); return endTry(); }
     if (a === "buy") return buy(r.id);
+    if (a === "rent") return api.rent(r.id);
     if (a === "lock") { api.haptic("error"); return api.toast(`🔒 «${TIERS[r.tier].lab}» — с ★${TIERS[r.tier].from}. ${api.wow() >= 100 ? "Подними Сияние в шапке магазина" : "Сначала 100% вау в Салоне"}`); }
     if (a === "wear") { wear(r, true); return; }
     if (a === "off") { wear(r, false); return; }
@@ -1170,7 +1173,10 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   // надеть или снять своё (по-настоящему, в S)
   function wear(r, put) {
     const S = ST();
-    if (!ownedR(r)) return;
+    if (!ownedR(r)) {   // взято на сутки
+      if (api.rentId() !== r.id) return;
+      tryId = ""; endTry(false); return api.rentWear(put);
+    }
     if (r.sec === "hair") S.pick.bHair = put ? r.hair : "";
     else if (put) api.applyWear(S, r.id, true);
     else if (S.wear[r.slot] === r.id) api.applyWear(S, r.id, false);   // снять — тем же правилом, что в гардеробе
@@ -1262,5 +1268,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   function init(a) { api = a; window.addEventListener("resize", placeBar); }
 
-  window.KlavaGlowShop = { init, panel, act, stage, leave, isOn: () => on, trying: () => tryId };
+  // образ взяли на сутки: примерка кончилась, Клава и правда в нём (панель перерисует игра)
+  function done() { tryId = ""; endTry(false); }
+  window.KlavaGlowShop = { init, panel, act, stage, leave, done, isOn: () => on, trying: () => tryId };
 })();

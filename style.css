@@ -1716,3 +1716,64 @@ body.gl-try .salon { visibility: hidden; }
 .tasks .row.tk .pn {min-width:0;overflow-wrap:anywhere}
 .tasks .row.tk .btn:disabled {pointer-events:auto}
 @media(max-width:360px){.tasks .tk-i{display:none}.tasks .row.tk .btn{padding:6px;font-size:12px}}
+
+/* 24.12: прокат образа на день, подарок за первые шаги, корона семи дней */
+.card.rent { border-color: var(--pink2); background: linear-gradient(120deg, #FFF0F7, #F3EBFF); }
+.rent-i { font-size: 24px; line-height: 1; }
+.st-chips { position: absolute; left: 8px; top: 46px; z-index: 3; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.st-chip { border: 2.5px solid var(--dark); border-radius: 999px; background: #fff; color: var(--dark); font-weight: 800; font-size: 13px; line-height: 1; padding: 7px 11px; box-shadow: 0 3px 0 var(--dark); }
+.st-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--dark); }
+.st-chip.hot { background: var(--pink); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+.card.start { border: 2.5px solid var(--dark); background: linear-gradient(135deg, #FFF6D6, #FFE0F0 60%, #EFE6FF); }
+.start-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.start-h b { font-family: "Mont"; font-weight: 900; font-size: 17px; }
+.start-h span { flex: none; background: var(--dark); color: var(--gold); font-weight: 800; font-size: 12.5px; border-radius: 999px; padding: 3px 9px; }
+.start-l { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 6px; }
+.start-l i { display: block; height: 78px; border-radius: 12px; background: rgba(255, 255, 255, .75); padding: 4px; overflow: hidden; }
+.start-l svg, .start-l img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.start-s { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-top: 4px; font-size: 14px; font-weight: 600; }
+.start-s em { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 800; background: #fff; border: 2px solid var(--dark); }
+.start-s span { flex: 1; }
+.start-s.ok { opacity: .6; }
+.start-s.ok em { background: var(--mint); color: #fff; border-color: var(--mint); }
+.start-m .sub { text-align: center; }
+.start-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.start-k { border: 2.5px solid var(--line); border-radius: 16px; background: radial-gradient(circle at 50% 40%, #FFFBEA, #FFE3F0); padding: 6px 4px 7px; text-align: center; }
+.start-k div { height: 23dvh; min-height: 130px; }
+.start-k svg { height: 100%; width: auto; max-width: 100%; }
+.start-k b { display: block; font-size: 13px; line-height: 1.15; margin-top: 3px; }
+.start-k.on { border-color: var(--pink); box-shadow: 0 0 0 3px #FFC9E2; }
+.d7c { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px 8px 8px; border: 2px solid var(--gold); border-radius: 16px; background: linear-gradient(120deg, #FFFBEA, #FFEFF7); }
+.d7c-p { flex: none; width: 104px; }
+.d7c-p svg { display: block; width: 100%; height: auto; }
+.d7c-t { flex: 1; min-width: 0; }
+.d7c-t b { display: block; font-family: "Mont"; font-weight: 900; font-size: 15px; line-height: 1.15; }
+.d7c-t span { display: block; font-size: 12.5px; line-height: 1.3; color: var(--ink2); margin-top: 2px; }
+.d7c-t .btn { margin-top: 6px; }
+.crown-m .big-t { color: var(--gold); }
+.crown-m .sub { text-align: center; font-size: 14px; }
+/* дуэль подруг */
+.card.duel { border: 2.5px solid var(--dark); background: linear-gradient(120deg, #FFE0F0, #E9E2FF); }
+.card.duel .refbtns { margin-top: 8px; }
+.duel-i { font-size: 28px; line-height: 1; }
+.duel-m .sub { text-align: center; font-size: 14px; }
+.duel-2 { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 4px; }
+.duel-2 > div { min-width: 0; text-align: center; }
+.duel-2 > i { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) rotate(-8deg); z-index: 2; font-family: "Mont"; font-weight: 900; font-style: normal; font-size: 22px; color: #fff;
+  background: var(--pink); border: 3px solid var(--dark); border-radius: 50%; width: 52px; height: 52px; display: grid; place-items: center; box-shadow: 0 4px 0 var(--dark); }
+.duel-p { position: relative; height: 40dvh; min-height: 200px; max-height: 340px; border: 3px solid var(--dark); border-radius: 18px; overflow: hidden; background: #FFECF5; }
+.duel-p > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.duel-p > div { position: absolute; inset: 6px 0 4px; display: flex; justify-content: center; }
+.duel-p > div svg { height: 100%; width: auto; }
+.duel-2 b { display: block; margin-top: 6px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.duel-2 em { display: inline-block; font-style: normal; font-weight: 800; font-size: 12px; line-height: 1.15; margin-top: 3px; padding: 3px 9px; border-radius: 999px; background: var(--gold); border: 2px solid var(--dark); }
+.duel-r { text-align: center; font-size: 16px; margin-top: 8px; }
+.duel-r b { color: var(--pink); }
+.btn.big.duel-w { background: #fff; color: var(--dark); }
+.duel-l { padding: 9px 0; border-bottom: 1.5px dashed var(--line); }
+.st-chip.duel { background: linear-gradient(120deg, #FFD6EA, #E3DAFF); }
+.duel-m .duel-l .sub { text-align: left; font-size: 12.5px; }
+.ml-two { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.ml-two .ml-tab { padding: 7px 8px; gap: 7px; }
+.ml-two .ml-tab > i { font-size: 22px; }
+.ml-two .ml-tab b { font-size: 13px; }
