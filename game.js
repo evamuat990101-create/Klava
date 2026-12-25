@@ -10,9 +10,11 @@
   const SND = window.KlavaSound || { sfx() { }, voice() { return 0; }, pick() { }, seq() { }, loop() { }, setMuted() { }, isMuted: () => true };
   const SAL = window.KlavaSalon;
   const KH = window.KlavaHome;   // «Дом»: уход за Клавой и Жорой — шкалы, сон, мимика (home.js, обновление 16.12)
-  const GAMES_V = 3;   // номер набора «Игр»: вырос — на вкладке «Игры» точка «новое» (3 — 16.12: туда переехали «Цветочный» и «Герои»)
+  const GAMES_V = 4;   // номер набора «Игр»: вырос — на вкладке «Игры» точка «новое» (3 — 16.12: туда переехали «Цветочный» и «Герои»)
   const KC = window.KlavaChars;   // «Персонажи»: герои сериала, ступени «лучше / хуже» и их сундуки (chars.js)
   const KF = window.KlavaFlowers;   // «Цветочный»: 3D-остров с Клавиной цветочной лавкой (flowers.js, three.js грузится при первом входе)
+  const HOL = window.KlavaSeason;   // «Каникулы Клавы»: дела дня и награды сезона (season.js, с 31.12.2026)
+  const STO = window.KlavaStories;   // «История Клавы»: серии с выбором (stories.js, с 25.12)
   const WR = window.KlavaWardrobe, KI = window.KlavaItems;   // гардероб: сундуки, вещи, образы (wardrobe.js, items.js)
   // Глава 2 «Салон Клавы» (рисунок и экран — chapter2.js). Открывается на 100% вау. 6 зон по 5 уровней:
   // ремонт за ❤️ и время, бригада одна (за раз — одна зона). Салон приносит ❤️ от клиенток: 30 в час
@@ -65,7 +67,7 @@
   const rafNow = () => Date.now() + rafSkew;
   const rafKey = (x) => (x ? JSON.stringify(Object.assign({}, x, { now: 0 })) : "");
   // поверх игры ничего не открыто — можно показать окно «ТЫ ВЫИГРАЛА!»
-  const rafQuiet = () => $("modal").hidden && !inGame() && ![SAL, WR, C2, KC, KF, KH].some((x) => x && x.isOpen && x.isOpen());
+  const rafQuiet = () => $("modal").hidden && !inGame() && ![SAL, WR, C2, KC, KF, KH, STO].some((x) => x && x.isOpen && x.isOpen());
   const rafPrizeLeft = () => ((raf && raf.prize) || []).filter((p) => !S.claimed.includes("a:" + p.r));
   // сроки — от бота (он главный), без связи — свои
   const rafT = () => (raf && raf.end ? { start: raf.start * 1000, end: raf.end * 1000, draw: raf.draw * 1000, show: raf.show * 1000 } : RAFFLE);
@@ -77,9 +79,12 @@
   // Ссылка на игру в Телеграме: https://t.me/<имя_бота>/play («play» — короткое имя из /newapp в BotFather)
   const BOT_APP = "https://t.me/klavaijora_bot/play";
   const BOT_CHAT = "https://t.me/klavaijora_bot";   // приглашения идут через чат с ботом: так бот узнаёт, кто кого позвал
-  // за подругу по ссылке (с 18.12.2026): +300 ❤️ и +10 💎. До этого было +100 ❤️ — столько и считаем у старых записей без lk/gl.
+  // за подругу по ссылке (с 25.12.2026): +300 ❤️ и +5 💎, и только когда она открыла игру и сделала первую процедуру — это проверяет бот.
+  // Сколько дать, написано в самом подарке (h, g). Подарки, которые бот прислал раньше, — без этих чисел: за них, как обещали, +10 💎 (REF_WAS).
+  // До 18.12 было +100 ❤️ — столько и считаем у старых записей без lk/gl.
   // В записи подруги — сколько за неё начислено (lk ❤️, gl 💎): по ним сводка в «Бонусах» и слияние копий
-  const REF_BONUS = { h: 300, gl: 10 }, REF_OLD = 100, REF_PRIZE = "+300 ❤️ и +10 💎";
+  const REF_BONUS = { h: 300, gl: 5 }, REF_WAS = { h: 300, gl: 10 }, REF_OLD = 100, REF_PRIZE = "+300 ❤️ и +5 💎";
+  const STAR_BACK = 200;   // 💎 тем, кто купил ★ до 25.12.2026, — цена первой ★ (коллекция «1–5» стала доступна и без неё)
   const refGot = (f) => ({ h: f && f.lk != null ? Math.max(0, Math.min(1000, Math.floor(Number(f.lk) || 0))) : REF_OLD,
     gl: f && f.gl != null ? Math.max(0, Math.min(100, Math.floor(Number(f.gl) || 0))) : 0 });
   // Реклама за награду — сеть AdsGram (adsgram.ai). Игрок сам жмёт кнопку во вкладке «Бонусы»;
@@ -107,7 +112,6 @@
   // время у Зои в минутах: 2, 5, 10 и дальше вдвое больше с каждым уровнем
   const MINS = [2, 5, 10, 20, 40, 80, 160, 320, 640, 1280];
   const MIN = 60000;
-  const FAIL = [0, 0, 0, 0, 0, 0.1, 0.2, 0.3, 0.4, 0.5];
   const STARS = [10, 15, 25, 40, 55, 75, 110, 150, 215, 305];
 
   const PROCS = [
@@ -263,6 +267,7 @@
   ];
   // Подарок к каждой покупке: +25% блёсток и по 10 ❤️ за каждую купленную 💎, но не больше 10 000 ❤️.
   // Тот же расчёт в bot/worker.js: бот пишет игроку, сколько пришло, и кладёт подарок в кнопку «Не пришло? Забрать».
+  const KIT = { stars: 50, gl: 200, h: 1500, item: "yny3" };   // «Набор новенькой» (пакет start у бота, с 25.12): 💎, ❤️ и образ «Первый бал»
   const BONUS = { gl: 0.25, h: 10, hMax: 10000 };
   const bonusOf = (p,rate=BONUS.gl) => ({ gl: Math.round(p.gl * rate), h: rate===2?30*p.gl:Math.min(BONUS.hMax,p.gl*BONUS.h), co:rate===2?3*p.gl:0 });
   const bonusLine = (b) => [b.gl ? `+${fmt(b.gl)} 💎` : "", b.h ? `+${fmt(b.h)} ❤️` : "",b.co?`+${fmt(b.co)} 🪙`:""].filter(Boolean).join(" и ");
@@ -272,13 +277,6 @@
     ["Даша", 73, 0], ["Алина_W", 64, 0], ["Соня", 52, 0], ["Карина", 41, 0], ["Полина", 27, 0],
   ];
   const ZOYA_OK = ["Сорок лет стригу — рука не дрогнула!", "Вот, другое дело!", "Ну, Клавдия, держись: Стас упадёт!", "Красота — страшная сила!"];
-  const ZOYA_FAIL = {
-    hair: "Перекисью перестаралась — волосы позеленели. Ничего, перекрасим!",
-    skin: "Маска из огурца оказалась маской из кабачка. Пятнами пошла!",
-    teeth: "Отбеливала содой — теперь зубы светятся в темноте. Не годится.",
-    nose: "Прищепку передержали. Нос как помидор — подождём, спадёт.",
-    eyes: "Перепутала очки — это были мои, для чтения. Всё плывёт!",
-  };
 
   // «Мои образы» (обновление 12.12): игрок сохраняет, что сейчас на Клаве, и потом надевает это в одно касание.
   // Образ — { id, n: название, t: когда сохранён, p: выбор из S.pick (только то, что не как у новой Клавы; oc — цвет наряда),
@@ -307,7 +305,7 @@
     // глава 2: уровни зон, текущий ремонт, с какого момента копятся ❤️ (0 — салон ещё не открывали), накоплено, выданные звёзды
     ch2: { lv: { walls: 0, mirror: 0, chair: 0, light: 0, sofa: 0, decor: 0 }, job: null, at: 0, bank: 0, stars: 0, seen: false },
     pays: [], claimed: [], savedAt: 0,   // покупки за звёзды, забранные подарки, время сохранения (для облака)
-    tasks: {},   // задания в «Бонусах» (с 19.12): { id: { o — когда открыла ссылку, d — когда забрала награду } }
+    tasks: {},   // отметки заданий, которые были в «Бонусах» 19–25.12.2026 (самих заданий больше нет)
     rev: 0,   // номер сохранения: растёт с каждым изменением, по нему видно, какая копия новее
   });
   // Прогресс лежит в трёх местах: в телефоне (localStorage), в облаке Телеграма и копией у бота.
@@ -360,7 +358,7 @@
     const sum = (o) => (o && typeof o === "object" ? Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0) : 0);
     return [Number(st.restoreN) || 0, sum(st.lv), Number(st.stars) || 0,
       n(st.ownedOutfits) + n(st.ownedAcc) + n(st.ownedColors) + n(st.ownedScenes) + n(st.ownedZhora) + n(st.items) + n(st.ownedBeauty)
-        + Object.keys(st.courses && typeof st.courses === "object" ? st.courses : {}).length,
+        + Object.keys(st.courses && typeof st.courses === "object" ? st.courses : {}).length + (HOL ? HOL.prog(st.hol) : 0) + (STO ? STO.prog(st.story) : 0),
       n(st.pays), n(st.claimed), n(st.refFriends), sum(st.ch2 && st.ch2.lv), KC ? KC.prog(st.chars) : 0, KF ? KF.prog(st.fl, st.quay) : 0];
   }
   // какая копия лучше: 1 — a, -1 — b, 0 — одинаковые. Копия, которую восстановил автор (/restore), главнее всех,
@@ -411,6 +409,7 @@
     if (st.home) st.home.photos = st.home.photos.filter(isObj);
     if (st.fl != null && !isObj(st.fl)) delete st.fl;
     if (st.quay != null && !isObj(st.quay)) delete st.quay;   // набережная «Цветочного» (с 25.12)
+    for (const [k, M] of [["hol", HOL], ["story", STO]]) if (st[k] !== undefined) { const h = M ? M.fix(st[k]) : isObj(st[k]) ? st[k] : undefined; if (h) st[k] = h; else delete st[k]; }   // каникулы и история (с 25.12)
     st.mig = isObj(st.mig) ? st.mig : {};   // разовые отметки обновлений: { upd1216: 1, … } — новые отметки только сюда
   }
   // старые сохранения: купальник убран из игры (вернуть блёстки), кепка переехала в аксессуары
@@ -488,6 +487,7 @@
       }
     }
     st.pays = st.pays || []; st.claimed = st.claimed || [];
+    if (st.pays.some((x) => x.p === "start") && !st.items.includes(KIT.item)) st.items.push(KIT.item);   // набор куплен, а образ не дошёл (кнопку бота нажали в старой версии игры)
     st.likes = Math.max(0, Number(st.likes) || 0); st.glitter = Math.max(0, Number(st.glitter) || 0);
     // гардероб: вещи только добавляются (номера не выбрасываем, даже незнакомые — вдруг каталог не загрузился)
     st.items = Array.isArray(st.items) ? [...new Set(st.items.filter((x) => typeof x === "string"))] : [];
@@ -558,6 +558,13 @@
         if (!isNewPlayer) addNote("✨ Новое: образы LUXURY на день, дуэль подруг и корона за 7 дней подряд");
       }
     } catch (e) { console.warn("migrate upd1224", e); }
+    // 25.12: коллекция «1–5» открыта всем с 20% вау. Кто купил ★ раньше — тем цена первой обратно, один раз (о ней скажет окно newsTick)
+    try {
+      if (!st.mig.upd1225) {
+        st.mig.upd1225 = 1;
+        if (Math.floor(Number(st.stars) || 0) >= 1) { st.glitter += STAR_BACK; st.mig.starBack = 1; }
+      }
+    } catch (e) { console.warn("migrate upd1225", e); }
     // 16.12 «Дом»: уход — новый ключ S.care. Нет его — создаём из старого S.home (сытость Жоры, настроение Клавы), остальные шкалы 80%;
     // есть — только чиним (числа 0…100, сон не дольше 15 минут). S.home не трогаем: там альбом и «Счастливый день».
     // clock() здесь ещё нельзя (объявлен ниже) — время считаем так же, как он
@@ -628,6 +635,11 @@
     { id: "gold", name: "Золотое сияние" },
     { id: "purple", name: "Божественное сияние" },{id:"diamond", name:"Божественная роскошь"}];
   const glowTier = (s) => { s = Math.floor(+s || 0); return s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0; };
+  // Что можно ПОКУПАТЬ в «Сиянии»: первая коллекция «1–5» открыта всем с 20% вау, без ★ (с 25.12.2026), дальше — по ★.
+  // Корона, титул, свечение и место в топе — по-прежнему только за ★ (glowTier)
+  const GLOW_WOW = 20;
+  const glowOpen = (st) => Math.max(glowTier(st.stars), wowOf(st) >= GLOW_WOW ? 1 : 0);
+  const tierNeed = (t) => (t === 1 ? GLOW_WOW + "% вау" : "★" + [0, 1, 5, 10, 20][t]);
 
   // ---------------- отрисовка Клавы ----------------
   // параметры рисунка для любого состояния: настоящего (S) или примерки перед покупкой
@@ -708,7 +720,7 @@
   const ZH_SCENE = { room: "Дом! Дом!", salon: "Зоя! Зоя!", kiosk: "Цветочки! Цветочки!", park: "Гулять! Гулять!",
     city: "Москва! Москва!", maldives: "Мальдивы! Мальдивы!", wedding: "Горько! Горько!",
     cafe: "Кофейку! Кофейку!", green: "Джунгли! Джунгли!", lavender: "Бабочки! Бабочки!", bday: "Тор-р-рт! Тор-р-рт!",
-    newyear: "Ёлочка, гор-р-ри!", balloons: "Летим! Летим!", shell: "Буль-буль! Буль-буль!", dream: "Звёздочка! Звёздочка!" };
+    newyear: "Ёлочка, гор-р-ри!", balloons: "Летим! Летим!", shell: "Буль-буль! Буль-буль!", dream: "Звёздочка! Звёздочка!", nyrink: "На каток! На каток!" };
   const hungry = () => (KH ? KH.need("z", "food") < 30 : SAL && SAL.need("food") < 30);
   function zhora(text) {
     const w = wow();
@@ -996,7 +1008,11 @@
     h += w >= 100
       ? `<div class="card star"><div class="row"><div><b>★ Сияние ${S.stars} → ${S.stars + 1}</b><div class="sub">Потолка нет. Каждая ★ — свечение, титул и рамка в топе.</div></div>
          <button class="btn gl" data-act="star">${starCost()} 💎</button></div></div>`
-      : `<div class="card star locked"><b>★ Сияние</b><div class="sub">Откроется на 100% вау. Дальше прокачка бесконечная.</div></div>`;
+      : w >= GLOW_WOW
+        ? `<div class="card star"><div class="row"><div class="pn"><b>✨ Сияние открыто</b><div class="sub">Коллекция «1–5» уже твоя. На 100% вау откроются ★ и остальные</div></div>
+         <button class="btn gl" data-act="goTab" data-v="glow">Смотреть</button></div></div>`
+        : `<div class="card star"><div class="row"><div class="pn"><b>✨ Сияние — с ${GLOW_WOW}% вау</b><div class="sub">Сейчас у тебя ${w}%. Примерять наряды можно уже сейчас</div></div>
+         <button class="btn gl" data-act="goTab" data-v="glow">Примерить</button></div></div>`;
     h += beautyCard();
     for (const p of PROCS) {
       const lv = S.lv[p.id], max = lv >= 10, job = S.jobs[p.id], busy = !!job, open = S.open === p.id;
@@ -1016,9 +1032,9 @@
         const poor = S.likes < LIKES[lv];
         h += `<div class="acts">
           <button class="btn zoya ${poor ? "poor" : ""}" data-act="zoya" data-v="${p.id}">
-            <b>У бабы Зои</b><span><em>${fmt(LIKES[lv])} ❤️</em> · ⏱ ${minText(MINS[lv])}${FAIL[lv] ? ` · провал ${FAIL[lv] * 100}%` : ""}</span></button>
+            <b>У бабы Зои</b><span><em>${fmt(LIKES[lv])} ❤️</em> · ⏱ ${minText(MINS[lv])}</span></button>
           <button class="btn gl" data-act="maldives" data-v="${p.id}">
-            <b>Мальдивы</b><span>${STARS[lv]} 💎 · сразу, без провала</span></button>
+            <b>Мальдивы</b><span>${STARS[lv]} 💎 · готово сразу</span></button>
         </div>`;
         if (S.tickets > 0) h += `<button class="btn ticket" data-act="ticket" data-v="${p.id}">🎫 Билет на Мальдивы — бесплатно <small>(есть: ${S.tickets})</small></button>`;
       }
@@ -1375,12 +1391,12 @@
   let targetTier=0;
   function panelScenes() {
     let h = `<div class="hint">Куда отправить Клаву? Фоны навсегда · за ❤️ или 100 💎 за «Новогодний салют».</div><div class="scenes">`;
-    for (const sc of KS.LIST.filter(x=>x.id!=="m20sc10"||S.stars>=20).slice().sort((a,b)=>targetTier?Number(b.tier===targetTier)-Number(a.tier===targetTier):0)) {
+    for (const sc of KS.LIST.filter(x=>(x.id!=="m20sc10"||S.stars>=20)&&(!x.prize||sceneOwned(x)||HOL&&HOL.on())).slice().sort((a,b)=>targetTier?Number(b.tier===targetTier)-Number(a.tier===targetTier):0)) {
       const on = S.scene === sc.id, owned = sceneOwned(sc);
       h += `<div class="scn ${on ? "on" : ""}"><div class="scn-th">${KS.svg(sc.id, { still: true })}</div>
         <b>${sc.name}</b><div class="sub">${sc.desc}</div>
         ${on ? `<span class="tag">✓ сейчас</span>` : owned ? `<button class="btn mini" data-act="scene" data-v="${sc.id}">Выбрать</button>`
-          : sc.tier>glowTier(S.stars)?`<span class="tag">🔒 ★${[0,1,5,10,20][sc.tier]}</span>`: `<button class="btn mini ${(sc.gem?S.glitter:S.likes) >= sc.price ? "ready" : ""}" data-act="buyScene" data-v="${sc.id}">${fmt(sc.price)} ${sc.gem?"💎":"❤️"}</button>`}</div>`;
+          : sc.prize?`<button class="btn mini" data-act="hol">❄️ Приз каникул</button>`: sc.tier>glowOpen(S)?`<span class="tag">🔒 ${tierNeed(sc.tier)}</span>`: `<button class="btn mini ${(sc.gem?S.glitter:S.likes) >= sc.price ? "ready" : ""}" data-act="buyScene" data-v="${sc.id}">${fmt(sc.price)} ${sc.gem?"💎":"❤️"}</button>`}</div>`;
     }
     return h + `</div>`;
   }
@@ -1407,163 +1423,20 @@
   // Точка на подвкладке — что там ждёт: награда за вход или розыгрыш (на открытой подвкладке точки нет)
   const ETABS = [["bonus", "🎁", "Бонусы"], ["courses", "🎬", "Курсы"]];
   const coursesOn = () => tab === "earn" && etab === "courses";   // «Курсы» сейчас на экране
-  const etabDot = (k) => k !== etab && (k === "courses" ? rafNew() : !loginInfo().claimed || tasksNew());
+  const etabDot = (k) => k !== etab && (k === "courses" ? rafNew() : !loginInfo().claimed || (!!HOL && HOL.dot()));
   function panelEarn() {
-    questList();
     const h = `<div class="subtabs two">${ETABS.map(([k, i, n]) => `<button class="${etab === k ? "on" : ""}${etabDot(k) ? " dot" : ""}" data-act="etab" data-v="${k}"><i>${i}</i>${n}</button>`).join("")}</div>`;
     if (etab === "courses") return h + panelAbout();
-    return h + `<div class="card"><div class="row" data-act="daily"><div class="pn"><b>🎁 Награда за вход</b><div class="sub" id="dailySub"></div></div>
+    return h + (HOL ? HOL.card() : "") + kitCard() + `<div class="card"><div class="row" data-act="daily"><div class="pn"><b>🎁 Награда за вход</b><div class="sub" id="dailySub"></div></div>
         <button class="btn" id="dailyBtn" data-act="daily">Забрать</button></div></div>
-      ${taskCards()}
-      ${adCard()}
+      ${refCard()}
       ${duelCard()}
-      ${refCard()}`;
+      ${adCard()}
+      ${bellCard()}`;
   }
 
-  // ---------------- задания (с 19.12) ----------------
-  // Подписка на канал: проверить её игра не может (YouTube этого не даёт) — открываем канал, вернулась — забирает награду.
-  // Каждое задание — один раз на игрока (отметка в S.tasks). Новое задание — ещё одна строка; id потом не менять.
-  // tg: 1 — ссылка на Телеграм (бот): открываем внутри Телеграма, задание «Открой бота», а не «Подпишись»
-  const TASKS = [
-    // 24.12: ролик Зины «Мармеладка» на трёх площадках; look: 1 — кнопка «Смотреть»
-    { id: "yt_BC8mpl5q4yw", icon: "🎬", name: "Видео №3 на YouTube", about: "Поставить лайк, сделать репост и посмотреть 30 секунд.", url: "https://www.youtube.com/shorts/BC8mpl5q4yw", gl: 10, look: 1 },
-    { id: "ig_DhVh5buvRzt", icon: "📸", name: "Видео в Instagram", about: "Поставить лайк, сделать репост и посмотреть 30 секунд.", url: "https://www.instagram.com/reel/DhVh5buvRzt/", gl: 10, look: 1 },
-    { id: "tt_7722893833024982292", icon: "🎵", name: "Видео в TikTok", about: "Поставить лайк, сделать репост и посмотреть 30 секунд.", url: "https://www.tiktok.com/@zinazombie/video/7722893833024982292", gl: 10, look: 1 },
-    { id:"yt_MJ0XCGOrUvk", icon:"🎬", name:"Видео №1 на YouTube", about:"Поставить лайк, сделать репост, посмотреть 30 секунд.", url:"https://youtu.be/MJ0XCGOrUvk?si=o6TMBloD1BWLSuGo", gl:20, look:1 },
-    { id:"yt_ZAGKlc3OaU4", icon:"🎬", name:"Видео №2 на YouTube", about:"Поставить лайк, сделать репост, посмотреть 30 секунд.", url:"https://youtu.be/ZAGKlc3OaU4?si=RgiqWhZ8Qbvixxxo", gl:20, look:1 },
-    { id: "zina_yt", icon: "🧟‍♀️", name: "Подпишись на «Зину»", about: "Мультсериал про Зину-зомби на YouTube",
-      url: "https://www.youtube.com/channel/UCNMm36otIlcQpLs8Vh5JMXA?sub_confirmation=1", gl: 20 },
-    // 19.12: ещё 8 подписок и 2 бота, по 10 💎
-    { id: "zina_tt", icon: "🎵", name: "Зина в TikTok", about: "Подпишись на @zinazombie", url: "https://www.tiktok.com/@zinazombie", gl: 10 },
-    { id: "zina_ig", icon: "📸", name: "Зина в Instagram", about: "Подпишись на @zinazombi", url: "https://www.instagram.com/zinazombi/", gl: 10 },
-    { id: "pz_yt", icon: "▶️", name: "«После заката» на YouTube", about: "Сериал про Веру, которая проснулась в теле злой мачехи", url: "https://www.youtube.com/@posle.zakatatv", gl: 10 },
-    { id: "pz_ig", icon: "📸", name: "«После заката» в Instagram", about: "Подпишись на @poslezakata.tv", url: "https://www.instagram.com/poslezakata.tv/", gl: 10 },
-    { id: "pz_tt", icon: "🎵", name: "«После заката» в TikTok", about: "Подпишись на @poslezakata.tv", url: "https://www.tiktok.com/@poslezakata.tv", gl: 10 },
-    { id: "klava_tt", icon: "🎵", name: "Клава в TikTok", about: "Подпишись на @klavaiijora", url: "https://www.tiktok.com/@klavaiijora", gl: 10 },
-    { id: "klava_yt", icon: "▶️", name: "Клава на YouTube", about: "Мультсериал про Клаву: ход событий выбираешь ты", url: "https://www.youtube.com/@Klavaijora", gl: 10 },
-    { id: "klava_ig", icon: "📸", name: "Клава в Instagram", about: "Подпишись на @klavaijora", url: "https://www.instagram.com/klavaijora/", gl: 10 },
-    { id: "bot_pozdrav", icon: "🎅", name: "Бот «Мультик-поздравление»", about: "Мультик с именем и фото ребёнка: Дед Мороз, Снегурочка, Клава", url: "https://t.me/multik_pozdrav_bot", gl: 10, tg: 1 },
-    { id: "bot_nehumi", icon: "🤫", name: "Игра «НЕ ШУМИ!»", about: "Хоррор в Телеграме: крадись по заброшкам и не шуми — монстр всё слышит", url: "https://t.me/NeHumi_bot", gl: 10, tg: 1 },
-  ];
-  const builtins=TASKS.slice(), taskEndpoint=BOT_API+'/tasks', taskBusy=new Set();
-  let questLoading=false, questSeen='', questTime=0;
-  async function questFetch(data) {
-    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
-    try{
-      const r=await fetch(taskEndpoint,{signal:ctl.signal,...(data?{method:"POST",keepalive:true,body:JSON.stringify({...data,d:TG.initData})}:{})});
-      if(!r.ok)throw Error(String(r.status));
-      return await r.json();
-    }finally{clearTimeout(timer)}
-  }
-  async function questList(force=false){
-    if(questLoading||(!force&&Date.now()-questTime<15000))return;
-    questLoading=true;questTime=Date.now();
-    try{
-      const j=await questFetch();
-      if(!Array.isArray(j.tasks))return;
-      const fresh=j.tasks.filter(t=>t&&Number.isSafeInteger(t.id)&&Number.isInteger(t.gl)&&t.gl>0&&t.gl<=10000&&Number.isInteger(t.wait)&&t.wait>=1000&&t.wait<=86400000&&typeof t.url==='string'&&/^https:\/\//i.test(t.url)&&typeof t.name==='string'&&typeof t.about==='string'&&typeof t.rev==='string');
-      const key=JSON.stringify(fresh);
-      if(key===questSeen)return;
-      questSeen=key;
-      const remote=fresh.map(t=>({...t,num:t.id,id:'botq_'+t.id,icon:'🎯',tg:/^https:\/\/t\.me\//i.test(t.url)}));
-      TASKS.splice(0,TASKS.length,...remote,...builtins);
-      if(tab==='earn'&&etab==='bonus')drawPanel();
-      markDaily();
-    }catch(e){/* retain the built-in list and the last successful response */}
-    finally{questLoading=false}
-  }
-  async function questAction(t,op){
-    const id=t.id;
-    if(taskBusy.has(id)||taskSt(id).d)return;
-    if(!TG?.initData){toast('Открой игру через Telegram');return}
-    taskBusy.add(id);
-    const k='klava_claim_'+(TG.initDataUnsafe?.user?.id||'local')+'_'+id;
-    try{
-      let token='';
-      if(op==='claim'){
-        try{token=localStorage.getItem(k)||''}catch{}
-        if(!token){
-          token=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
-          try{localStorage.setItem(k,token)}catch{}
-        }
-      }
-      const j=await questFetch({id:t.num,rev:t.rev,op,token});
-      if(taskSt(id).d)return;
-      if(j.error==='changed'){toast('Задание изменилось. Обновляю список');questList(true);return}
-      if(j.error==='open'){delete S.tasks[id];save();toast('Открой задание ещё раз');return}
-      if(j.done){
-        const paid=op==='claim'&&Number.isInteger(j.gl)&&j.gl>0&&j.gl<=10000?j.gl:0;
-        S.tasks[id]={o:taskSt(id).o||Date.now(),d:Date.now(),amount:paid||null};
-        S.glitter+=paid;save();syncNow();
-        try{localStorage.removeItem(k)}catch{}
-        if(paid){SND.sfx('sparkle');haptic('success');toast('+'+paid+' 💎 · '+t.name)}
-        else toast('Награда уже получена');
-        redraw();return;
-      }
-      if(!Number.isFinite(j.remaining))throw Error();
-      S.tasks[id]={o:Date.now()-t.wait+Math.max(0,j.remaining)};save();
-    }catch(e){toast('Нет ответа от бота. Попробуй ещё раз')}
-    finally{taskBusy.delete(id);if(tab==='earn'&&etab==='bonus')drawPanel();markDaily()}
-  }
-  window.addEventListener('pageshow',()=>questList());
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)questList()});
-  setInterval(()=>{if(!document.hidden&&tab==='earn'&&etab==='bonus')questList()},30000);
-  const TASK_WAIT = 60000;   // проверка — ровно минута, потом «Забрать»; выполненное задание исчезает (с 24.12 одинаково для всех)
-  const taskSt = (id) => { if (!S.tasks || typeof S.tasks !== "object" || Array.isArray(S.tasks)) S.tasks = {}; const v = S.tasks[id]; return v && typeof v === "object" ? v : {}; };
-  // точка на «Бонусах»: есть задание, которое ещё не открывала, или награда, которую пора забрать
-  const tasksNew = () => TASKS.some((t) => { const st = taskSt(t.id); return !st.d && (!st.o || !taskSeconds(t, st)); });
-  const taskDelay = t => t.num ? t.wait : TASK_WAIT;   // у заданий из бота минуту считает сервер
-  // часы на телефоне перевели назад — ждём не дольше обычной проверки
-  const taskSeconds = (t,st) => { if (+st.o > Date.now()) st.o = Date.now(); return Math.max(0, Math.ceil((Number(st.o)+taskDelay(t)-Date.now())/1000)); };
-  const taskBtn = sec => sec > 0 ? "Проверка " + sec + " с" : "Забрать";
-  let taskTimer;
-  function updateTaskTimers(){
-    clearTimeout(taskTimer);
-    let pending=false;
-    document.querySelectorAll(".tasks [data-act=taskGet]").forEach(btn=>{
-      const t=TASKS.find(x=>x.id===btn.dataset.v);
-      if(!t)return;
-      const sec=taskSeconds(t,taskSt(t.id));
-      btn.disabled=sec>0;
-      btn.textContent=taskBtn(sec);
-      if(sec>0)pending=true;
-    });
-    if(pending)taskTimer=setTimeout(updateTaskTimers,500);
-  }
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)updateTaskTimers()});
-  window.addEventListener("pageshow",updateTaskTimers);
-  function taskCards() {
-    const left=TASKS.filter(t=>!taskSt(t.id).d);   // выполненные исчезают совсем (отметка о награде остаётся в S.tasks)
-    const rows=left.map(t=>{
-      const st=taskSt(t.id),sec=st.o?taskSeconds(t,st):0;
-      const btn=st.o ? `<button class="btn ready" data-act="taskGet" data-v="${t.id}"${sec?" disabled":""}>${taskBtn(sec)}</button>`
-        : `<button class="btn ready" data-act="taskGo" data-v="${t.id}">${t.num||t.tg?"Открыть":t.look?"Смотреть":"Подписаться"}</button>`;
-      return `<div class="row tk" data-act="taskGo" data-v="${t.id}"><div class="tk-i">${t.icon}</div><div class="pn"><b>${esc(t.name)} · +${t.gl}&nbsp;💎</b><div class="sub">${esc(t.about)}</div>${st.o?'<span class="tk-again">Открыть ещё раз ↗</span>':""}</div>${btn}</div>`;
-    }).join("");
-    const sum=left.reduce((a,t)=>a+t.gl,0);
-    clearTimeout(taskTimer);
-    taskTimer=setTimeout(updateTaskTimers,0);
-    return `<div class="card tasks"><div class="tk-hd"><b>📋 Задания за 💎</b><span>${sum?"Ещё +"+sum+" 💎":"Все выполнены 💖"}</span></div>${left.length?'<div class="sub">Проверка идёт минуту, потом забирай награду.</div>':'<div class="sub">Новые задания появятся здесь.</div>'}${rows}</div>`;
-  }
-  function taskGo(id) {
-    const t = TASKS.find((x) => x.id === id); if (!t) return;
-    SND.sfx("click", { vol: 0.35 });
-    if(t.num){if(!TG?.initData){toast("Открой игру через Telegram");return}if(!taskSt(id).o)questAction(t,"open")}
-    if (t.tg && TG && TG.openTelegramLink) TG.openTelegramLink(t.url); else if (TG && TG.openLink) TG.openLink(t.url); else window.open(t.url, "_blank");
-    const st = taskSt(id);
-    if(t.num)return;
-    if (!st.o && !st.d) { S.tasks[id] = { o: Date.now() }; save(); }
-    drawPanel(); markDaily();
-  }
-  function taskGet(id) {
-    const t = TASKS.find((x) => x.id === id), st = taskSt(id);
-    if (!t || st.d || !st.o || taskSeconds(t, st) > 0) return;
-    if(t.num)return questAction(t,"claim");
-    S.tasks[id] = { o: st.o, d: Date.now() }; S.glitter += t.gl;
-    save(); syncNow();   // в телефон, облако и боту — сразу
-    try { SND.sfx("sparkle"); haptic("success"); zhora("Блёстки! Блёстки!"); toast(`+${t.gl} 💎 · ${t.name}`); } catch (e) { }
-    redraw();
-  }
+  // Заданий за 💎 в игре больше нет (решение автора 25.12.2026: их не выполняли, а награду забирали).
+  // S.tasks со старыми отметками остаётся в сохранении: если задания вернутся, второй раз за них не заплатим
 
   // ---------------- реклама за награду (AdsGram) ----------------
   // Работает только внутри Телеграма: AdsGram узнаёт игрока по данным Телеграма.
@@ -1656,18 +1529,76 @@
   // ---------------- приглашения ----------------
   const myId = () => TG && TG.initDataUnsafe && TG.initDataUnsafe.user ? TG.initDataUnsafe.user.id : 0;
   // в настоящей игре ссылка ведёт в чат с ботом: подруга жмёт «Старт», бот проверяет, что она новенькая,
-  // и присылает пригласившей кнопку «Забрать +300 ❤️ и +10 💎»
+  // и ждёт её первую процедуру — тогда пригласившей приходит кнопка «Забрать +300 ❤️ и +5 💎» (REF_BONUS)
   const refLink = () => LIVE && myId() ? `${BOT_CHAT}?start=ref_${myId().toString(36)}` : `${BOT_APP}?startapp=ref_${S.refCode}`;
   function refCard() {
     const n = S.refFriends.length, sum = S.refFriends.reduce((a, f) => { const b = refGot(f); a.h += b.h; a.gl += b.gl; return a; }, { h: 0, gl: 0 });
     const who = n ? S.refFriends.slice(-3).map((f) => f.name).join(", ") + (n > 3 ? " и ещё " + (n - 3) : "") : "";
     return `<div class="card ref"><div class="pn"><b>👭 Пригласи подругу — ${REF_PRIZE}</b>
-        <div class="sub">${LIVE ? `Когда подруга впервые откроет игру по твоей ссылке, бот пришлёт тебе кнопку «Забрать ${REF_PRIZE}».` : "Подарок придёт, когда подруга впервые откроет игру по твоей ссылке."} За каждую новую подругу, без лимита.</div></div>
+        <div class="sub">Подруга открывает игру по твоей ссылке и делает первую процедуру у Зои — подарок твой. За каждую новую подругу, без лимита.</div></div>
       <div class="reflink">${refLink().replace("https://", "")}</div>
       <div class="refbtns"><button class="btn" data-act="refShare">Отправить подругам</button><button class="btn" data-act="refCopy">Копировать</button></div>
-      <div class="sub">${n ? `Пришли по ссылке: <b>${n}</b> · ты получила <b>${fmt(sum.h)} ❤️${sum.gl ? ` и ${fmt(sum.gl)} 💎` : ""}</b><br>${who}` : "Пока никто не пришёл."}</div>
+      ${refWaitHTML()}
+      <div class="sub">${n ? `Подруг в игре: <b>${n}</b> · ты получила <b>${fmt(sum.h)} ❤️${sum.gl ? ` и ${fmt(sum.gl)} 💎` : ""}</b><br>${who}` : "Пока никто не пришёл."}</div>
       ${TEST ? `<button class="btn mini" style="margin-top:8px" data-act="refDemo">Тест: подруга пришла по ссылке</button>` : ""}
     </div>`;
+  }
+  // подруги, которые нажали «Старт» по ссылке, но ещё не сделали первую процедуру: список держит бот (/refs)
+  let refWait = null, refWaitAt = 0;
+  function refWaitHTML() {
+    if (srvOn() && Date.now() - refWaitAt > 60000) {
+      refWaitAt = Date.now();
+      srvCall("/refs", {}).then((x) => {
+        const w = x && Number(x.n) > 0 && Array.isArray(x.names) ? { n: Math.floor(Number(x.n)), names: x.names.map(String).slice(0, 3) } : null;
+        if (JSON.stringify(w) === JSON.stringify(refWait)) return;
+        refWait = w; if (tab === "earn" && etab === "bonus" && $("modal").hidden) drawPanel();
+      }).catch(() => { });   // бот не ответил или ещё старый — строки просто нет
+    }
+    if (!refWait) return "";
+    const more = refWait.n - refWait.names.length;
+    return `<div class="ref-wait"><span>⏳ Ждём первую процедуру: <b>${refWait.names.map(esc).join(", ")}${more > 0 ? " и ещё " + more : ""}</b></span>
+      <button class="btn mini" data-act="refNudge">Напомнить</button></div>`;
+  }
+  function refNudge() {
+    const text = "Ты уже заглянула к Клаве? Сделай ей первую процедуру у Зои, это две минуты 💅";
+    if (TG) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent(text));
+    else copyText(text + " " + refLink());
+  }
+  // ---------------- личные напоминания от бота (с 25.12) ----------------
+  // «Причёска готова, Зоя ждёт»: бот пишет сам, не чаще раза в день; отключить можно здесь или кнопкой под сообщением.
+  // Включено ли — помнит бот (/remind). Кто открыл игру мимо чата с ботом, тому он писать не может, пока игрок не разрешит
+  let bell = null, bellAt = 0, bellBusy = false;
+  const canWrite = () => { const u = TG && TG.initDataUnsafe && TG.initDataUnsafe.user; return !!(u && u.allows_write_to_pm) || !!(bell && bell.ok); };
+  function bellCard() {
+    if (!srvOn()) return "";
+    if (!bell && Date.now() - bellAt > 60000) {
+      bellAt = Date.now();
+      srvCall("/remind", { op: "get" }).then((x) => { if (x && "on" in x) { bell = { on: !!x.on }; if (tab === "earn" && etab === "bonus" && $("modal").hidden) drawPanel(); } }).catch(() => { });
+    }
+    if (!bell) return "";
+    const on = bell.on && canWrite();
+    return `<div class="card"><div class="row"><div class="pn"><b>${on ? "🔔" : "🔕"} Напоминания от бота</b><div class="sub">${on ? "Напишет, когда Зоя закончит. Не чаще раза в день" : "Включи — бот напишет, когда Зоя закончит процедуру"}</div></div>
+      <button class="btn ${on ? "mini" : "ready"}" data-act="bell" ${bellBusy ? "disabled" : ""}>${on ? "Отключить" : "Включить"}</button></div></div>`;
+  }
+  function bellSet(on) {
+    if (bellBusy || !srvOn()) return;
+    const go = () => {
+      bellBusy = true; drawPanel();
+      srvCall("/remind", { op: on ? "on" : "off" }).then((x) => {
+        bell = { on: !!(x && x.on), ok: on || (bell && bell.ok) };
+        haptic("success"); toast(on ? "Готово! Бот напишет, когда Зоя закончит" : "Больше не напоминаем");
+      }).catch(() => toast("Нет ответа от бота. Попробуй ещё раз")).finally(() => { bellBusy = false; drawPanel(); });
+    };
+    if (!on || canWrite() || !TG.isVersionAtLeast || !TG.isVersionAtLeast("6.9")) return go();
+    try { TG.requestWriteAccess((ok) => (ok ? go() : toast("Без разрешения бот не сможет написать"))); } catch (e) { go(); }
+  }
+  // Ждать долго, а писать боту нельзя — один раз в три дня спросить разрешение: штатное окно Телеграма, сразу после начала процедуры
+  function bellAsk(min) {
+    if (min < 10 || !srvOn() || canWrite()) return;
+    try {
+      const k = "klava_bell_ask"; if (Date.now() - (Number(localStorage.getItem(k)) || 0) < 3 * DAY) return;
+      localStorage.setItem(k, String(Date.now())); askWrite();
+    } catch (e) { }
   }
   function copyText(t) {
     const done = () => toast("Ссылка скопирована");
@@ -1687,7 +1618,7 @@
     else copyText(link);
   }
   // Друг открыл игру по ссылке. В прототипе только запоминаем, кто позвал; в настоящей игре сервер
-  // проверит, что игрок новый и это не он сам, начислит пригласившей +300 ❤️ и +10 💎 и бот пришлёт ей сообщение.
+  // проверит, что игрок новый и это не он сам, а после первой процедуры подруги пришлёт пригласившей +300 ❤️ и +5 💎.
   function checkInvite(param) {
     const m = /^(?:ref_([A-Za-z0-9]+)|duel_([0-9a-z]+)_[0-9a-f]+)$/.exec(param || ""), by = m && (m[1] || m[2]);   // новенькая по вызову на дуэль — тоже приглашённая
     if (!by || !S || S.refBy || by === S.refCode || !isNewPlayer) return;
@@ -1878,7 +1809,7 @@
       ? `<div class="next">Следующая награда через <b>${untilReset()}</b><br>в 04:00 по Москве</div><button class="btn big" data-act="close">Отлично</button>`
       : `<button class="btn big" data-act="claim">Забрать ${LOGIN[li.cycleDay - 1]} ❤️${li.cycleDay === 7 ? " + 🎫" + (crownLeft() ? " + 👑" : "") : ""}</button>`;
     modal(`<div class="daily"><div class="big-t">НАГРАДА ЗА ВХОД</div>${head}${crownStrip(li)}<div class="days">${cells}</div>${btn}
-      <div class="fine">🎫 Билет на Мальдивы — один бесплатный уровень любой процедуры, сразу и без провала.<br>Пропустишь день — серия начнётся сначала.</div>
+      <div class="fine">🎫 Билет на Мальдивы — один бесплатный уровень любой процедуры, готово сразу.<br>Пропустишь день — серия начнётся сначала.</div>
       ${TEST ? `<button class="btn link" data-act="dayTest">⏩ Тест: перевести часы на +1 день</button>` : ""}</div>`);
   }
 
@@ -1949,19 +1880,120 @@
     closeModal(); goTab("wardrobe"); redraw(); confetti(); haptic("success"); SND.sfx("tada"); setMood("sparkle", 2500); zhora("Кр-р-расота!");
     toast(`«${r.name}» — твой навсегда! Он в «Моих вещах» 💖`, 4000);
   }
+  let autoAt = 0;   // когда последний раз окно открылось само
+  const calm = () => rafQuiet() && Date.now() - autoAt > 40000;
   function startTick() {   // все шаги сделаны — позвать к подарку (один раз за запуск, когда экран свободен)
     if (!startOn() || (TG && !synced)) return;
     if (!S.mig.startOn) { S.mig.startOn = 1; save(); redraw(); return; }
     if (startAsked || !startReady() || !rafQuiet()) return;
-    startAsked = true; startPick = ""; redraw(); startModal();
+    startAsked = true; startPick = ""; autoAt = Date.now(); redraw(); startModal();
+  }
+  // ---------------- «Сияние» открыто с 20% вау (25.12): окно в тот миг, когда коллекция «1–5» стала доступна ----------------
+  // Кто уже дошёл до 20% — увидит при первом входе; новенькая — как только дойдёт. S.mig.glowOpen — «открыто» показали, S.mig.news25 — «скоро откроется»
+  const NEWS_LOOKS = ["y010", "lx1x0x49", "y005"];
+  function newsModal() {
+    const w = wow(), star = !!S.mig.starBack, open = w >= GLOW_WOW;
+    const pics = NEWS_LOOKS.filter((id) => KI.byId(id)).map((id) => {
+      const T = copyS(); if (!T.items.includes(id)) T.items.push(id); applyWear(T, id, true);
+      return `<div>${A.klavaSVG(optsOf(T, { full: true, mood: "happy" }))}</div>`;
+    }).join("");
+    modal(`<div class="news-m"><div class="big-t">${star ? "СПАСИБО, ЗВЕЗДА!" : open ? "СИЯНИЕ ОТКРЫТО" : "СИЯНИЕ БЛИЖЕ"}</div>
+      <div class="news-g">${pics}</div>
+      <div class="sub">${star ? `Коллекция «1–5» теперь доступна всем с ${GLOW_WOW}% вау. Ты купила ★ раньше, поэтому цена первой — снова у тебя:`
+        : open ? "Коллекция «1–5» теперь твоя: платья, образы, короны и причёски от 15 💎 или за ❤️. Примерка бесплатная!"
+        : `Коллекция «1–5» теперь открывается на ${GLOW_WOW}% вау, а не на 100%. У тебя уже ${w}%!`}</div>
+      ${star ? `<div class="gift-big">+${STAR_BACK} 💎</div><div class="fine">Уже у тебя. Твои ★, корона и место в топе остались как были.</div>` : ""}
+      <button class="btn big" data-act="goTab" data-v="glow">${open || star ? "✨ Смотреть коллекцию" : "✨ Примерить наряды"}</button>
+      <button class="btn link" data-act="close">Потом</button></div>`, "full");
+    SND.sfx(star ? "tada" : "magic"); if (star || open) confetti(60);
+  }
+  function newsTick() {   // после награды за вход, когда экран свободен
+    if (frozen || !KI || !S.mig || S.mig.glowOpen || (TG && !synced) || !loginInfo().claimed || !calm()) return;
+    if (wow() >= GLOW_WOW || S.mig.starBack) { S.mig.glowOpen = S.mig.news25 = 1; save(); autoAt = Date.now(); newsModal(); return; }
+    if (S.mig.news25) return;
+    S.mig.news25 = 1; save();
+    if (!isNewPlayer && wow() >= 10) { autoAt = Date.now(); newsModal(); }   // новенькой и так всё новое
+  }
+  // ---------------- «Набор новенькой» (с 25.12) ----------------
+  // Один раз, в первые двое суток игры и только тем, кто ещё ничего не покупал. Срок считает бот по первому входу (/starter),
+  // начисляет — только подписанный чек (applyGift). S.mig.kitAsk — окно уже показали само, дальше набор ждёт в кружке, «Бонусах» и магазине
+  let kitEnd = 0, kitAt = 0, kitTry = 0, kitBusy = false;
+  const kitKey = () => "klava_kit_no_" + myId();   // бот ответил «не для этого игрока» — больше не спрашиваем
+  const kitOn = () => kitEnd > Date.now() && !!KI && !!KI.byId(KIT.item) && !S.pays.length && !S.items.includes(KIT.item);
+  const kitTime = () => { const m = Math.max(1, Math.ceil((kitEnd - Date.now()) / MIN)); return (m >= 60 ? Math.floor(m / 60) + " ч" + (m < 600 && m % 60 ? ` ${m % 60} мин` : "") : m + " мин").replace(/ /g, " "); };
+  const kitCan = () => !!srvOn() && !!TG.openInvoice && !!TG.isVersionAtLeast && TG.isVersionAtLeast("6.1");
+  function kitLoad() {
+    kitAt = Date.now();
+    try { if (localStorage.getItem(kitKey())) return; } catch (e) { }
+    if (S.pays.length || S.items.includes(KIT.item)) return;
+    srvCall("/starter", {}).then((x) => {
+      if (!x || typeof x.left !== "number") return;
+      if (x.left > 0) { kitEnd = Date.now() + x.left * 1000; drawChips(); if (tab === "earn" && etab === "bonus" && $("modal").hidden) drawPanel(); return; }
+      // набор не для этого игрока. Но вдруг он уже оплачен, а чек не дошёл (игру закрыли сразу после оплаты) — забрать
+      return srvCall("/starter", { op: "receipt" }).then((y) => { if (y && y.token) return applyGift(y.token); if (y) try { localStorage.setItem(kitKey(), "1"); } catch (e) { } });
+    }).catch(() => { if (kitTry++ < 2) setTimeout(() => { kitAt = 0; }, 120000); });   // бот не ответил — спросить ещё раз позже
+  }
+  function kitTick() {
+    if (frozen || !synced || !kitCan()) return;
+    if (!kitAt) return kitLoad();
+    if (!kitEnd) return;
+    if (kitEnd <= Date.now()) { kitEnd = 0; drawChips(); return; }
+    if (!kitOn() || S.mig.kitAsk || totalLv() < 2 || !loginInfo().claimed || !calm()) return;   // не сразу: сначала две процедуры
+    S.mig.kitAsk = 1; save(); autoAt = Date.now(); kitModal();
+  }
+  function kitCard() {
+    if (!kitOn()) return "";
+    return `<div class="card kit-c"><div class="hol-h"><b>💝 Набор новенькой</b><span>ещё ${kitTime()}</span></div>
+      <div class="kit-r"><i>${KI.thumbHTML(KIT.item)}</i><div class="sub">Образ «Первый бал», <b>${KIT.gl} 💎</b> и <b>${fmt(KIT.h)} ❤️</b>. Только один раз</div><button class="btn ready" data-act="kit">${KIT.stars} ⭐</button></div></div>`;
+  }
+  function kitModal() {
+    if (!kitOn()) { closeModal(); toast("Набор уже недоступен"); return; }
+    modal(`<div class="kit-m"><div class="big-t">НАБОР НОВЕНЬКОЙ</div>
+      <div class="kit-p">${A.klavaSVG(optsOf(klavaIn(KIT.item), { full: true, mood: "happy" }))}<em>ещё ${kitTime()}</em></div>
+      <div class="kit-l"><span>👗<b>«Первый бал»</b><small>образ навсегда</small></span><span>💎<b>${KIT.gl}</b><small>алмазов</small></span><span>❤️<b>${fmt(KIT.h)}</b><small>лайков</small></span></div>
+      <button class="btn big pulse" data-act="kitBuy">Забрать за ${KIT.stars} ⭐</button>
+      <div class="fine">Можно купить один раз, в первые двое суток игры. Оплата звёздами Telegram, покупка окончательная. <u data-act="terms">Правила</u></div>
+      <button class="btn link" data-act="close">Потом</button></div>`, "full");
+    SND.sfx("magic");
+  }
+  async function kitBuy() {
+    if (kitBusy || !kitOn() || !kitCan()) return;
+    kitBusy = true; let x = null;
+    try { x = await srvCall("/starter", {}); } catch (e) { }
+    kitBusy = false;
+    if (!x) return toast("Проверь подключение и попробуй ещё раз");
+    if (!(x.left > 0) || !String(x.link || "").startsWith("https://t.me/")) { kitEnd = 0; closeModal(); redraw(); return toast("Набор уже недоступен"); }
+    closeModal();
+    TG.openInvoice(x.link, (status) => {
+      if (status === "paid") kitReceipt();
+      else if (status === "failed") toast("Оплата не прошла, звёзды не списались");
+      else if (status === "pending") toast("Оплата ещё идёт. Если набор не придёт, бот пришлёт кнопку «Забрать»");
+    });
+  }
+  async function kitReceipt() {   // звёзды ушли — ждём чек от бота (до 10 с), потом — кнопка в чате
+    for (let i = 0; i < 7; i++) {
+      try { const x = await srvCall("/starter", { op: "receipt" }); if (x && x.token) return applyGift(x.token); } catch (e) { }
+      await waitSnow(1300);
+    }
+    toast("Проверь сообщение бота и нажми «Забрать»", 5000);
+  }
+  function kitDone() {
+    SND.sfx("tada"); confetti(80); autoAt = Date.now();
+    modal(`<div class="kit-m"><div class="big-t">НАБОР ТВОЙ!</div><div class="kit-p">${A.klavaSVG(optsOf(klavaIn(KIT.item), { full: true, mood: "sparkle" }))}</div>
+      <div class="gift-big">+${KIT.gl} 💎<br>+${fmt(KIT.h)} ❤️</div><div class="fine">Образ «Первый бал» — в «Гардеробе», он твой навсегда.</div>
+      <button class="btn big" data-act="kitWear">👗 Надеть</button><button class="btn link" data-act="close">Потом</button></div>`, "full");
   }
   // кружки на сцене слева: подарок за первые шаги — видно с любой вкладки
   function drawChips() {
     const el = $("stageChips"); if (!el) return;
-    let h = "";
-    if (startOn()) { const n = startSteps().filter((x) => x.ok).length; h += `<button class="st-chip ${n === 3 ? "hot" : ""}" data-act="startGo">🎁 ${n === 3 ? "Забрать" : n + "/3"}</button>`; }
-    if (duelIn) h += `<button class="st-chip duel" data-act="duelAsk">⚔️ Ответить: ${esc(Array.from(duelIn.n).slice(0, 9).join(""))}</button>`;
-    if (duelNew) h += `<button class="st-chip hot" data-act="duelMine">⚔️ Ответ подруги!</button>`;
+    const c = [];   // не больше трёх: ниже на сцене — Жора
+    if (startOn()) { const n = startSteps().filter((x) => x.ok).length; c.push(`<button class="st-chip ${n === 3 ? "hot" : ""}" data-act="startGo">🎁 ${n === 3 ? "Забрать" : n + "/3"}</button>`); }
+    if (duelIn) c.push(`<button class="st-chip duel" data-act="duelAsk">⚔️ Ответить: ${esc(Array.from(duelIn.n).slice(0, 9).join(""))}</button>`);
+    if (duelNew) c.push(`<button class="st-chip hot" data-act="duelMine">⚔️ Ответ подруги!</button>`);
+    if (kitOn()) c.push(`<button class="st-chip kit" data-act="kit">💝 Набор · ${kitTime()}</button>`);
+    if (HOL) c.push(HOL.chip());
+    if (STO) c.push(STO.chip());
+    const h = c.filter(Boolean).slice(0, 3).join("");
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
   }
 
@@ -2013,7 +2045,7 @@
         <div class="gw-ft"><button class="btn ready" data-act="goTab" data-v="heroes">Открыть</button>${tot ? `<span class="gw-m">🎁 ${got} из ${tot}</span>` : ""}</div></div></div>`;
   }
   function panelGames() {
-    let h = `<div class="games">${flowersCard()}${heroCard()}
+    let h = `<div class="games">${STO ? STO.card() : ""}${flowersCard()}${heroCard()}
       <div class="hint gw-hint"><b>🎮 Мини-игры</b> — играй сколько хочешь, без ожидания. Лайки трать у бабы Зои, на фоны для Клавы и наряды для Жоры.</div>`;
     for (const g of KG.LIST) {
       const best = (S.games[g.id] || {}).best;
@@ -2030,7 +2062,7 @@
     const got = Math.max(0, Math.round(+hearts || 0));   // без потолка: всё, что заработала, — её (с 24.12)
     const old = (S.games[id] || {}).best || 0;
     S.games[id] = { best: Math.max(old, got), plays: ((S.games[id] || {}).plays || 0) + 1 };
-    S.likes += got; save();
+    S.likes += got; if (HOL) HOL.ev("h", got); save();
     if (got >= g.max * 0.5) haptic("success");
     const record = got > old && old > 0;
     SND.sfx(got >= g.max * 0.5 ? "fanfare" : got > 0 ? "coins" : "sad_trombone", { vol: 0.5 });
@@ -2403,7 +2435,7 @@
     srvCall("/like", { k })
       .then((x) => {
         const e = cur();
-        if (x && x.ok) { e.liked = true; if (typeof x.l === "number") e.l = x.l; }
+        if (x && x.ok) { e.liked = true; if (typeof x.l === "number") e.l = x.l; if (HOL) HOL.ev("k"); }
         else if (x && x.gone) { e.gone = true; e.look = null; e.liked = false; e.l = Math.max(0, (e.l || 0) - 1); }   // уже не в топе — лайк не засчитан
         else { e.liked = false; e.l = typeof (x && x.l) === "number" ? x.l : Math.max(0, (e.l || 0) - 1); }
         syncLikes(k, e.l);
@@ -2474,7 +2506,7 @@
     mlLazy();   // картинки «Моих образов» — когда плитка видна
     if (tab === "wardrobe") wrAfter();   // картинки плиток «Моих вещей» и «Образов» — из памяти или когда плитку видно
     if (klavaTab !== tab) drawKlava();   // сменили вкладку — Клава заново: в полный рост или снова по пояс
-    if (tab === "earn") updateEarn();
+    if (tab === "earn") { updateEarn(); if (HOL && etab === "bonus") HOL.seen(); }
     if (tab === "games" && (S.gamesSeen || 0) < GAMES_V) { S.gamesSeen = GAMES_V; save(); markWardrobe(); }
     if (tab === "heroes" && !S.heroSeen) { S.heroSeen = true; save(); markWardrobe(); }
     if (coursesOn() && rafPhase() && !rafLs("seen")) { rafLs("seen", 1); markWardrobe(); }   // розыгрыш — уже не новое
@@ -2514,15 +2546,14 @@
   }
   function closeModal() { $("modal").hidden = true; $("modal").innerHTML = ""; }
 
-  function resultModal(p, ok, to, where) {
-    const pic = A.klavaSVG(klavaOpts({ mood: ok ? "sparkle" : "wide" }));
-    modal(`<div class="res ${ok ? "ok" : "fail"}">
-      <div class="big-t">${ok ? "ГОТОВО!" : "ПРОВАЛ!"}</div>
-      <div class="mini-k">${pic}</div>
-      <div class="sub">${ok ? `${p.name} — уровень ${to}` : `${p.name}: лайки сгорели, уровень остался`}</div>
-      ${ok && to === 10 && bUnlocks(p.id) ? `<div class="bt-open">✨ Открылось в «Бьюти-процедурах на выбор»: ${bUnlocks(p.id)}</div>` : ""}
-      <div class="say"><b>${where === "zoya" ? "ЗОЯ" : "САЛОН НА МАЛЬДИВАХ"}:</b> ${where === "ticket" ? "Билет принят! Без очереди и без провалов ✨" : where === "maldives" ? "Без очереди и без провалов ✨" : ok ? ZOYA_OK[Math.floor(Math.random() * ZOYA_OK.length)] : ZOYA_FAIL[p.id]}</div>
-      <button class="btn big" data-act="close">${ok ? "Красота!" : "Ну Зоя…"}</button></div>`);
+  function resultModal(p, to, where) {
+    modal(`<div class="res ok">
+      <div class="big-t">ГОТОВО!</div>
+      <div class="mini-k">${A.klavaSVG(klavaOpts({ mood: "sparkle" }))}</div>
+      <div class="sub">${p.name} — уровень ${to}</div>
+      ${to === 10 && bUnlocks(p.id) ? `<div class="bt-open">✨ Открылось в «Бьюти-процедурах на выбор»: ${bUnlocks(p.id)}</div>` : ""}
+      <div class="say"><b>${where === "zoya" ? "ЗОЯ" : "САЛОН НА МАЛЬДИВАХ"}:</b> ${where === "ticket" ? "Билет принят! Без очереди ✨" : where === "maldives" ? "Готово, без всякой очереди ✨" : ZOYA_OK[Math.floor(Math.random() * ZOYA_OK.length)]}</div>
+      <button class="btn big" data-act="close">Красота!</button></div>`);
   }
 
   function milestone(kind) {
@@ -2561,6 +2592,7 @@
     modal(`<div class="shop"><div class="big-t">💎 АЛМАЗЫ</div>
       ${need ? `<div class="sub">Не хватает ${need} 💎</div>` : `<div class="sub">Покупаются за звёзды Telegram</div>`}
       ${banner()||'<div class="gift-note">🎁 К каждой покупке — подарок от Клавы</div>'}
+      ${kitOn() ? `<button class="pack kit" data-act="kit"><i>${KI.thumbHTML(KIT.item)}</i><span><b>Набор новенькой</b><small>${KIT.gl} 💎, ${fmt(KIT.h)} ❤️ и образ<br>ещё ${kitTime()}, один раз</small></span><strong>${KIT.stars} ⭐</strong></button>` : ""}
       ${PACKS.map((p,i)=>`<button class="pack" style="height:auto;display:block;padding:9px 12px" data-act="pack" data-v="${i}">${packDetails(p,winterQuote)}</button>`).join("")}
       <div class="fine">${LIVE ? `Оплата звёздами Telegram. Покупая, ты соглашаешься с <u data-act="terms">правилами</u>.` : "Прототип: оплата не настоящая, звёзды не списываются."}</div>
       <button class="btn link" data-act="close">Закрыть</button></div>`);
@@ -2657,8 +2689,10 @@
     const id = g.k + ":" + (g.k === "r" ? g.f : g.r);
     if (g.k !== "p" && S.claimed.includes(id)) { toast("Этот подарок уже забран ✅"); return; }   // покупку проверяем ниже: к ней мог не дойти подарок
     if (g.k === "r") {
-      S.refFriends.push({ name: g.n, at: g.t * 1000, id: g.f, lk: REF_BONUS.h, gl: REF_BONUS.gl }); S.likes += REF_BONUS.h; S.glitter += REF_BONUS.gl;
-      zhora("Подружка! Подружка!"); SND.sfx("coins"); confetti(30); toast(`${g.n} — по твоей ссылке: ${REF_PRIZE}`);
+      const lim = (x, was, top) => (x == null ? was : Math.max(0, Math.min(top, Math.floor(Number(x) || 0))));
+      const b = { h: lim(g.h, REF_WAS.h, 1000), gl: lim(g.g, REF_WAS.gl, 100) };
+      S.refFriends.push({ name: g.n, at: g.t * 1000, id: g.f, lk: b.h, gl: b.gl }); S.likes += b.h; S.glitter += b.gl;
+      zhora("Подружка! Подружка!"); SND.sfx("coins"); confetti(30); toast(`${g.n} — по твоей ссылке: +${b.h} ❤️ и +${b.gl} 💎`);
     } else if (g.k === "p") {
       // подарок к покупке (bg 💎, bh ❤️) есть только в ссылках бота с 08.12.2026 — к старым покупкам его не добавляем
       const b = { gl: Math.max(0, Math.min(1e5, Math.floor(Number(g.bg) || 0))), h: Math.max(0, Math.min(1e6, Math.floor(Number(g.bh) || 0))) };
@@ -2673,14 +2707,16 @@
         SND.sfx("tada"); confetti(50); toast(`🎁 Подарок за покупку: ${bonusLine(b)}`);
       } else if (twin || S.claimed.includes(id)) { if (twin) twin.r = g.r; toast("Эта покупка уже в игре ✅"); }
       else {
-        const pack=PACKS.find(p=>p.id===g.p)||(g.p==="gl525"?{stars:500}:null);
+        const pack=PACKS.find(p=>p.id===g.p)||(g.p==="gl525"?{stars:500}:g.p==="start"?KIT:null);
         if(pack&&new Date(g.t*1000).toDateString()===new Date().toDateString()){
           if(S.spent.day!==new Date().toDateString())S.spent={day:new Date().toDateString(),stars:0};
           S.spent.stars+=pack.stars;
         }
         flowerBonus(S,b.co);S.glitter += g.g + b.gl; S.likes += b.h; S.pays.push({ p: g.p, t: g.t * 1000, r: g.r, b: hasB ? 1 : 0, bg:b.gl,bh:b.h,bc:b.co });
         SND.sfx("kaching"); confetti(40); toast(`+${fmt(g.g)} 💎${hasB ? ` и 🎁 ${bonusLine(b)}` : ""}`);
+        if (g.p === "start") setTimeout(kitDone, 900);
       }
+      if (g.p === "start") { kitEnd = 0; if (!S.items.includes(KIT.item)) S.items.push(KIT.item); }   // образ «Первый бал» — навсегда
     } else if (g.k === "a" || g.k === "a2") {   // подарок от автора игры (/gift в боте); "a2" — с монетками для «Цветочного»
       const h = Math.max(0, Math.min(1e6, Math.floor(Number(g.h) || 0))), gl = Math.max(0, Math.min(1e5, Math.floor(Number(g.g) || 0)));
       const co = g.k === "a2" ? Math.max(0, Math.min(1e6, Math.floor(Number(g.c) || 0))) : 0;
@@ -2830,6 +2866,9 @@
         for (const k of ["cups", "trips", "wat", "seen", "bfAll", "catAt"]) if ((Number(a[k]) || 0) > (Number(b[k]) || 0)) b[k] = Number(a[k]);
       }
     }
+    // каникулы и история: дела, награды и серии — вместе; за то, чего здесь не было, — и ❤️, 💎, 🎫
+    if (HOL) got.n += HOL.merge(dst, src, give);
+    if (STO) got.n += STO.merge(dst, src, give);
     if (isObj(src.chestN) && isObj(dst.chestN)) for (const k of ["s", "g", "d"]) if ((Number(src.chestN[k]) || 0) > (Number(dst.chestN[k]) || 0)) dst.chestN[k] = Number(src.chestN[k]);
     // «уже видела» и разовые отметки обновлений — чтобы не показывать их ещё раз
     for (const k of ["beautySeen", "beauty2Seen", "beauty3Seen", "heroSeen", "wrSeen", "mlSeen", "seen50", "seen100"]) if (src[k] && !dst[k]) dst[k] = src[k];
@@ -2847,7 +2886,7 @@
     // покупки за звёзды. Одна покупка бывает записана по-разному: окном оплаты (без номера r) и кнопкой бота (с номером),
     // поэтому её «двойника» ищем, как applyGift: по номеру, иначе ту же покупку другого вида записи в пределах 30 минут
     // Записей хранится 100: если у нас их уже 100, то покупки старше самой старой из них могли просто выпасть из списка — их не трогаем
-    const P = {gl525:{id:"gl525",stars:500,gl:525}}; for (const p of PACKS) P[p.id] = p;
+    const P = {gl525:{id:"gl525",stars:500,gl:525},start:{id:"start",stars:KIT.stars,gl:KIT.gl}}; for (const p of PACKS) P[p.id] = p;
     const pays = arr(dst, "pays");
     const oldest = pays.length >= 100 ? Math.min(...pays.map((y) => Number(isObj(y) && y.t) || 0)) : -Infinity;
     for (const x of Array.isArray(src.pays) ? src.pays : []) {
@@ -2856,7 +2895,7 @@
       const twin = x.r != null
         ? pays.find((y) => isObj(y) && y.r === x.r) || pays.find((y) => isObj(y) && y.r == null && near(y))
         : pays.find((y) => isObj(y) && (y.r == null ? y.p === x.p && (Number(y.t) || 0) === t : near(y)));
-      const b = bonusOf(P[x.p]); if(x.bg===P[x.p].gl*2){
+      const b = x.p === "start" ? { gl: 0, h: KIT.h } : bonusOf(P[x.p]); if(x.bg===P[x.p].gl*2){
         b.gl=x.bg;
         if(x.bh===3*b.h||x.bh===30*P[x.p].gl)b.h=x.bh;
         if(x.bc===3*P[x.p].gl&&x.b&&!copiedFlower&&!twin?.b)flowerBonus(dst,x.bc);
@@ -2977,7 +3016,7 @@
     try { srvGot(await srvCall("/load", {})); } catch (e) { console.warn("srv load", e); }
   }
   // v — формат сохранения этой версии игры: бот не возьмёт копию от старой версии поверх копии новой (там нет v)
-  const srvMsg = () => ({ b: srvSv, r: S.rev, t: S.savedAt, p: progOf(S), s: JSON.stringify(S), v: SCHEMA });
+  const srvMsg = () => ({ b: srvSv, r: S.rev, t: S.savedAt, p: progOf(S), s: JSON.stringify(S), v: SCHEMA, z: -new Date().getTimezoneOffset() });   // z — часовой пояс в минутах: бот не напоминает ночью
   async function srvPush() {
     clearTimeout(srvTimer);
     if (frozen || !srvOn() || srvBusy || (srvHas && cmpSaves(S, srvHas) <= 0)) return;
@@ -3614,7 +3653,7 @@
     }
     say(ok ? "✅ Всё сходится: число взято у drand, места и призы посчитаны по правилам" : "❌ Не сходится — напиши автору игры в боте: /paysupport");
   }
-  function previewLevel(id, kind) {   // kind: "maldives" — сразу и без провала; "rush" — ускорить работу Зои
+  function previewLevel(id, kind) {   // kind: "maldives" — готово сразу; "rush" — ускорить работу Зои
     const p = PROCS.find((x) => x.id === id);
     const from = kind === "rush" ? S.jobs[id].from : S.lv[id], T = copyS(), unl = applyLevel(T, id);
     const cost = kind === "rush" ? rushCost(id) : STARS[from];
@@ -3624,8 +3663,7 @@
       lines: [`${p.icon} <b>${p.name}: ур. ${from} → ${from + 1}</b>`, unl && "Откроется: " + unl, levelNote(id, from + 1),
         from + 1 === 10 && bUnlocks(id) && "✨ В бьюти-процедурах откроются: " + bUnlocks(id),
         `Вау: ${wowOf(S)}% → <b>${wowOf(T)}%</b>`,
-        kind === "rush" && FAIL[from] ? `⚠️ Это ускорение работы Зои — провал всё равно возможен (${FAIL[from] * 100}%). Без провала — только Мальдивы.`
-          : kind === "rush" ? "Готово сразу, провала на этом уровне нет ✨" : "Готово сразу и без провала ✨"],
+        "Готово сразу ✨"],
       run: () => {
         if (kind !== "rush") { if (S.jobs[id]) return toast("Зоя уже работает над этим"); if (spend(STARS[S.lv[id]])) levelUp(id, "maldives"); return; }
         const j = S.jobs[id]; if (!j) return;
@@ -3780,31 +3818,32 @@
   }
 
   function levelUp(id, where) {
+    if (HOL && where !== "zoya" && where !== "rush") HOL.ev("z");   // билет и Мальдивы — тоже процедура
     const unlocked = applyLevel(S, id);
     const lv = S.lv[id];
     if (unlocked) setTimeout(() => toast("Открыто: " + unlocked), 300);
     setMood("sparkle", 2500);
     zhora();
     redraw();
-    resultModal(PROCS.find((p) => p.id === id), true, lv, where);
+    resultModal(PROCS.find((p) => p.id === id), lv, where);
     confetti(); haptic("success");
     SND.sfx("tada");
     SND.pick(where === "zoya" ? ["k_thanks1", "k_thanks2", "k_thanks3"] : ["k_thanks1", "k_thanks3"], 0.45);   // Клава говорит «Спасибо!»
   }
 
-  // забрать готовую работу у Зои (на высоких уровнях возможен провал)
+  // забрать готовую работу у Зои: получается всегда (до 25.12.2026 на высоких уровнях бывал провал)
   function collect(id) {
     const j = S.jobs[id]; if (!j || jobLeft(id) > 0) return;
     delete S.jobs[id]; announced.delete(id);
-    const p = PROCS.find((x) => x.id === id);
-    if (Math.random() < FAIL[j.from]) {
-      setMood("wide", 2500); zhora("Чучело! Чучело!"); haptic("error"); redraw(); resultModal(p, false, j.from, "zoya");
-      SND.sfx("sad_trombone", { vol: 0.5 }); SND.seq(["k_oops", "zoya_redo"], 0.9);
-    } else levelUp(id, "zoya");
+    levelUp(id, "zoya");
   }
 
+  let triedId = "";
   function act(a, v, el) {
+    if (a === "glCard" && HOL && v !== triedId) { triedId = v; HOL.ev("t"); }   // примерила ещё одну вещь
     if (a.slice(0, 2) === "gl" && window.KlavaGlowShop && KlavaGlowShop.act(a, v, el)) return;   // «✨ Сияние» (glow.js)
+    if (a.slice(0, 3) === "hol" && HOL && HOL.act(a, v)) return;       // «Каникулы Клавы» (season.js)
+    if (a.slice(0, 5) === "story" && STO && STO.act(a, v)) return;     // «История Клавы» (stories.js)
     switch (a) {
       case "open": S.open = S.open === v ? "" : v; if (v === "beauty") { S.beautySeen = true; S.beauty2Seen = true; S.beauty3Seen = true; } drawPanel(); save(); break;
       case "btab": btab = v; SND.sfx("click", { vol: 0.3 }); drawPanel(); break;
@@ -3827,11 +3866,12 @@
         if (S.likes < LIKES[lv]) return toast(`Не хватает ${fmt(LIKES[lv] - S.likes)} ❤️ — заработай во вкладке «Игры»`);
         S.likes -= LIKES[lv];
         const now = Date.now();
-        S.jobs[v] = { from: lv, to: lv + 1, startAt: now, endsAt: now + MINS[lv] * MIN };
+        S.jobs[v] = { from: lv, to: lv + 1, startAt: now, endsAt: now + MINS[lv] * MIN }; if (HOL) HOL.ev("z");
         jobsSeen = jobSig(); S.open = v;
         toast(`${p.icon} ${p.name}: Зоя взялась! Готово через ${minText(MINS[lv])}`);
         zhora("Зоя! Зоя!"); haptic("light"); redraw();
         SND.sfx("magic", { vol: 0.5 }); if (Math.random() < 0.4) SND.voice("zoya_power", 0.3);   // «Красота — страшная сила!»
+        syncSoon(true); bellAsk(MINS[lv]);   // бот узнает, когда будет готово, и напомнит
         break;
       }
       case "maldives": if (S.lv[v] < 10 && !S.jobs[v]) previewLevel(v, "maldives"); break;
@@ -3960,10 +4000,10 @@
       case "scene": if(!KS.LIST.some(sc=>sc.id===v&&sceneOwned(sc)))break; S.scene = v; drawScene(true); setMood("happy", 1200); zhora(); SND.sfx("magic", { vol: 0.5 }); redraw(); break;
       case "buyScene": {
         const sc = KS.LIST.find((x) => x.id === v);
-        if(!sc||sceneOwned(sc)||sc.tier>glowTier(S.stars))break;
+        if(!sc||sc.prize||sceneOwned(sc)||sc.tier>glowOpen(S))break;
         previewBuy({ title: "НОВЫЙ ФОН", cur: sc.gem?undefined:"likes", cost: sc.price, before: stageMock(S.scene), after: stageMock(sc.id),
           lines: [`<b>${sc.name}</b>`, sc.desc, "Фон живой: всё двигается и мерцает", "Навсегда твой — меняй фоны бесплатно"],
-          run: () => { if (!sceneOwned(sc)&&!(sc.tier>glowTier(S.stars))&&(sc.gem?spend(sc.price):spendLikes(sc.price))) { S.ownedScenes.push(sc.id); S.scene = sc.id; save();syncNow(); drawScene(true); setMood("sparkle", 2000);
+          run: () => { if (!sceneOwned(sc)&&!(sc.tier>glowOpen(S))&&(sc.gem?spend(sc.price):spendLikes(sc.price))) { S.ownedScenes.push(sc.id); S.scene = sc.id; save();syncNow(); drawScene(true); setMood("sparkle", 2000);
             zhora(ZH_SCENE[sc.id]); confetti(); haptic("success"); toast(`«${sc.name}» — навсегда твой фон`); redraw(); } } });
         break;
       }
@@ -3979,8 +4019,6 @@
         break;
       }
       case "daily": dailyModal(); break;
-      case "taskGo": taskGo(v); break;
-      case "taskGet": taskGet(v); break;
       case "ad": watchAd(); break;
       case "crownGet": crownGet(); break;
       case "crownWear": applyWear(S, DAY7, true); save(); closeModal(); setMood("sparkle", 2000); SND.sfx("magic"); redraw(); break;
@@ -3993,6 +4031,9 @@
         if (c) c.scrollIntoView({ behavior: "smooth", block: "center" });
         break;
       }
+      case "kit": kitModal(); break;
+      case "kitBuy": kitBuy(); break;
+      case "kitWear": closeModal(); if (S.items.includes(KIT.item)) { applyWear(S, KIT.item, true); save(); wtab = "things"; goTab("wardrobe"); redraw(); setMood("sparkle", 2500); } break;
       case "rent": rentModal(v); break;
       case "rentGl": rentTake(v); break;
       case "rentWear": rentWear(!!v); break;
@@ -4009,6 +4050,8 @@
       case "donate": if (TG) TG.openTelegramLink(DONATE); else window.open(DONATE, "_blank"); break;
       case "greet": openGreet(); break;
       case "hero": if (KC) KC.open(v); break;
+      case "refNudge": refNudge(); break;
+      case "bell": bellSet(!(bell && bell.on && canWrite())); break;
       case "refShare": refShare(); break;
       case "refCopy": copyText(refLink()); break;
       case "refDemo": {
@@ -4079,6 +4122,9 @@
     careTick();
     rentTick();
     startTick();
+    newsTick();
+    kitTick();
+    if (HOL) try { HOL.tick(); } catch (e) { console.error(e); }
     try { ch2Tick(); if (tab === "proc") updateCh2Card(); } catch (e) { console.error(e); }
     const ph = rafPhase();
     if (ph !== rafPh) { rafPh = ph; markWardrobe(); if (coursesOn()) drawPanel(); }
@@ -4093,7 +4139,7 @@
   function rafNew() { return (rafPhase() === "open" && !rafLs("seen")) || rafPrizeLeft().length > 0; }   // приём идёт, а «Курсы» не открывала, или приз ждёт
   function markDaily() {
     const b = document.querySelector('.tabs button[data-tab="earn"]');
-    if (b) b.classList.toggle("dot", !loginInfo().claimed || rafNew() || tasksNew() || duelNew > 0);
+    if (b) b.classList.toggle("dot", !loginInfo().claimed || rafNew() || duelNew > 0 || (!!HOL && HOL.dot()));
     document.querySelectorAll('[data-act="etab"]').forEach((x) => x.classList.toggle("dot", etabDot(x.dataset.v)));
   }
 
@@ -4137,8 +4183,37 @@
     S: () => S, save, toast, haptic, confetti, tg: () => TG, now: clock, dayKey: () => dayIdx(clock()),
     opts: (extra) => optsOf(S, extra), spendLikes, addLikes: (n) => { S.likes += n; save(); drawHud(); },
     makeup: () => SAL.open("makeup"),   // «🪞 Зеркало» → косметичка
+    cared: () => { if (HOL) HOL.ev("c"); },   // покормила, искупала, поиграла… — дело дня на каникулах
     onClose: () => { SND.sfx("whoosh", { vol: 0.4 }); careTick(true); redraw(); },
   });
+  // Каникулы и история: деньги, окна и рисунки — отсюда, сами правила — в season.js и stories.js
+  const sharedApi = {
+    S: () => S, save, saveNow: () => { save(); syncNow(); }, redraw, day: () => dayIdx(clock()), wow, frozen: () => frozen, synced: () => !TG || synced, quiet: () => calm(), auto: () => { autoAt = Date.now(); },
+    modal, closeModal, confetti, haptic, spend, tg: () => TG, sfx: (n) => SND.sfx(n, { vol: 0.45 }), sceneSVG: (id) => KS.svg(id, { still: true }),
+  };
+  const klavaIn = (id) => { const T = copyS(); if (!T.items.includes(id)) T.items.push(id); applyWear(T, id, true); return T; };   // Клава игрока в этой вещи
+  const goScenes = () => { closeModal(); wtab = "scenes"; goTab("wardrobe"); };
+  if (HOL) HOL.init(Object.assign({
+    refresh: () => { drawChips(); markDaily(); if (tab === "earn" && etab === "bonus") drawPanel(); }, note: (t) => toastWhenFree(t, 200),
+    klava: (id) => A.klavaSVG(optsOf(klavaIn(id), { full: true, mood: "happy" })), thumb: (id) => KI.thumbHTML(id), item: (id) => KI.byId(id).name, scene: (id) => KS.LIST.find((x) => x.id === id).name,
+    outfits: () => S.items.length + OUTFITS.filter((o) => (o.price ? S.ownedOutfits.includes(o.id) : wow() >= o.wow)).length, scenes: () => KS.LIST.filter(sceneOwned).length,
+    zoya: () => PROCS.some((p) => S.lv[p.id] < 10 && !S.jobs[p.id] && LIKES[S.lv[p.id]] <= S.likes + 200),   // хватит ❤️ хотя бы на одну процедуру
+    online: () => !!srvOn(), story: () => !!STO && STO.ready(),
+    preview: (o) => previewBuy({ title: o.title, before: optsOf(S, { full: true }), after: optsOf(klavaIn(o.look), { full: true, mood: "sparkle" }), cost: o.cost, lines: o.lines, run: o.run, cls: "full" }),
+    wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); wtab = "things"; goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
+    setScene: (id) => { closeModal(); act("scene", id); },
+    go: (v) => {
+      if (v === "story") return act("story"); if (v === "flowers") { closeModal(); return act("flowers"); } if (v === "makeup") { closeModal(); return SAL.open("makeup"); }
+      if (v === "home") { closeModal(); return openHome(); } if (v === "scenes") return goScenes(); if (v === "earn") etab = "bonus";
+      closeModal(); goTab(v);
+    },
+  }, sharedApi));
+  if (STO) STO.init(Object.assign({
+    klava: (mood) => A.klavaSVG(optsOf(S, { mood })), hero: (id) => { const o = (S.chars && S.chars[id]) || {}; return KC ? KC.charSVG(id, Math.max(-5, Math.min(5, Math.round(Number(o.lv) || 0))), isObj(o.wear) ? o.wear : {}) : ""; },
+    ev: () => { if (HOL) HOL.ev("s"); },
+    vote: (n, c) => (srvOn() ? srvCall("/story", { n, c }).then((x) => (x && Array.isArray(x.v) && x.v.length === 2 ? x.v.map((y) => Math.max(0, Math.floor(Number(y) || 0))) : null)) : Promise.resolve(null)),
+    share: (text) => { if (TG) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + refLink()); },
+  }, sharedApi));
   // «✨ Сияние»: магазин и примерка (glow.js). Примерка — на копии сохранения; покупка — как другие покупки за 💎/❤️
   if (window.KlavaGlowShop) KlavaGlowShop.init({
     backgrounds(t){targetTier=t;wtab="scenes";goTab("wardrobe");drawPanel();$("panel").scrollTop=0},
@@ -4150,7 +4225,6 @@
   });
   drawSound();
   initTG();
-  questList();
   // имена в рамках топа меряем заново, когда догрузился шрифт и когда меняется ширина экрана
   const refit = () => { if (tab === "top") fitNames($("panel")); if (lookOn()) fitNames($("modal")); };
   try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit); } catch (e) { }

@@ -570,7 +570,7 @@
     talk("k");
   }
   // после любого действия: шкалы, кнопки, подсказка, «Счастливый день»
-  function afterChange() { memo = null; updLikes(); drawStats(); drawActs(); drawTip(); sig = sigOf(); drawZh(); checkHappy(); }
+  function afterChange() { memo = null; updLikes(); drawStats(); drawActs(); drawTip(); sig = sigOf(); drawZh(); checkHappy(); if (api.cared) api.cared(); }
   const lock = (ms) => { busy = Date.now() + ms; };
   const locked = () => busy && Date.now() < busy;
   function act(a, el) {

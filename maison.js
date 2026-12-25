@@ -179,6 +179,17 @@ function catalog(BY,HAIR,DATA){
  for(let i=0;i<5;i++)add({id:'ym20queen'+i,i,slot:'head',sec:'head',tier:4,t:'y',kind:'glow',maison:true,hidden:true,name:'Корона · '+['Лёд','Роза','Аметист','Изумруд','Янтарь'][i],price:0,cur:'glitter',img:{parts:{}}})
  // корона за 7 дней подряд (24.12) — в самом конце: в магазине её нет, номер не менять
  add({id:'yday7',day7:true,i:0,slot:'head',sec:'head',tier:1,t:'y',kind:'glow',maison:true,hidden:true,name:'Корона семи дней',price:0,cur:'glitter',img:{parts:{}}})
+ // призы каникул (31.12.2026 – 13.01.2027): в магазине их нет, номера не менять.
+ // «Снежная королева» — крой «Розовой жемчужины» в ледяном цвете, со своими туфлями, сумкой и короной; наушники — снежные и малиновые
+ lay20.ny1={...lay20.d5_0,s:'ny1',W:1057,H:1420,b:[2,2,1053,1203,-486.3,863.3,1755,2005],f:[350,1209,167,173,253.7,2570,278.3,288.3],g:[2,1209,149,209,2,1651.7,248.3,348.3],n:[770,1209,111,76,300.3,803.3,185,126.7]}
+ card20.ny1=['ny1',334,393,2,2,330,389,-486.3,803.3,1755,2065]
+ uv24.cny1=['pny1',...uv24.c5.slice(1)]
+ for(const n of [4,5])lay20['pny'+n]={s:'ny'+n,W:515,H:361,b:[2,2,511,357,-46.8,43.5,851.7,595]}
+ const prize=(id,key24,name,sec,slot,more)=>add({id,key24,name,sec,slot,maison:true,t:'y',tier:4,kind:'glow',price:0,i:0,cur:'glitter',hidden:true,ny:true,img:{parts:{}},...more})
+ prize('ynyc1','cny1','Корона · Снежная королева','head','head')
+ prize('yny1','ny1','Снежная королева','legend','dress',{royal:true,parts:['ynyc1'],bg:'m20sc6',covers:['top','bottom','legs','coat','shoes','bag','hand','neck']})
+ prize('yny4','pny4','Снежные наушники','hacc','hacc')
+ prize('yny5','pny5','Малиновые наушники','hacc','hacc')
  Object.assign(BY,all)
 }
 const ink='#412938',white='#fffaf4'
