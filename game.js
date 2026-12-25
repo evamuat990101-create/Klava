@@ -361,7 +361,7 @@
     return [Number(st.restoreN) || 0, sum(st.lv), Number(st.stars) || 0,
       n(st.ownedOutfits) + n(st.ownedAcc) + n(st.ownedColors) + n(st.ownedScenes) + n(st.ownedZhora) + n(st.items) + n(st.ownedBeauty)
         + Object.keys(st.courses && typeof st.courses === "object" ? st.courses : {}).length,
-      n(st.pays), n(st.claimed), n(st.refFriends), sum(st.ch2 && st.ch2.lv), KC ? KC.prog(st.chars) : 0, KF ? KF.prog(st.fl) : 0];
+      n(st.pays), n(st.claimed), n(st.refFriends), sum(st.ch2 && st.ch2.lv), KC ? KC.prog(st.chars) : 0, KF ? KF.prog(st.fl, st.quay) : 0];
   }
   // какая копия лучше: 1 — a, -1 — b, 0 — одинаковые. Копия, которую восстановил автор (/restore), главнее всех,
   // что были до восстановления. Дальше прогресс: если у одной всё не меньше и что-то больше, она и есть настоящая
@@ -410,6 +410,7 @@
     if (st.home && !Array.isArray(st.home.photos)) st.home.photos = isObj(st.home.photos) ? Object.values(st.home.photos) : [];
     if (st.home) st.home.photos = st.home.photos.filter(isObj);
     if (st.fl != null && !isObj(st.fl)) delete st.fl;
+    if (st.quay != null && !isObj(st.quay)) delete st.quay;   // набережная «Цветочного» (с 25.12)
     st.mig = isObj(st.mig) ? st.mig : {};   // разовые отметки обновлений: { upd1216: 1, … } — новые отметки только сюда
   }
   // старые сохранения: купальник убран из игры (вернуть блёстки), кепка переехала в аксессуары
@@ -457,6 +458,7 @@
     const cs = st.courses && typeof st.courses === "object" && !Array.isArray(st.courses) ? st.courses : {};
     st.courses = {}; for (const k in COURSES) if (cs[k]) st.courses[k] = Number(cs[k]) || 1;
     if (KF && st.fl) st.fl = KF.fix(st.fl);   // «Цветочный»: проверить сохранение острова
+    if (KF && KF.fixQ && st.quay) st.quay = KF.fixQ(st.quay);
     // 12.12: причёски из бьюти-процедур заменили на новые с фото — купленные старые меняем на похожие новые бесплатно
     const swapped = [];
     st.ownedBeauty = [...new Set(st.ownedBeauty.map((k) => { const to = k.startsWith("bHair:") && HAIR_SWAP[k.slice(6)]; if (to) swapped.push(to); return to ? "bHair:" + to : k; }))];
@@ -1983,13 +1985,14 @@
   const KG = window.KlavaGames;
   // «Игры» (с 16.12): сверху две широкие карточки — 3D «Цветочный магазин» и «Герои в игре» (раньше у них были свои вкладки),
   // ниже мини-игры. «NEW» на карточке и точка на вкладке «Игры» — пока туда не заходила
-  function flNew() { return !S.fl && !!KF; }
+  // новинка: ещё не играла в «Цветочный» — или играет, но не видела Набережную (25.12)
+  function flNew() { return !!KF && (!S.fl || ((Number(S.fl.sold) || 0) >= 5 && !(S.quay && S.quay.seen))); }
   function heroNew() { return !S.heroSeen && !!KC; }
   function flowersCard() {
     const coins = S.fl && typeof S.fl === "object" ? Math.max(0, Math.floor(Number(S.fl.coins) || 0)) : -1;
     return `<div class="gcard wide gw-fl" data-act="flowers">${flNew() ? `<span class="gw-new">NEW</span>` : ""}
       <div class="gw-art"><i>🌷</i><em class="e1">🌼</em><em class="e2">🌸</em></div>
-      <div class="gw-t"><b>Цветочный магазин</b><div class="sub">3D-остров: сажай цветы, собирай букеты и&nbsp;продавай их героям сериала</div>
+      <div class="gw-t"><b>Цветочный магазин</b><div class="sub">3D-остров: цветы, букеты, кофейня у&nbsp;моря и&nbsp;фонтан, где монетки меняются на&nbsp;❤️</div>
         <div class="gw-ft"><button class="btn ready" data-act="flowers">▶ Играть</button>${coins >= 0 ? `<span class="gw-m"><i class="fl-coin"></i> ${fmt(coins)}</span>` : ""}</div></div></div>`;
   }
   // герои — аватарками, какими их сделала игрок (ступень и надетые вещи), и сколько вещей из их сундуков собрано
@@ -2766,7 +2769,7 @@
   // Копии до и после восстановления автором (/restore) не смешиваем: восстановление — точка отсчёта.
   // Возвращает { n: сколько всего добавлено, gl, h: сколько 💎 и ❤️ пришло вместе с покупками, подругами и отменёнными работами }
   function mergeOwned(dst, src) {
-    const got = { n: 0, gl: 0, h: 0 };
+    const got = { n: 0, gl: 0, h: 0 }, n = (o) => (isObj(o) ? Object.keys(o).length : 0);
     if (!isObj(src) || !isObj(dst) || (Number(src.restoreN) || 0) !== (Number(dst.restoreN) || 0)) return got;
     const arr = (o, k) => (Array.isArray(o[k]) ? o[k] : (o[k] = []));
     const add = (a, x) => { if (typeof x === "string" && x && !a.includes(x)) { a.push(x); got.n++; } };
@@ -2813,6 +2816,18 @@
         if (!isObj(dst.fl.up)) dst.fl.up = {};
         if (isObj(src.fl.up)) for (const id in src.fl.up) if (src.fl.up[id] && !dst.fl.up[id] && (!KF || KF.UP.some((u) => u.id === id))) { dst.fl.up[id] = 1; got.n++; }
         for (const k of ["sold", "earned"]) if ((Number(src.fl[k]) || 0) > (Number(dst.fl[k]) || 0)) dst.fl[k] = Number(src.fl[k]);
+      }
+    }
+    // Набережная: покупки, бабочки и подсказки — вместе, счётчики — больший; не была там — целиком из другой копии
+    if (isObj(src.quay)) {
+      if (!isObj(dst.quay)) { dst.quay = JSON.parse(JSON.stringify(src.quay)); if (n(src.quay.up) + n(src.quay.bf)) got.n++; }
+      else {
+        const a = src.quay, b = dst.quay, has = (l, id) => !KF || !KF[l] || KF[l].some((u) => u.id === id);
+        for (const k of ["up", "bf", "tips"]) if (!isObj(b[k])) b[k] = {};
+        if (isObj(a.up)) for (const id in a.up) if (a.up[id] && !b.up[id] && has("TU", id)) { b.up[id] = 1; got.n++; }
+        if (isObj(a.bf)) for (const id in a.bf) if ((Number(a.bf[id]) || 0) > (Number(b.bf[id]) || 0) && has("BF", id)) { if (!b.bf[id]) got.n++; b.bf[id] = Number(a.bf[id]); }
+        if (isObj(a.tips)) for (const k in a.tips) if (a.tips[k]) b.tips[k] = 1;
+        for (const k of ["cups", "trips", "wat", "seen", "bfAll", "catAt"]) if ((Number(a[k]) || 0) > (Number(b[k]) || 0)) b[k] = Number(a[k]);
       }
     }
     if (isObj(src.chestN) && isObj(dst.chestN)) for (const k of ["s", "g", "d"]) if ((Number(src.chestN[k]) || 0) > (Number(dst.chestN[k]) || 0)) dst.chestN[k] = Number(src.chestN[k]);
@@ -4100,7 +4115,8 @@
     onClose: () => { SND.sfx("whoosh", { vol: 0.4 }); redraw(); if (KF && KF.isOpen()) KF.resume(); },   // гардероб открывали из «Цветочного» — вернуться туда
   });
   if (KF) KF.init({
-    S: () => S, save, toast, haptic, confetti, tg: () => TG, test: TEST, now: clock,
+    S: () => S, save, toast, haptic, confetti, tg: () => TG, test: TEST, now: clock, dayKey: () => dayIdx(clock()),
+    likes: () => S.likes, addLikes: (n) => { S.likes += n; save(); drawHud(); },
     opts: (extra) => optsOf(S, extra), gl: () => S.glitter, spend: (gl) => { const ok = spend(gl); if (ok) { save(); drawHud(); } return ok; },
     shop: (need) => shop(need || 0), sfx: (n, o) => SND.sfx(n, o),
     wardrobe: () => { if (!WR || !KI) { toast("Закрой игру и открой снова — гардероб догрузится"); return; } S.wrSeen = true; save(); markWardrobe(); WR.open(S.items.length ? "closet" : undefined); },
