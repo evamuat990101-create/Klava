@@ -13,6 +13,7 @@
   const GAMES_V = 4;   // номер набора «Игр»: вырос — на вкладке «Игры» точка «новое» (3 — 16.12: туда переехали «Цветочный» и «Герои»)
   const KC = window.KlavaChars;   // «Персонажи»: герои сериала, ступени «лучше / хуже» и их сундуки (chars.js)
   const KF = window.KlavaFlowers;   // «Цветочный»: 3D-остров с Клавиной цветочной лавкой (flowers.js, three.js грузится при первом входе)
+  const GFT = window.KlavaGifts;    // подарки: вещь подруге или игроку из топа и «Хочу в подарок» (gifts.js, с 26.12.2026)
   const HOL = window.KlavaSeason;   // «Каникулы Клавы»: дела дня и награды сезона (season.js, с 31.12.2026)
   const STO = window.KlavaStories;   // «История Клавы»: серии с выбором (stories.js, с 25.12)
   const WR = window.KlavaWardrobe, KI = window.KlavaItems;   // гардероб: сундуки, вещи, образы (wardrobe.js, items.js)
@@ -32,7 +33,7 @@
     TG = w; TG.ready(); TG.expand();
     try { TG.setHeaderColor("#FFF0F6"); TG.setBackgroundColor("#FFF0F6"); } catch (e) { }
     // сначала сверяем копии сохранения (телефон, облако, бот), потом подарки и награда за вход — уже на верном прогрессе
-    syncStart().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); if (!duelStart()) dailyIfNeeded(); rafStart(); });
+    syncStart().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); if (!giftStart() && !duelStart()) dailyIfNeeded(); rafStart(); });
     try { TG.onEvent("deactivated", flushAll); } catch (e) { }   // игру свернули в Телеграме — отправить сохранение
     if (adOn()) { drawPanel(); setTimeout(() => adLoad().catch(() => { }), 3000); }   // скрипт рекламы — заранее, чтобы ролик открывался быстрее
   }
@@ -409,7 +410,7 @@
     if (st.home) st.home.photos = st.home.photos.filter(isObj);
     if (st.fl != null && !isObj(st.fl)) delete st.fl;
     if (st.quay != null && !isObj(st.quay)) delete st.quay;   // набережная «Цветочного» (с 25.12)
-    for (const [k, M] of [["hol", HOL], ["story", STO]]) if (st[k] !== undefined) { const h = M ? M.fix(st[k]) : isObj(st[k]) ? st[k] : undefined; if (h) st[k] = h; else delete st[k]; }   // каникулы и история (с 25.12)
+    for (const [k, M] of [["hol", HOL], ["story", STO], ["pres", GFT]]) if (st[k] !== undefined) { const h = M ? M.fix(st[k]) : isObj(st[k]) ? st[k] : undefined; if (h) st[k] = h; else delete st[k]; }   // каникулы и история (с 25.12)
     st.mig = isObj(st.mig) ? st.mig : {};   // разовые отметки обновлений: { upd1216: 1, … } — новые отметки только сюда
   }
   // старые сохранения: купальник убран из игры (вернуть блёстки), кепка переехала в аксессуары
@@ -1429,6 +1430,7 @@
     if (etab === "courses") return h + panelAbout();
     return h + (HOL ? HOL.card() : "") + kitCard() + `<div class="card"><div class="row" data-act="daily"><div class="pn"><b>🎁 Награда за вход</b><div class="sub" id="dailySub"></div></div>
         <button class="btn" id="dailyBtn" data-act="daily">Забрать</button></div></div>
+      ${GFT ? GFT.card() : ""}
       ${refCard()}
       ${duelCard()}
       ${adCard()}
@@ -1778,6 +1780,12 @@
     }).catch(() => { });
     return false;
   }
+  // пришла по ссылке подарка (g_) или чьей-то мечты (w_): награда за вход подождёт, пока окно закроют
+  function giftStart() {
+    const p = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || "";
+    if (!GFT || !srvOn() || frozen || !/^[gw]_[0-9a-z]{10}$/.test(p)) return false;
+    duelDaily = true; GFT.open(p); return true;
+  }
   function duelNext() { if (!duelDaily) return; duelDaily = false; setTimeout(dailyIfNeeded, 700); }   // после дуэли — награда за вход
 
   const DEMO_FRIENDS = ["Ксюша 🌸", "Лерочка", "Мила_М", "Настя К.", "Вика 💅", "Даша", "Алина_W"];
@@ -1990,6 +1998,7 @@
     if (startOn()) { const n = startSteps().filter((x) => x.ok).length; c.push(`<button class="st-chip ${n === 3 ? "hot" : ""}" data-act="startGo">🎁 ${n === 3 ? "Забрать" : n + "/3"}</button>`); }
     if (duelIn) c.push(`<button class="st-chip duel" data-act="duelAsk">⚔️ Ответить: ${esc(Array.from(duelIn.n).slice(0, 9).join(""))}</button>`);
     if (duelNew) c.push(`<button class="st-chip hot" data-act="duelMine">⚔️ Ответ подруги!</button>`);
+    if (GFT && GFT.count()) c.unshift(GFT.chip());
     if (kitOn()) c.push(`<button class="st-chip kit" data-act="kit">💝 Набор · ${kitTime()}</button>`);
     if (HOL) c.push(HOL.chip());
     if (STO) c.push(STO.chip());
@@ -2369,7 +2378,7 @@
         // лайк, который игра уже поставила (ещё летит или бот подтвердил), не пропадает из-за ответа, посчитанного до него:
         // убрать лайк нельзя, а если лайк не дошёл — сердечко уже снято. Тогда счёт и сердечко берём свои
         const c = lookCache.get(k), pend = !!(c && c.pend), keep = pend || !!(c && c.liked && !x.liked);
-        lookCache.set(k, { look: x.look || null, gone: !!x.gone, l: keep ? c.l : +x.l || 0, liked: keep || !!x.liked, pend, at: Date.now() });
+        lookCache.set(k, { g: +x.g || 0, look: x.look || null, gone: !!x.gone, l: keep ? c.l : +x.l || 0, liked: keep || !!x.liked, pend, at: Date.now() });
         if (!x.gone && !keep) syncLikes(k, +x.l || 0);
       })
       .catch(() => { const c = lookCache.get(k); if (c) c.err = 1; else lookCache.set(k, { err: 1, at: 0 }); })
@@ -2403,6 +2412,7 @@
       foot = c.gone ? "" : c.liked
         ? `<div class="tl-like on">💖 Тебе нравится · ${fmt(likes)}</div>`
         : `<button class="btn big tl-like" data-act="lookLike" ${c.look ? "" : "disabled"}>💖 Нравится · ${fmt(likes)}</button>`;
+      if (c.look && GFT && GFT.ready()) foot = `<div class="tl-two">${foot}<button class="btn big tl-gift" data-act="lookGift">🎁 Подарить${c.g ? ` · ${fmt(c.g)}` : ""}</button></div>`;
     }
     const arr = n > 1 && list[(i + n - 1) % n].k && list[(i + 1) % n].k
       ? `<button class="tl-arr l" data-act="lookGo" data-v="${esc(list[(i + n - 1) % n].k)}" aria-label="Предыдущий игрок">‹</button>`
@@ -2683,7 +2693,7 @@
       tok = GIFT;
       try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { }   // чтобы не открывать подарок при перезагрузке
     }
-    const g = await readGift(tok);
+    const g = await readGift(tok); let got = null;
     if (!g) { toast("Подарок не открылся: ссылка повреждена"); return; }
     if (g.to !== myId()) { toast("Этот подарок для другого игрока"); return; }
     const id = g.k + ":" + (g.k === "r" ? g.f : g.r);
@@ -2727,10 +2737,18 @@
       }
       SND.sfx("tada"); confetti(50);
       toast(`🎁 Подарок: ${[h ? "+" + fmt(h) + " ❤️" : "", gl ? "+" + fmt(gl) + " 💎" : "", co ? "+" + fmt(co) + " 🪙 в «Цветочный»" : ""].filter(Boolean).join(" ")}`);
+    } else if (g.k === "i" && GFT) {   // подарок от другого игрока (/present): вещь «Сияния» или 💎, оплаченные звёздами
+      const lim = (x, top) => Math.max(0, Math.min(top, Math.floor(Number(x) || 0))), r = g.i === "gl" ? null : window.KlavaGlow && KlavaGlow.byId(g.i);
+      if (g.i !== "gl" && !r) { toast("Закрой игру и открой снова, тогда подарок появится"); return; }
+      got = { id: g.r, i: g.i, n: String(g.n || "Подруга").slice(0, 40), had: !!r && S.items.includes(r.id), gl: lim(g.g, 1e5), h: lim(g.h, 1e6) };
+      if (got.had) got.h += r.price * 50;   // такая вещь уже есть — вместо неё ❤️
+      else if (r) for (const x of [r.id, r.bonus24]) if (x && !S.items.includes(x)) S.items.push(x);
+      S.glitter += got.gl; S.likes += got.h;
     } else return;
     if (!S.claimed.includes(id)) S.claimed.push(id);
     S.claimed = [...new Set([...S.claimed.filter(x=>String(x).startsWith("a:winter26-")), ...S.claimed.slice(-500)])]; S.pays = S.pays.slice(-100);
     save(); syncNow(); redraw();
+    if (got) GFT.show(got);
   }
 
   // ---------------- облачное сохранение в Телеграме ----------------
@@ -2869,6 +2887,7 @@
     // каникулы и история: дела, награды и серии — вместе; за то, чего здесь не было, — и ❤️, 💎, 🎫
     if (HOL) got.n += HOL.merge(dst, src, give);
     if (STO) got.n += STO.merge(dst, src, give);
+    if (GFT) GFT.merge(dst, src);
     if (isObj(src.chestN) && isObj(dst.chestN)) for (const k of ["s", "g", "d"]) if ((Number(src.chestN[k]) || 0) > (Number(dst.chestN[k]) || 0)) dst.chestN[k] = Number(src.chestN[k]);
     // «уже видела» и разовые отметки обновлений — чтобы не показывать их ещё раз
     for (const k of ["beautySeen", "beauty2Seen", "beauty3Seen", "heroSeen", "wrSeen", "mlSeen", "seen50", "seen100"]) if (src[k] && !dst[k]) dst[k] = src[k];
@@ -3486,7 +3505,7 @@
         ${enough ? `У тебя ${fmt(have)} ${sym} → останется <b>${fmt(have - o.cost)} ${sym}</b>` : `У тебя ${fmt(have)} ${sym} — не хватает <b>${fmt(o.cost - have)} ${sym}</b>`}</div>
       ${enough ? `<button class="btn big gl" data-act="confirmBuy">Купить за ${fmt(o.cost)} ${sym}</button>`
         : L ? `<button class="btn big" data-act="goGames">🎮 Заработать ❤️ в играх</button>`
-        : `<button class="btn big gl" data-act="needGl" data-v="${o.cost - S.glitter}">Пополнить алмазы</button>`}
+        : `<button class="btn big gl" data-act="needGl" data-v="${o.cost - S.glitter}">Пополнить алмазы</button>${o.wish && GFT && GFT.ready() ? `<button class="btn big pv-wish" data-act="gfWish" data-v="${o.wish}">💌 Попросить в подарок</button>` : ""}`}
       <button class="btn link" data-act="close">Не сейчас</button></div>`, o.cls);
   }
   // ---------------- курсы за 💎 ----------------
@@ -3842,6 +3861,7 @@
   function act(a, v, el) {
     if (a === "glCard" && HOL && v !== triedId) { triedId = v; HOL.ev("t"); }   // примерила ещё одну вещь
     if (a.slice(0, 2) === "gl" && window.KlavaGlowShop && KlavaGlowShop.act(a, v, el)) return;   // «✨ Сияние» (glow.js)
+    if (/^gf[A-Z]/.test(a) && GFT && GFT.act(a, v)) return;            // подарки (gifts.js)
     if (a.slice(0, 3) === "hol" && HOL && HOL.act(a, v)) return;       // «Каникулы Клавы» (season.js)
     if (a.slice(0, 5) === "story" && STO && STO.act(a, v)) return;     // «История Клавы» (stories.js)
     switch (a) {
@@ -3896,6 +3916,7 @@
         break;
       }
       case "needGl": shop(+v); break;
+      case "lookGift": { const r = lookList.find((x) => x.k === lookK), c = lookCache.get(lookK); if (GFT && r && c && c.look) GFT.fromTop({ k: r.k, n: r.n, look: c.look }); break; }
       case "hairStyle": if (el.classList.contains("locked")) return toast("Откроется на этом уровне волос"); S.pick.hairStyle = v; S.pick.bHair = ""; redraw(); break;
       case "hairColor": {
         if (window.KlavaGlow?.byId(S.pick.bHair)?.sec === "hair") return toast("Палитра в разделе «Сияние → Волосы»");
@@ -4124,6 +4145,7 @@
     startTick();
     newsTick();
     kitTick();
+    if (GFT) try { GFT.tick(); } catch (e) { console.error(e); }
     if (HOL) try { HOL.tick(); } catch (e) { console.error(e); }
     try { ch2Tick(); if (tab === "proc") updateCh2Card(); } catch (e) { console.error(e); }
     const ph = rafPhase();
@@ -4139,8 +4161,10 @@
   function rafNew() { return (rafPhase() === "open" && !rafLs("seen")) || rafPrizeLeft().length > 0; }   // приём идёт, а «Курсы» не открывала, или приз ждёт
   function markDaily() {
     const b = document.querySelector('.tabs button[data-tab="earn"]');
-    if (b) b.classList.toggle("dot", !loginInfo().claimed || rafNew() || duelNew > 0 || (!!HOL && HOL.dot()));
+    if (b) b.classList.toggle("dot", !loginInfo().claimed || rafNew() || duelNew > 0 || (!!HOL && HOL.dot()) || (!!GFT && GFT.count() > 0));
     document.querySelectorAll('[data-act="etab"]').forEach((x) => x.classList.toggle("dot", etabDot(x.dataset.v)));
+    const g = document.querySelector('.tabs button[data-tab="glow"]');   // новая витрина дня
+    if (g) g.classList.toggle("dot", glowNew() || (tab !== "glow" && !!window.KlavaGlowShop && KlavaGlowShop.dealNew()));
   }
 
   // в играх каждое касание ещё и звучит
@@ -4214,11 +4238,26 @@
     vote: (n, c) => (srvOn() ? srvCall("/story", { n, c }).then((x) => (x && Array.isArray(x.v) && x.v.length === 2 ? x.v.map((y) => Math.max(0, Math.floor(Number(y) || 0))) : null)) : Promise.resolve(null)),
     share: (text) => { if (TG) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + refLink()); },
   }, sharedApi));
+  if (GFT) GFT.init(Object.assign({
+    srv: srvCall, online: () => !!srvOn(), apply: applyGift, claimed: (id) => S.claimed.includes("i:" + id), daily: () => loginInfo().claimed, next: duelNext, askWrite, pushSave: () => { save(); srvPush(); },
+    tier: () => glowOpen(S), owned: (i) => S.items.includes(i), toast, goGlow: () => { goTab("glow"); $("panel").scrollTop = 0; }, glowRefresh: () => { if (tab === "glow") drawPanel(); },
+    refresh: () => { drawChips(); markDaily(); if (tab === "earn" && etab === "bonus" && $("modal").hidden) drawPanel(); },
+    pic: (i, look) => {   // Клава (моя или чужая) в этой вещи; лицо и украшения — крупно
+      const T = look ? lookState(look) : copyS(), r = KlavaGlow.byId(i), bust = ["head", "hacc", "jewel", "eyes"].includes(r.sec);
+      if (!T.items.includes(i)) T.items.push(i); applyWear(T, i, true);
+      return `<div class="gf-sc">${KS.svg(KS.LIST.some((x) => x.id === T.scene) ? T.scene : "room", { still: true })}</div>${A.klavaSVG(optsOf(T, Object.assign({ full: !bust, mood: "happy" }, look && Array.isArray(look.tone) ? { hairTune: look.tone } : {})))}`;
+    },
+    share: (text, code) => { const url = `${BOT_APP}?startapp=${code}`; if (TG && TG.openTelegramLink) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + url); },
+    wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); wtab = "things"; goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
+  }, sharedApi));
   // «✨ Сияние»: магазин и примерка (glow.js). Примерка — на копии сохранения; покупка — как другие покупки за 💎/❤️
   if (window.KlavaGlowShop) KlavaGlowShop.init({
     backgrounds(t){targetTier=t;wtab="scenes";goTab("wardrobe");drawPanel();$("panel").scrollTop=0},
     scene(id){$("scene").innerHTML=KS.svg(id||S.scene)},
     S: () => S, copy: copyS, optsOf, applyWear, wow, starCost, previewBuy, spend, spendLikes, save,
+    day: () => dayIdx(clock()), dayLeft: untilReset, frozen: () => frozen, marks: () => markDaily(),
+    giftTo: () => (GFT ? GFT.mode() : null), giftOn: () => !!GFT && GFT.ready(), giftable: (r) => !!GFT && GFT.giftable(r), giftBanner: () => (GFT ? GFT.banner() : ""),
+    giftMenu: (i) => GFT.menu(i), giftAsk: (i) => GFT.ask(i), giftWish: (i) => GFT.wishFor(i), giftStop: () => { if (GFT) GFT.stop(); },
     rentable, rent: rentModal, rentId: () => (rentOn(S) || {}).id || "", rentLeft, rentWear, rentGl: RENT_GL,
     saveNow: () => { save(); syncNow(); }, redraw, drawKlava, drawPanel, toast, haptic, confetti,
     mood: (m, ms) => setMood(m, ms), sfx: (n) => SND.sfx(n, { vol: 0.4 }),

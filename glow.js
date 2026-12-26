@@ -512,7 +512,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
 
   const has = (id) => !!BY[id];
   const byId = (id) => BY[id];
-  const ofTier = (t) => t===4?selection(4):showcase.filter((r) => r.tier === t);
+  const ofTier = (t) => t===4?selection0(4):showcase.filter((r) => r.tier === t);
   const hairs = () => DATA.filter((r) => r.sec === "hair");
 
   // ---------------- рисование ----------------
@@ -964,7 +964,45 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   const ownedR = (r) => (r.sec === "hair" ? (ST().ownedBeauty || []).includes("bHair:" + r.hair) : (ST().items || []).includes(r.id));
   const wornR = (r) => (r.sec === "hair" ? ST().pick.bHair === r.hair : !!ST().wear && ST().wear[r.slot] === r.id);
   const curSym = (r) => (r.cur === "likes" ? "❤️" : "💎");
-  const cost24=r=>r.bonus24&&ownedR(BY[r.bonus24])?r.price-BY[r.bonus24].price:r.price;
+  const base24=r=>r.bonus24&&ownedR(BY[r.bonus24])?r.price-BY[r.bonus24].price:r.price;
+  // ---------- витрина дня (с 26.12.2026) ----------
+  // Три вещи дешевле на DEAL до 04:00 МСК: наряд за 💎, ещё одна вещь за 💎 и вещь за ❤️. Только из открытых игроку коллекций и только то,
+  // чего у неё ещё нет. S.shop = { d — игровой день, ids — что в витрине, seen }: набор выбирается один раз на день и до утра не меняется,
+  // купленное остаётся на месте с пометкой «твоё» (иначе скидка была бы бесконечной). Сам набор зависит только от дня и вещей игрока.
+  const DEAL = 0.3;
+  const dealHash = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+  const dealOk = (x) => !!x && typeof x === "object" && Number.isInteger(x.d) && Array.isArray(x.ids);
+  function dealPick(d, t) {
+    const all = [];
+    for (let k = 1; k <= t; k++) for (const r of ofTier(k)) if (r.price > 0 && !r.hidden && r.id !== "ym20look25" && !archived(r.id) && Maison.available(r) && !ownedR(r)) all.push(r);
+    const key = (r) => dealHash(d + ":" + r.id) * (r.tier === t ? 0.5 : 1);   // вещи самого высокого открытого уровня попадаются чаще
+    all.sort((a, b) => key(a) - key(b) || (a.id < b.id ? -1 : 1));
+    const big = (r) => r.sec === "look" || r.sec === "dress" || r.sec === "legend", gem = (r) => r.cur !== "likes", sat = new Date(d * 864e5).getUTCDay() === 6, out = [];
+    const take = (ok) => { const r = all.find((x) => !out.includes(x) && ok(x)); if (r) out.push(r); };
+    if (sat) take((r) => gem(r) && r.royal);   // по субботам — легенда
+    if (!out.length) take((r) => gem(r) && big(r) && !r.royal);
+    take((r) => gem(r) && !big(r)); take((r) => !gem(r));
+    while (out.length < 3) { const n = out.length; take((r) => gem(r) && !r.royal); if (out.length === n) take(() => true); if (out.length === n) break; }
+    return out.map((r) => r.id);
+  }
+  function deal() {   // витрина на сегодня; часы перевели назад — остаётся последняя
+    const S = ST(), t = myTier(), d = api.day();
+    if (!t || api.frozen()) return null;
+    if (!dealOk(S.shop) || S.shop.d < d) { S.shop = { d, ids: dealPick(d, t), seen: 0 }; api.save(); }
+    return S.shop;
+  }
+  const dealOn = (r) => { const x = ST().shop; return dealOk(x) && x.d >= api.day() && x.ids.includes(r.id) && !api.giftTo(); };
+  const cost24 = (r) => { const p = base24(r); return dealOn(r) ? Math.max(1, Math.ceil(p * (1 - DEAL) - 1e-9)) : p; };
+  const dealNew = () => { if (!api || !myTier() || api.frozen()) return false; const x = ST().shop; return !dealOk(x) || x.d < api.day() || !x.seen && x.ids.length > 0; };
+  function dealHTML() {
+    const x = deal(); if (!x || api.giftTo()) return "";
+    const L = x.ids.map((i) => BY[i]).filter(Boolean); if (!L.length) return "";
+    if (!x.seen) { x.seen = 1; api.save(); setTimeout(api.marks, 0); }
+    return `<div class="gl-deal"><div class="gd-h"><b>🛍 Витрина дня</b><span id="glDealT">ещё ${api.dayLeft()}</span></div><div class="gd-l">${L.map((r) => {
+      const own = ownedR(r), p = base24(r);
+      return `<button class="gd-i${tryId === r.id ? " try" : ""}" data-act="glCard" data-v="${r.id}"><div class="gd-t">${thumbHTML(r.id)}</div><b>${r.name}</b>${own ? `<em class="own">твоё ✓</em>` : `<em class="${r.cur === "likes" ? "lk" : "gm"}"><s>${fmt(p)}</s> ${fmt(cost24(r))} ${curSym(r)}</em>`}${own ? "" : `<i>−${Math.round(DEAL * 100)}%</i>`}</button>`;
+    }).join("")}</div></div>`;
+  }
   const priceTxt = (r) => `${fmt(cost24(r))} ${curSym(r)}`;
   // лицо и голова — примерка крупным планом (бюст), остальное — в полный рост
   const BUST = { head: 1, hacc: 1, jewel: 1, eyes: 1, hair: 1 };
@@ -1019,7 +1057,9 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     return `<div class="gl-tiers">${[1, 2, 3, 4].map((t) => `<button class="gl-tp tp${t}${tierSel === t && theme26!==-4 ? " on" : ""}${my < t ? " lk" : ""}" data-act="glTier" data-v="${t}">`
       + `${crown(t, "sm")}<span><b>${TIERS[t].lab}</b>${my < t ? `<em>🔒 ${need(t)}</em>` : `<em class="ok">${my > t ? "открыто" : "твой уровень"}</em>`}</span></button>`).join("")}</div>`;
   }
-  function selection(t){
+  // выбирают подарок — только то, что можно подарить (вещи за 💎, без причёсок)
+  function selection(t){ const L=selection0(t); return api&&api.giftTo()?L.filter(api.giftable):L; }
+  function selection0(t){
     if(t===4)return Maison.rows.filter(r=>!r.hidden&&Maison.available(r));
     const list=theme26===-2?classics.concat(prior):theme26===-3?shop:showcase;
     return theme26===-4?list:list.filter(r=>r.tier===t);
@@ -1036,6 +1076,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   function tagHTML(r) {
     if(r.id==="ym20look25"&&!ownedR(r))return '<i class="gl-pr gm">🎁 За ★20</i>';
+    const gf = api.giftTo();
+    if (gf && !gf.w) return `<i class="gl-pr gm">${myTier() < r.tier ? "🔒 " : "🎁 "}${fmt(r.price)} 💎</i>`;
     if (wornR(r)) return `<i class="gl-pr on">надето</i>`;
     if (api.rentId() === r.id) return `<i class="gl-pr own">на день ✓</i>`;
     if (ownedR(r)) return `<i class="gl-pr own">твоё ✓</i>`;
@@ -1052,7 +1094,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   function gridHTML() {
     if(theme26>=0){
-      const list=ofTier(tierSel).filter(r=>r.theme26===theme26&&!r.royal);
+      const list=ofTier(tierSel).filter(r=>r.theme26===theme26&&!r.royal&&(!api.giftTo()||api.giftable(r)));
       return list.length?cards(list):'<div class="hint" id="glGrid">На этом уровне нет вещей по теме. Посмотри другие уровни или загляни в Зимний бутик.</div>';
     }
     const sec = curSec();
@@ -1081,8 +1123,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     const old = document.querySelector(theme26>=0?"#panel .runway-chips":"#panel .gl-secs:not(.runway-chips)"), sx = old && chipT === tierSel ? old.scrollLeft : 0;
     chipT = tierSel;
     Promise.resolve().then(() => showChip(sx));
-    if(tierSel===4)return `<div class="gl-shop t4">${headHTML()}${tiersHTML()}${maisonPanel()}</div>`;
-    return `<div class="gl-shop t${tierSel}">${headHTML()}${tiersHTML()}<div style="display:flex;gap:5px;margin:6px 0"><button class="gl-sc" data-act="glCard" data-v="lx${tierSel}x0x49">👑 ${BY['lx'+tierSel+'x0x49'].name} · ${ownedR(BY['lx'+tierSel+'x0x49'])?'моё':'500 💎'}</button><button class="gl-sc" data-act="glBg">🖼 Фоны</button></div>${capsuleHTML()}${theme26<0?chipsHTML():""}${gridHTML()}`
+    if(tierSel===4)return `<div class="gl-shop t4">${api.giftBanner()}${headHTML()}${dealHTML()}${tiersHTML()}${maisonPanel()}</div>`;
+    return `<div class="gl-shop t${tierSel}">${api.giftBanner()}${headHTML()}${dealHTML()}${tiersHTML()}<div style="display:flex;gap:5px;margin:6px 0"><button class="gl-sc" data-act="glCard" data-v="lx${tierSel}x0x49">👑 ${BY['lx'+tierSel+'x0x49'].name} · ${ownedR(BY['lx'+tierSel+'x0x49'])?'моё':'500 💎'}</button><button class="gl-sc" data-act="glBg">🖼 Фоны</button></div>${capsuleHTML()}${theme26<0?chipsHTML():""}${gridHTML()}`
       + `<div class="gl-foot">Примерка бесплатная: нажми на вещь — Клава покажет её на себе. Вещи остаются навсегда. Купленные цвета и блёстки остаются навсегда.</div></div>`;
   }
   let chipT = 0;
@@ -1131,6 +1173,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     document.body.classList.add("gl-try");
     const g = document.getElementById("glGrid");
     if (g) for (const b of g.querySelectorAll(".gl-card")) b.classList.toggle("try", b.dataset.v === id);
+    for (const b of document.querySelectorAll("#panel .gd-i")) b.classList.toggle("try", b.dataset.v === id);
     drawBar();
     updateDye();
   }
@@ -1142,6 +1185,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     if (bar) { bar.remove(); bar = null; }
     const g = document.getElementById("glGrid");
     if (g) for (const b of g.querySelectorAll(".gl-card.try")) b.classList.remove("try");
+    for (const b of document.querySelectorAll("#panel .gd-i.try")) b.classList.remove("try");
     if (redraw !== false) updateDye();
   }
   // панель примерки — над кнопками разделов, на месте полосы Зои (панель с вещами под ней остаётся целиком видна):
@@ -1166,19 +1210,27 @@ const archived=id=>!!BY[id]&&!hasArt(id);
       if (sl && window.ResizeObserver && !barRO) { barRO = new ResizeObserver(placeBar); barRO.observe(sl); }
     }
     const own = ownedR(r), worn = wornR(r), my = myTier(), s = Number(ST().stars) || 0, lent = !own && my < r.tier && api.rentId() === r.id;   // lent — взят на сутки; с ★20 его можно сразу купить
-    let btn;
-    if (own || lent) btn = worn ? `<button class="gl-bb off" data-gl="off">Снять</button>` : `<button class="gl-bb wear" data-gl="wear">Надеть</button>`;
+    let btn; const gf = api.giftTo(), can = api.giftable(r);
+    if (gf && !can) btn = `<button class="gl-bb lock" data-gl="nogift">Дарим вещи за 💎</button>`;
+    else if (gf && my < r.tier) btn = `<button class="gl-bb lock" data-gl="lock">🔒 Нужно ${need(r.tier)}</button>`;
+    else if (gf && gf.w) btn = own ? `<button class="gl-bb lock" data-gl="nogift">Уже твоё ✓</button>` : `<button class="gl-bb buy" data-gl="wish">💌 Хочу в подарок</button>`;
+    else if (gf) btn = `<button class="gl-bb buy gm" data-gl="give">🎁 За ${fmt(r.price)} 💎</button>`;
+    else if (own || lent) btn = worn ? `<button class="gl-bb off" data-gl="off">Снять</button>` : `<button class="gl-bb wear" data-gl="wear">Надеть</button>`;
     else if (api.rentable(r)) btn = `<button class="gl-bb buy gm" data-gl="rent">На день · ${api.rentGl} 💎</button>`;
     else if (my < r.tier) btn = `<button class="gl-bb lock" data-gl="lock">🔒 ${r.tier === 1 ? `Нужно ${need(1)} · у тебя ${api.wow()}%` : `Нужно ${need(r.tier)} · у тебя ★${s}`}</button>`;
     else btn = `<button class="gl-bb buy ${r.cur === "likes" ? "lk" : "gm"}" data-gl="buy">Купить за ${priceTxt(r)}</button>`;
     bar.className = `gl-bar t${r.tier}${bar.classList.contains("low") ? " low" : ""}`;
-    bar.innerHTML = `<div class="gl-bth">${thumbHTML(r.id)}</div><div class="gl-bn"><small>${own ? (worn ? "надето ✓" : "твоё ✓") : lent ? "ещё " + api.rentLeft() : my < r.tier && api.rentable(r) ? "навсегда — с ★" + TIERS[r.tier].from : "примерка"}</small><b>${r.name}</b></div>${btn}<button class="gl-bx" data-gl="x" aria-label="Закрыть примерку">✕</button>`;
+    bar.innerHTML = `<div class="gl-bth">${thumbHTML(r.id)}</div><div class="gl-bn"><small>${own ? (worn ? "надето ✓" : "твоё ✓") : lent ? "ещё " + api.rentLeft() : my < r.tier && api.rentable(r) ? "навсегда — с ★" + TIERS[r.tier].from : "примерка"}</small><b>${r.name}</b></div>${btn}${!gf && can && my >= r.tier && api.giftOn() ? `<button class="gl-bx gl-bg" data-gl="gift" aria-label="Подарок">🎁</button>` : ""}<button class="gl-bx" data-gl="x" aria-label="Закрыть примерку">✕</button>`;
     placeBar();
   }
   function barAct(a) {
     const r = tryId && BY[tryId]; if (!r) return;
     if (a === "x") { api.sfx("click"); return endTry(); }
     if (a === "buy") return buy(r.id);
+    if (a === "gift") { api.sfx("click"); return api.giftMenu(r.id); }
+    if (a === "give") return api.giftAsk(r.id);
+    if (a === "wish") return api.giftWish(r.id);
+    if (a === "nogift") { api.haptic("error"); return; }
     if (a === "rent") return api.rent(r.id);
     if (a === "lock") { api.haptic("error"); return api.toast(r.tier === 1 ? `🔒 «1–5» — с ${need(1)}. Сейчас у тебя ${api.wow()}% — прокачивай Клаву в Салоне` : `🔒 «${TIERS[r.tier].lab}» — с ${need(r.tier)}. ${api.wow() >= 100 ? "Подними Сияние в шапке магазина" : "Сначала 100% вау в Салоне"}`); }
     if (a === "wear") { wear(r, true); return; }
@@ -1212,8 +1264,9 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     const hair = r.sec === "hair";
     api.previewBuy({
       title: "✨ СИЯНИЕ", cls: bust ? "glw" : "full glw", cur: L ? "likes" : undefined,   // glw — на низком экране Клавы «до/после» ниже (style.css)
-      before: api.optsOf(S, v), after: api.optsOf(tryState(r), Object.assign({}, v, { mood: "happy" })), cost: cost24(r),
+      before: api.optsOf(S, v), after: api.optsOf(tryState(r), Object.assign({}, v, { mood: "happy" })), cost: cost24(r), wish: api.giftable(r) ? r.id : "",
       lines: [`<b>«${r.name}»</b> · ${SEC[r.sec].i} ${SEC[r.sec].n} · ${TIERS[r.tier].lab}`,
+        dealOn(r) ? `🛍 Витрина дня: <b>−${Math.round(DEAL * 100)}%</b>, обычная цена ${fmt(base24(r))} ${curSym(r)}` : "",
         r.key24&&r.royal?"Цельный образ, отдельная корона и фон. При надевании фон меняется автоматически.":r.bonus24?(canHalf(r,"top")?"Верх и низ образа можно менять по отдельности.":"Цельный образ.")+" Отдельно получишь вещь «"+BY[r.bonus24].name+"».":r.maison&&r.parts?"Платье, обувь, сумка и украшения можно носить отдельно."+(r.royal?" Также входят причёска и фон.":""):r.royal?"В комплекте платье, причёска с украшением и фон. При надевании фон меняется автоматически.":r.covers && r.covers.length ? (canHalf(r,"top")?"Верх и низ образа можно менять по отдельности, обувь, сумку и украшения — тоже":"Надевается целиком. Обувь, сумку и украшения можно менять на свои") : "",
         hair ? "Примерка оттенка бесплатна. Окрашивание оплачивается отдельно." : "",
         hair ? "Твоё навсегда — в Салоне → «Бьюти-процедуры» → «Причёски»" : "Твоё навсегда — в Гардеробе → «Мои вещи»"],
@@ -1222,7 +1275,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
         if (ownedR(x)) return;   // уже куплено (двойное нажатие, вторая вкладка) — второй раз не списываем
         if(x.hidden||!Maison.available(x))return api.toast("Витрина обновилась");
         if (myTier() < x.tier) return barAct("lock");
-        if (L ? !api.spendLikes(x.price) : !api.spend(cost24(x))) return;
+        if (L ? !api.spendLikes(cost24(x)) : !api.spend(cost24(x))) return;
         if (hair) { S2.ownedBeauty.push("bHair:" + x.hair); S2.pick.bHair = x.hair; }
         else { if (!S2.items.includes(x.id)) S2.items.push(x.id); if(x.bonus24&&!S2.items.includes(x.bonus24))S2.items.push(x.bonus24); api.applyWear(S2, x.id, true); }
         tryId = "";
@@ -1275,7 +1328,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   // ушли со вкладки или открыли другой экран — примерка кончилась, Клава снова как есть
   function leave() {
     if (!on) return;
-    on = false;
+    on = false; api.giftStop();   // ушла из «Сияния» — подарок больше не выбирает
     document.body.classList.remove("gl-on");
     endTry(false);
     if (api) api.drawKlava();
@@ -1284,5 +1337,10 @@ const archived=id=>!!BY[id]&&!hasArt(id);
 
   // образ взяли на сутки: примерка кончилась, Клава и правда в нём (панель перерисует игра)
   function done() { tryId = ""; endTry(false); }
-  window.KlavaGlowShop = { init, panel, act, stage, leave, done, isOn: () => on, trying: () => tryId };
+  setInterval(() => {   // время до смены витрины; наступило 04:00 — новая
+    if (!on || !api || document.hidden) return;
+    const c = document.getElementById("glDealT"); if (!c) return;
+    if (dealNew()) { endTry(true); refresh(); } else c.textContent = "ещё " + api.dayLeft();
+  }, 20000);
+  window.KlavaGlowShop = { init, panel, act, stage, leave, done, isOn: () => on, trying: () => tryId, dealNew };
 })();
