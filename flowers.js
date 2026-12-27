@@ -1548,7 +1548,7 @@
     L.push(part(box(4.1, 1.25, 0.06), "#FFFFFF", [x + 0.75, 1.35, f + 0.03])); L.push(part(box(3.9, 1.08, 0.05), has.cafe ? "#FFE9B8" : "#CFC6CF", [x + 0.75, 1.35, f + 0.06])); for (const k of [-0.65, 0.65]) L.push(part(box(0.06, 1.08, 0.05), "#FFFFFF", [x + 0.75 + k, 1.35, f + 0.09]));
     for (let i = 0; i < 13; i++) { const px = x - w / 2 + (i + 0.5) * (w / 13), c = i % 2 ? "#FFFFFF" : "#8FD8C0"; L.push(part(box(w / 13 + 0.01, 0.06, 1.05), c, [px, 2.32, f + 0.44], [0.42, 0, 0])); L.push(part(cone(0.13, 0.16, 3), c, [px, 2.03, f + 0.92], [Math.PI, 0, 0])); }
     bigCup(L, x + 1.9, 3.35, z + 0.95, 0.95);
-    COLL.push([x - w / 2 - 0.05, z - d / 2 - 0.1, x + w / 2 + 0.05, f + 0.2]);
+    COLL.push([x - w / 2 - 0.05, z - d / 2 - 0.1, x + w / 2 + 0.05, f + 1.02]);   // до края навеса: под ним Клавы не видно, и к стойке — без щели
     const sg = niceSign(has.cafe ? "КОФЕЙНЯ У КЛАВЫ" : "СКОРО ОТКРЫТИЕ", has.cafe ? "☕" : "🔨", has.cafe ? "🌸" : "☕", has.cafe ? "#5CCBA8" : "#B9A3E6", 3.6); sg.position.set(x - 0.9, 3.12, f + 0.46); sg.rotation.x = -0.5; dyn.add(sg);
     // стойка
     const { x: bx, z: bz } = BAR; TW.tables = [];
@@ -2012,6 +2012,7 @@
       dyn.add(b); BEES.push(b);
     }
     for (const id in PM) updatePlot(id, true);
+    freeK();
   }
   function updatePlot(id, force) {
     const P = PM[id]; if (!P) return;
@@ -2273,15 +2274,51 @@
     NAV.g = new Uint8Array(NAV.w * NAV.h);
     for (let j = 0; j < NAV.h; j++) for (let i = 0; i < NAV.w; i++) NAV.g[j * NAV.w + i] = hits(NAV.x0 + (i + 0.5) * NAV.s, NAV.z0 + (j + 0.5) * NAV.s, 0.34) ? 1 : 0;
     NAV.dirty = false;
+    // закуток, куда от лавки не дойти (щель между домом и забором), — тоже стена: туда не водим, а оттуда выводим (freeK)
+    const W = NAV.w, seen = new Uint8Array(W * NAV.h), [si, sj] = cellOf(SPAWN.x, SPAWN.z), q = [sj * W + si];
+    if (!free(si, sj)) return;
+    seen[q[0]] = 1;
+    while (q.length) {
+      const c = q.pop(), i = c % W, j = (c / W) | 0;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (j + dj) * W + i + di; if (free(i + di, j + dj) && !seen[n]) { seen[n] = 1; q.push(n); } }
+    }
+    for (let k = 0; k < NAV.g.length; k++) if (!seen[k]) NAV.g[k] = 1;
+  }
+  // дойдёт ли сама: пробуем пройти от точки к точке так же, как ходит Клава
+  function walks(x0, z0, p) {
+    const q = { x: x0, z: z0 };
+    for (let k = Math.hypot(p.x - x0, p.z - z0) / 0.12 + 7; k > 0; k--) {   // протискиваться дольше — всё равно что застрять
+      const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), s = Math.min(0.12, d);
+      if (d < 0.2) return true;
+      q.x += (dx / d) * s; q.z += (dz / d) * s; collide(q);
+    }
+    return false;
+  }
+  // Клава в стене: на её месте выросла постройка — открыла кофейню, стоя у двери, и между домом и стойкой не выйти.
+  // Стоит не в самой стене и может дойти до свободного места рядом — выйдет сама; иначе ставим на ближайшее свободное
+  function freeK() {
+    if (NAV.dirty || !NAV.g) navBuild();
+    for (let k = 0; k < 12; k++) collide(K);   // куда её вытолкнут стены
+    const [i, j] = cellOf(K.x, K.z);
+    if (!hits(K.x, K.z, 0.12) && nearestFree(i, j, (a, b) => walks(K.x, K.z, cellPt(b * NAV.w + a)), 0, 4)) return false;
+    const n = nearestFree(i, j), p = n ? cellPt(n[1] * NAV.w + n[0]) : SPAWN;
+    K.x = p.x; K.z = p.z; target = null; route = []; onArrive = null;
+    return true;
+  }
+  function unstick() {   // вывести из ловушки; если куда-то шла — идёт дальше
+    const g = route.length ? route[route.length - 1] : target, cb = onArrive;
+    if (!freeK()) return false;
+    if (g) goTo(g.x, g.z, cb);
+    return true;
   }
   const cellOf = (x, z) => [Math.floor((x - NAV.x0) / NAV.s), Math.floor((z - NAV.z0) / NAV.s)];
   const free = (i, j) => i >= 0 && j >= 0 && i < NAV.w && j < NAV.h && !NAV.g[j * NAV.w + i];
   const cellPt = (c) => ({ x: NAV.x0 + ((c % NAV.w) + 0.5) * NAV.s, z: NAV.z0 + (((c / NAV.w) | 0) + 0.5) * NAV.s });
-  function nearestFree(i, j) {
-    for (let r = 1; r <= 14; r++) {
+  function nearestFree(i, j, ok, from = 1, to = 14) {   // ok — своё условие для клетки
+    for (let r = from; r <= to; r++) {
       let best = null, bd = 1e9;
       for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-        if (Math.max(Math.abs(di), Math.abs(dj)) !== r || !free(i + di, j + dj)) continue;
+        if (Math.max(Math.abs(di), Math.abs(dj)) !== r || !free(i + di, j + dj) || (ok && !ok(i + di, j + dj))) continue;
         const d = di * di + dj * dj; if (d < bd) { bd = d; best = [i + di, j + dj]; }
       }
       if (best) return best;
@@ -2304,7 +2341,7 @@
     if (NAV.dirty || !NAV.g) navBuild();
     const W = NAV.w, N = W * NAV.h;
     let [si, sj] = cellOf(x0, z0), [ti, tj] = cellOf(x1, z1), exact = true;
-    if (!free(si, sj)) { const n = nearestFree(si, sj); if (n) [si, sj] = n; }
+    if (!free(si, sj)) { const n = nearestFree(si, sj, (a, b) => walks(x0, z0, cellPt(b * W + a)), 1, 4) || nearestFree(si, sj); if (n) [si, sj] = n; }   // сначала — на своей стороне стены
     if (!free(ti, tj)) { const n = nearestFree(ti, tj); if (!n) return null; [ti, tj] = n; exact = false; }
     const start = sj * W + si, goal = tj * W + ti;
     const gS = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N), heap = [];
@@ -2325,9 +2362,10 @@
       }
     }
     if (goal !== start && from[goal] < 0) return null;
-    const pts = [];
+    const pts = [], own = cellOf(x0, z0);
     for (let c = goal; c !== start && c !== -1; c = from[c]) pts.push(cellPt(c));
     pts.reverse();
+    if (own[0] !== si || own[1] !== sj) pts.unshift(cellPt(start));   // стоит вплотную к стене — сначала на свободную клетку рядом
     if (exact) { if (pts.length) pts[pts.length - 1] = { x: x1, z: z1 }; else pts.push({ x: x1, z: z1 }); }
     // выпрямить: от каждой точки — к самой дальней, до которой видно
     const out = []; let a = { x: x0, z: z0 }, k = 0;
@@ -2451,7 +2489,7 @@
       p.x = best[0]; p.z = best[1];
     }
   }
-  let walkPhase = 0, wasNear = {};
+  let walkPhase = 0, wasNear = {}, inWall = 0;   // inWall — сколько секунд Клава стоит в стене
   function move(dt) {
     const SPEED = 4.3;
     let dx = 0, dz = 0;
@@ -2469,9 +2507,10 @@
     const prev = { x: K.x, z: K.z };
     K.x += dx * SPEED * dt; K.z += dz * SPEED * dt;
     collide(K);
+    if (hits(K.x, K.z, 0.29)) { inWall += dt; if (inWall > 0.25) { inWall = 0; unstick(); } } else inWall = 0;
     if (target && moving && Math.hypot(K.x - prev.x, K.z - prev.z) < SPEED * dt * 0.15) {   // упёрлась в забор или дом
       target.stuck = (target.stuck || 0) + dt;
-      if (target.stuck > 0.6) { const cb = onArrive, g = route.length ? route[route.length - 1] : target; target = null; route = []; onArrive = null; if (cb && Math.hypot(K.x - g.x, K.z - g.z) < 1.8) cb(); }
+      if (target.stuck > 0.6 && !unstick()) { const cb = onArrive, g = route.length ? route[route.length - 1] : target; target = null; route = []; onArrive = null; if (cb && Math.hypot(K.x - g.x, K.z - g.z) < 1.8) cb(); }
     }
     // поворот бумажной фигурки: спиной — когда уходит от камеры, вправо-влево — зеркально
     if (moving) {
