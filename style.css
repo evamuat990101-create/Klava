@@ -2059,6 +2059,7 @@ body.gl-try .salon { visibility: hidden; }
 .sn-q { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 10px 0 2px; }
 .sn-q button { flex: none; width: 52px; height: 52px; border: 2.5px solid var(--dark); border-radius: 16px; background: #FF5FA2; box-shadow: 0 3px 0 var(--dark); color: #fff; font-size: 30px; font-weight: 800; line-height: 1; }
 .sn-q button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--dark); } .sn-q button:disabled { background: #EADFE6; color: #A797A2; }
+.sn-qq { display: flex; justify-content: center; gap: 8px; margin: 8px 0 2px; } .sn-qq button { min-width: 62px; padding: 7px 12px; border: 2px solid var(--dark); border-radius: 999px; background: #FFE3EF; color: var(--dark); font-size: 14.5px; font-weight: 800; } .sn-qq button:disabled { opacity: .45; }
 .sn-q div { min-width: 104px; text-align: center; } .sn-q b { display: block; font-family: "Mont"; font-weight: 900; font-size: 46px; line-height: 1; color: #E0245E; } .sn-q small { font-size: 14.5px; font-weight: 700; }
 .sn-my { margin: 4px 0 8px; } .sn-my div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 2px; border-bottom: 1.5px solid var(--line); text-align: left; } .sn-my div:last-child { border-bottom: 0; } .sn-my .btn { flex: none; }
 .sn-gift .gf-card { background: #FFF1D6; }

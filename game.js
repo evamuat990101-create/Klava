@@ -2749,7 +2749,7 @@
     } else return;
     if (!S.claimed.includes(id)) S.claimed.push(id);
     S.claimed = [...new Set([...S.claimed.filter(x=>String(x).startsWith("a:winter26-")), ...S.claimed.slice(-500)])]; S.pays = S.pays.slice(-100);
-    save(); syncNow(); redraw();
+    save(); if (!(got && GFT.mass && GFT.mass())) { syncNow(); redraw(); }   // открывают все подарки сразу — отправим и перерисуем один раз в конце
     if (got) GFT.show(got);
   }
 

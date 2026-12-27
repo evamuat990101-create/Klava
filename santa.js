@@ -1,5 +1,5 @@
 // santa.js — «Тайный Санта»: билеты до конца 31.12.2026, подарки в новогоднюю полночь, 1.01.2027 00:00 МСК
-// Билет стоит 100 💎. Один билет — один полный образ, у одной участницы не больше 20 билетов (до вечера 27.12 было 10). Каждый образ в одном экземпляре: ни в магазине, ни в
+// Билет стоит 100 💎. Один билет — один полный образ, одна участница берёт сколько хочет, пока билеты есть (предел присылает бот; 27.12 было 10, потом 20). Каждый образ в одном экземпляре: ни в магазине, ни в
 // «Сиянии» его нет, повторов не бывает. Билетов столько, сколько образов; добавим образы (santa-looks.js и бот) — добавятся и билеты.
 // Сразу после закрытия бот случайно раздаёт образы по билетам (/santa в worker.js). Образ приходит как подарок (/present, gifts.js) и ложится в гардероб.
 // Здесь — полоса под сценой, окно с условиями и покупка билетов. Билеты помнит бот; одна покупка засчитывается один раз.
@@ -7,7 +7,7 @@
 //             x — номера покупок, с которыми всё решено, t — номера моих билетов, d — когда окно открылось само }
 (function () {
   "use strict";
-  const Y = "26", END = Date.UTC(2026, 11, 31, 21), OVER = Date.UTC(2027, 0, 6, 21), PRICE = 100, LIM = 20, DAY = 864e5;   // 21:00 UTC = 00:00 МСК
+  const Y = "26", END = Date.UTC(2026, 11, 31, 21), OVER = Date.UTC(2027, 0, 6, 21), PRICE = 100, LIM = 300, DAY = 864e5;   // 21:00 UTC = 00:00 МСК
   const LIST = (window.SANTA_LOOKS || {}).list || [], tier = (i) => (LIST[+String(i).slice(2) - 1] || {}).q || 0;   // уровень образа: 0 — средний, 1 — высокий, 2 — максимальный
   const TIERS = [["m", "Средний"], ["h", "Высокий"], ["x", "Максимальный"]].map(([k, t], q) => ({ k, t, n: LIST.filter((e) => (e.q || 0) === q).length }));
   const SHOW = ["xs004", "xs051", "xs086"];   // образы на витрине: средний, высокий, максимальный
@@ -22,7 +22,7 @@
 
   // ---------- сохранение ----------
   const pend = (p) => isObj(p) && UID.test(p.u), sum = (q) => q.reduce((a, p) => a + p.k, 0);
-  const nums = (a) => [...new Set((Array.isArray(a) ? a : []).filter((n) => Number.isInteger(n) && n > 0 && n < 1e5))].sort((a, b) => a - b).slice(0, 50);
+  const nums = (a) => [...new Set((Array.isArray(a) ? a : []).filter((n) => Number.isInteger(n) && n > 0 && n < 1e5))].sort((a, b) => a - b).slice(0, 1000);
   function fix(s) {
     if (!isObj(s)) return undefined;
     if (s.y !== Y) return s;   // незнакомый год (из будущей версии) не трогаем
@@ -44,7 +44,7 @@
   // ---------- время ----------
   const now = () => Date.now() + (x ? x.skew : 0);
   const open = () => now() < (x ? x.end : END), done = () => !!(x && x.done), over = () => now() > OVER;
-  const max = () => (x && x.max) || LIST.length || 100, lim = () => (x && x.lim) || LIM, count = () => (x ? x.n : 0), people = () => (x ? x.p : 0), full = () => count() >= max();
+  const max = () => (x && x.max) || LIST.length || 100, lim = () => (x && x.lim) || LIM, free = () => lim() >= max(), count = () => (x ? x.n : 0), people = () => (x ? x.p : 0), full = () => count() >= max();
   const my = () => { const s = api.S().santa; return isObj(s) && s.y === Y ? s : null; };
   const got = () => { const s = my(); return s ? (s.t || []).length : 0; }, waiting = () => { const s = my(); return s ? sum(s.q || []) : 0; };   // подтверждённые билеты и те, что ждут ответа бота
   const total = () => got() + waiting(), can = () => Math.max(0, Math.min(lim() - total(), max() - count()));
@@ -55,7 +55,7 @@
   }
 
   // ---------- бот ----------
-  const srv = (o) => api.srv("/santa", Object.assign({ v: 2 }, o));   // v: 2 — эта страница умеет до 20 билетов (старым бот даёт до 10)
+  const srv = (o) => api.srv("/santa", Object.assign({ v: 3 }, o));   // v: 3 — эта страница умеет сколько угодно билетов (v: 2 — до 20, самая первая — до 10)
   async function see() {
     at = Date.now(); let r = null; try { r = await srv({ op: "see" }); } catch (e) { }
     if (!take(r)) { fails++; return; }
@@ -63,7 +63,7 @@
   }
   function take(r) {
     if (!isObj(r) || !Number.isFinite(r.now)) return false;
-    const t = Date.now(); x = { p: num(r.p, 1e5), lim: num(r.lim, 100) || LIM, i: (Array.isArray(r.i) ? r.i : []).filter(is), skew: Math.abs(r.now * 1000 - t) > 4000 ? r.now * 1000 - t : 0, end: num(r.end, 1e11) * 1000 || END, n: num(r.n, 1e5), max: num(r.max, 1e5) || LIST.length || 100, done: r.done ? 1 : 0, goals: (Array.isArray(r.goals) ? r.goals : []).filter((g) => Array.isArray(g) && g[0] > 0 && g[1] > 0).slice(0, 4) };
+    const t = Date.now(); x = { p: num(r.p, 1e5), lim: num(r.lim, 1e5) || LIM, i: (Array.isArray(r.i) ? r.i : []).filter(is), skew: Math.abs(r.now * 1000 - t) > 4000 ? r.now * 1000 - t : 0, end: num(r.end, 1e11) * 1000 || END, n: num(r.n, 1e5), max: num(r.max, 1e5) || LIST.length || 100, done: r.done ? 1 : 0, goals: (Array.isArray(r.goals) ? r.goals : []).filter((g) => Array.isArray(g) && g[0] > 0 && g[1] > 0).slice(0, 4) };
     if (Array.isArray(r.t)) { const m = mine(), t = nums(r.t); if (t.join() !== m.t.join()) { m.t = t; api.save(); } }   // билеты помнит бот
     return true;
   }
@@ -75,7 +75,7 @@
     M.q.splice(i, 1); M.x = M.x.concat(p.u).slice(-30); take(r);
     const k = r.ok ? Math.min(p.k, num(r.k, LIM)) : 0, back = Math.max(0, p.p - Math.round(p.p / p.k) * k);   // не хватило билетов — алмазы за них назад
     api.S().glitter += back; api.saveNow();
-    if (k && live) hello(k); else if (k) api.toast(`🎅 ${k > 1 ? "Билеты подтверждены" : "Билет подтверждён"}: ${mine().t.slice(-k).map((n) => "№" + n).join(", ")}`, 4000);
+    if (k && live) hello(k); else if (k) api.toast(`🎅 ${k > 1 ? "Билеты подтверждены" : "Билет подтверждён"}: ${runs(mine().t.slice(-k)).join(", ")}`, 4000);
     if (back) api.toast(`${k ? `Досталось ${tk(k)}` : why(r)}. ${api.fmt(back)} 💎 вернулись`, 4500);
     api.redraw(); api.refresh(); if (winOn()) draw();
   }
@@ -114,7 +114,7 @@
   const pic = (i) => api.klava(i);
   function rules() {
     return `<ol class="sn-r"><li>Один билет стоит <b>${PRICE} 💎</b>. <b>Один билет — один образ.</b></li>
-      <li>Можно взять <b>до ${lim()} билетов</b>. Например, 5 билетов — 5 образов.</li>
+      <li>${free() ? "Билетов можно взять <b>сколько угодно</b>, пока они есть." : `Можно взять <b>до ${lim()} билетов</b>.`} Например, 5 билетов — 5 образов.</li>
       <li><b>Образы не повторяются.</b> Каждый один на всю игру: его нет ни в магазине, ни в «Сиянии», и второго такого не будет.</li>
       <li>В мешке ${lk(LIST.length || max())}: <b>${TIERS[0].n} среднего качества, ${TIERS[1].n} высокого и ${TIERS[2].n} максимального</b>. Какой достанется, решает случай. Билетов станет больше — добавим новые образы, тоже без повторов.</li>
       <li>Билеты продаются до <b>конца 31 декабря, 23:59 по Москве</b>.</li>
@@ -122,7 +122,9 @@
       ${x && x.goals.length ? `<li><b>❤️ за проданные билеты.</b> ${x.goals.map((g, k) => `${k ? "Продадим" : "Когда продадим"} ${tk(g[0])} — каждая участница получит <b>${k ? "уже " : "ещё "}${api.fmt(g[1])} ❤️</b>`).join(". ")}. Лайки приходят вместе с подарками и только тем, кто купил билеты.</li>` : ""}
       <li>💎 за билеты не возвращаются. Образ нельзя обменять или передарить.</li></ol>`;
   }
-  const chips = (l) => `<div class="sn-ts">${l.map((n) => `<span>№${n}</span>`).join("")}</div>`;
+  // номера билетов; идущие подряд — одной записью: №74–№93
+  const runs = (l) => { const o = []; for (const n of l) { const q = o[o.length - 1]; if (q && q[1] === n - 1) q[1] = n; else o.push([n, n]); } return l.length > 6 ? o.map(([a, b]) => (a === b ? `№${a}` : b === a + 1 ? `№${a}, №${b}` : `№${a}–№${b}`)) : l.map((n) => `№${n}`); };
+  const chips = (l) => `<div class="sn-ts">${runs(l).map((t) => `<span>${t}</span>`).join("")}</div>`;
   function draw() {
     const el = document.getElementById("snBody"); if (!el) return;
     const n = count(), P = people(), T = total(), have = api.S().glitter, more = PRICE - have, h = shown + [n, P, T, waiting(), full(), open(), done(), more > 0, (x ? x.i : []).map((i) => +api.has(i))].join();
@@ -167,11 +169,13 @@
       <div class="fine">Подарки придут в новогоднюю полночь, 1 января в 00:00 по Москве. 💎 за билеты не возвращаются.</div><button class="btn link" data-act="santa">Назад к условиям</button></div>`, "full");
     drawAsk();
   }
+  const all = () => Math.max(1, Math.min(can(), Math.floor(api.S().glitter / PRICE)));   // на сколько билетов хватает алмазов
   function drawAsk() {
     const q = document.getElementById("snQ"), p = document.getElementById("snPay"); if (!q || !p) return;
     const have = api.S().glitter, cost = qty * PRICE, more = cost - have, c = can();
     q.innerHTML = `<div class="sn-q"><button data-act="snQty" data-v="0" aria-label="Меньше" ${qty <= 1 ? "disabled" : ""}>−</button><div><b>${qty}</b><small>${pl(qty, "билет", "билета", "билетов")}</small></div><button data-act="snQty" data-v="1" aria-label="Больше" ${qty >= c ? "disabled" : ""}>+</button></div>
-      <div class="sn-ok">${total() ? `Уже есть ${total()}. ` : ""}${qty >= c ? (c + total() >= lim() ? `Больше ${lim()} билетов взять нельзя` : `Осталось всего ${tk(c)}`) : `Можно взять до ${tk(c)}`}</div>`;
+      <div class="sn-ok">${total() ? `Уже есть ${total()}. ` : ""}${qty >= c ? (c + total() >= lim() ? `Больше ${lim()} билетов взять нельзя` : `Осталось всего ${tk(c)}`) : free() ? `Осталось ${tk(c)}` : `Можно взять до ${tk(c)}`}</div>
+      ${c > 10 ? `<div class="sn-qq"><button data-act="snQty" data-v="-10" ${qty <= 1 ? "disabled" : ""}>−10</button><button data-act="snQty" data-v="10" ${qty >= c ? "disabled" : ""}>+10</button><button data-act="snQty" data-v="all" ${all() < 2 ? "disabled" : ""}>На все 💎</button></div>` : ""}`;
     p.innerHTML = `<div class="pv-price">${tk(qty)}: <b>${api.fmt(cost)} 💎</b><br>${more > 0 ? `У тебя ${api.fmt(have)} 💎, не хватает <b>${api.fmt(more)} 💎</b>` : `У тебя ${api.fmt(have)} 💎 → останется <b>${api.fmt(have - cost)} 💎</b>`}</div>
       ${more > 0 ? `<button class="btn big gl" data-act="needGl" data-v="${more}">Пополнить алмазы</button>` : `<button class="btn big gl" id="snBtn" data-act="snJoin">🎅 Взять ${tk(qty)} за ${api.fmt(cost)} 💎</button>`}`;
   }
@@ -205,7 +209,7 @@
       case "snLook": look(num(v, 2)); break;
       case "snAsk": ask(); break;
       case "snCard": card = num(v, CARDS.length - 1); document.querySelectorAll(".sn-m .gf-cards button").forEach((b, i) => b.classList.toggle("on", i === card)); break;
-      case "snQty": qty = Math.max(1, Math.min(can(), qty + (+v ? 1 : -1))); api.haptic("light"); drawAsk(); break;
+      case "snQty": qty = v === "all" ? all() : Math.max(1, Math.min(can(), qty + (v === "0" || v === 0 ? -1 : Math.max(-10, Math.min(10, Math.trunc(+v) || 0))))); api.haptic("light"); drawAsk(); break;
       case "snJoin": join(); break;
       case "snShare": share(); break;
       case "snWear": api.wear(v); break;

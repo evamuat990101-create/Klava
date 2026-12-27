@@ -179,9 +179,32 @@
   function openBox() {
     const b = box[0]; if (!b) return;
     const sn = isSn(b);
-    api.modal(`<div class="gf-m${sn ? " sn-gift" : ""}"><div class="big-t">${sn ? "ТАЙНЫЙ САНТА!" : "ТЕБЕ ПОДАРОК!"}</div><div class="sub">${sn ? `Он принёс образ, который есть только у тебя.${box.filter(isSn).length > 1 ? ` Подарков в мешке: <b>${box.filter(isSn).length}</b>.` : ""} Открытку написала другая участница:` : `От кого: <b>${esc(b.n)}</b>`}</div><div class="gf-box shake">${BOX}</div><div class="gf-card">${(sn ? SAN().CARDS : CARDS)[num(b.m, CARDS.length - 1)]}</div>
-      <button class="btn big pulse" id="gfOpenBtn" data-act="gfOpen">🎁 Открыть</button><button class="btn link" data-act="close">Потом</button></div>`);
+    api.modal(`<div class="gf-m${sn ? " sn-gift" : ""}"><div class="big-t">${sn ? "ТАЙНЫЙ САНТА!" : "ТЕБЕ ПОДАРОК!"}</div><div class="sub">${sn ? `Он принёс образ, который есть только у тебя.${box.filter(isSn).length > 1 ? ` Подарков в мешке: <b>${box.filter(isSn).length > 39 ? "40+" : box.filter(isSn).length}</b>.` : ""} Открытку написала другая участница:` : `От кого: <b>${esc(b.n)}</b>`}</div><div class="gf-box shake">${BOX}</div><div class="gf-card">${(sn ? SAN().CARDS : CARDS)[num(b.m, CARDS.length - 1)]}</div>
+      <button class="btn big pulse" id="gfOpenBtn" data-act="gfOpen">🎁 Открыть</button>${sn && box.filter(isSn).length > 2 ? `<button class="btn big gl" data-act="gfAll">🎅 Открыть все сразу</button>` : ""}<button class="btn link" data-act="close">Потом</button></div>`);
     api.sfx("magic");
+  }
+  // все образы Санты сразу: открываем порциями (бот отдаёт до 40), без отдельного окна на каждый; mass — сколько уже открыли
+  let mass = null;
+  async function openAll() {
+    if (busy || !box.some(isSn)) return; busy = true; mass = { n: 0, gl: 0, h: 0 };
+    api.modal(`<div class="gf-m sn-gift"><div class="big-t">ОТКРЫВАЕМ…</div><div class="gf-box shake">${BOX}</div><div class="sub" id="gfMass">Достаём образы из мешка</div></div>`); api.sfx("magic");
+    for (let g = 0; g < 30; g++) {
+      const part = box.filter(isSn);
+      if (!part.length) { try { await list(); } catch (e) { } if (!box.some(isSn)) break; continue; }
+      const ids = [];
+      for (const b of part) {
+        try { await api.apply(b.t); } catch (e) { console.warn("gift", e); }
+        if (api.claimed(b.id)) ids.push(b.id);
+        box = box.filter((y) => y.id !== b.id); const t = document.getElementById("gfMass"); if (t) t.textContent = `Открыто образов: ${mass.n}`;
+      }
+      if (!ids.length) break;
+      for (let k = 0; k < 4 && !(await got(ids)); k++) await new Promise((r) => setTimeout(r, 600));   // связь моргнула — повторяем, иначе бот пришлёт те же сорок
+    }
+    const m = mass; mass = null; busy = false; api.saveNow(); api.redraw(); api.refresh();
+    if (!m.n) { api.closeModal(); return api.toast("Закрой игру и открой снова, тогда подарки появятся", 4500); }
+    api.sfx("tada"); api.confetti(160); api.haptic("success");
+    api.modal(`<div class="gf-m sn-gift"><div class="big-t">ОБРАЗЫ ТВОИ!</div><div class="gf-box">${BOX}</div>${m.gl || m.h ? `<div class="gift-big">${[m.gl ? `+${fmt(m.gl)} 💎` : "", m.h ? `+${fmt(m.h)} ❤️` : ""].filter(Boolean).join("<br>")}</div>` : ""}
+      <div class="sub">Новых образов: <b>${m.n}</b>. Все уже в гардеробе, и таких больше ни у кого нет.</div><button class="btn big pulse" data-act="santa">👗 Посмотреть все</button><button class="btn link" data-act="close">Закрыть</button></div>`);
   }
   async function unwrap() {
     const b = box[0]; if (!b || busy) return; busy = true;
@@ -190,6 +213,7 @@
   }
   // подарок уже в сохранении (applyGift): показать. x = { id, i, n, had, gl, h }
   function show(x) {
+    if (mass) { mass.n++; mass.gl += x.gl; mass.h += x.h; mine().g++; return; }
     box = box.filter((b) => b.id !== x.id); mine().g++; api.saveNow(); got([x.id]); api.refresh();
     const r = x.i === "gl" ? null : rec(x.i), sn = isSn(x); api.sfx("tada"); api.confetti(sn ? 140 : 80); api.haptic("success");
     api.modal(`<div class="gf-m${sn ? " sn-gift" : ""}"><div class="big-t">${sn ? "ОБРАЗ ТВОЙ!" : "ПОДАРОК ТВОЙ!"}</div>${r && !x.had ? `<div class="gf-pic">${api.pic(x.i)}</div><div class="gf-n">«${esc(r.name)}»</div>` : `<div class="gf-box">${BOX}</div>`}
@@ -242,11 +266,12 @@
       case "gfPay": pay(v === "g" ? "g" : "i"); break;
       case "gfBox": openBox(); break;
       case "gfOpen": unwrap(); break;
+      case "gfAll": openAll(); break;
       case "gfWear": api.wear(v); break;
       case "gfThanks": { const id = +v; if (thanked[id]) break; thanked[id] = 1; srv({ op: "thanks", id }).catch(() => { }); const b = document.getElementById("gfThx"); if (b) { b.disabled = true; b.textContent = "Спасибо отправлено 💖"; } api.haptic("light"); break; }
       default: return false;
     }
     return true;
   }
-  window.KlavaGifts = { poll: () => { if (Date.now() - askAt > 20000) { askAt = 0; tried = 0; auto = false; } }, init: (o) => { api = o; }, fix, merge, tick, act, open, show, card, chip, banner, menu, ask: askWin, wishFor, start, stop, giftable, ready: () => !!api && ready(), mode: () => to, count: () => box.length, fromTop: (t) => { ask = null; start(t); } };
+  window.KlavaGifts = { poll: () => { if (Date.now() - askAt > 20000) { askAt = 0; tried = 0; auto = false; } }, init: (o) => { api = o; }, fix, merge, tick, act, open, show, card, chip, banner, menu, ask: askWin, wishFor, start, stop, giftable, ready: () => !!api && ready(), mode: () => to, count: () => box.length, mass: () => !!mass, fromTop: (t) => { ask = null; start(t); } };
 })();
