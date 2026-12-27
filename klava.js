@@ -1978,7 +1978,9 @@
     // верх со своим низом на картинке (y019 «Топ и шортики»): без надетого низа его шорты вместо джинсов, с надетым низом — срезаны (glow.js OWN)
     const own = !!(!isDress && !bot && !lookBot && cloth && GL && GL.ownBottom && GL.ownBottom(cloth)), noPants = isDress || own || lookBot;
     if (full) g.push(E(392, KB.FLOOR + 4, 300, 26, OL, "none", 0, 'opacity="0.12"'));
-    g.push(KB.skin(!!o.backBody, full));   // в полный рост низ ног продолжает ступня из обуви; backBody — подложка вида со спины
+    // образ «Тайного Санты» нарисован вместе с колготками и рукавами: кожу показываем только там, где она открыта (шея, руки) — clip из santa-looks.js
+    const bare = (s) => { const c = W.dress && W.dress.clip; if (!c || !s) return s; const id = "bc" + (++gid); return `<clipPath id="${id}"><path d="${c}"/></clipPath><g clip-path="url(#${id})">${s}</g>`; };
+    g.push(bare(KB.skin(!!o.backBody, full)));   // в полный рост низ ног продолжает ступня из обуви; backBody — подложка вида со спины
     if (GL && full) g.push(W.legs ? GL.art(W.legs, gc) : GL.extra(W, "legs", gc));   // чулки и носки — по коже, под обувью и низом (по пояс их не видно — и картинку не грузим)
     // обувь поверх клёша: ступня с верхней линией (иначе кожа сливается с тканью)
     const cover = !!(bot && IT.ankle && IT.ankle(bot) && !IT.under(bot));
@@ -2016,7 +2018,7 @@
     g.push(fitBelow(whole ? uc(lowF) : lowF));
     if (shoesUp) g.push(shoes);
     if (GL && W.coat && !coatLate) g.push(GL.art(W.coat, { part: "low" }));
-    g.push(KB.armsSkin());
+    g.push(bare(KB.armsSkin()));
     g.push(fitBelow(uc(cloth ? clothArt({ full, part: "up", under: !!o.backBody, noSet }) : KB.outfit(o.outfit, o.outfitColor, "up"))));
     const neckIn = !!(GL && W.coat && !W.neck && !o.neck && W.dress && W.dress.key24);   // украшение образа — под курткой, вместе с его воротником
     if (neckIn) g.push(GL.extra(W, "neck", gc));

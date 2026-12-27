@@ -15,6 +15,7 @@
   const KF = window.KlavaFlowers;   // «Цветочный»: 3D-остров с Клавиной цветочной лавкой (flowers.js, three.js грузится при первом входе)
   const GFT = window.KlavaGifts;    // подарки: вещь подруге или игроку из топа и «Хочу в подарок» (gifts.js, с 26.12.2026)
   const HOL = window.KlavaSeason;   // «Каникулы Клавы»: дела дня и награды сезона (season.js, с 31.12.2026)
+  const SAN = window.KlavaSanta;    // «Тайный Санта»: билеты по 100 💎, образы в одном экземпляре (santa.js, 28.12.2026–1.01.2027)
   const STO = window.KlavaStories;   // «История Клавы»: серии с выбором (stories.js, с 25.12)
   const WR = window.KlavaWardrobe, KI = window.KlavaItems;   // гардероб: сундуки, вещи, образы (wardrobe.js, items.js)
   // Глава 2 «Салон Клавы» (рисунок и экран — chapter2.js). Открывается на 100% вау. 6 зон по 5 уровней:
@@ -80,11 +81,12 @@
   // Ссылка на игру в Телеграме: https://t.me/<имя_бота>/play («play» — короткое имя из /newapp в BotFather)
   const BOT_APP = "https://t.me/klavaijora_bot/play";
   const BOT_CHAT = "https://t.me/klavaijora_bot";   // приглашения идут через чат с ботом: так бот узнаёт, кто кого позвал
-  // за подругу по ссылке (с 25.12.2026): +300 ❤️ и +5 💎, и только когда она открыла игру и сделала первую процедуру — это проверяет бот.
+  // за подругу по ссылке (с 27.12.2026): +300 ❤️, и только когда она открыла игру и сделала первую процедуру — это проверяет бот.
+  // С 25 по 27.12.2026 было ещё +5 💎, до того +10 💎.
   // Сколько дать, написано в самом подарке (h, g). Подарки, которые бот прислал раньше, — без этих чисел: за них, как обещали, +10 💎 (REF_WAS).
   // До 18.12 было +100 ❤️ — столько и считаем у старых записей без lk/gl.
   // В записи подруги — сколько за неё начислено (lk ❤️, gl 💎): по ним сводка в «Бонусах» и слияние копий
-  const REF_BONUS = { h: 300, gl: 5 }, REF_WAS = { h: 300, gl: 10 }, REF_OLD = 100, REF_PRIZE = "+300 ❤️ и +5 💎";
+  const REF_BONUS = { h: 300, gl: 0 }, REF_WAS = { h: 300, gl: 10 }, REF_OLD = 100, REF_PRIZE = "+300 ❤️";
   const STAR_BACK = 200;   // 💎 тем, кто купил ★ до 25.12.2026, — цена первой ★ (коллекция «1–5» стала доступна и без неё)
   const refGot = (f) => ({ h: f && f.lk != null ? Math.max(0, Math.min(1000, Math.floor(Number(f.lk) || 0))) : REF_OLD,
     gl: f && f.gl != null ? Math.max(0, Math.min(100, Math.floor(Number(f.gl) || 0))) : 0 });
@@ -359,7 +361,7 @@
     const sum = (o) => (o && typeof o === "object" ? Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0) : 0);
     return [Number(st.restoreN) || 0, sum(st.lv), Number(st.stars) || 0,
       n(st.ownedOutfits) + n(st.ownedAcc) + n(st.ownedColors) + n(st.ownedScenes) + n(st.ownedZhora) + n(st.items) + n(st.ownedBeauty)
-        + Object.keys(st.courses && typeof st.courses === "object" ? st.courses : {}).length + (HOL ? HOL.prog(st.hol) : 0) + (STO ? STO.prog(st.story) : 0),
+        + Object.keys(st.courses && typeof st.courses === "object" ? st.courses : {}).length + (HOL ? HOL.prog(st.hol) : 0) + (STO ? STO.prog(st.story) : 0) + (SAN ? SAN.prog(st.santa) : 0),
       n(st.pays), n(st.claimed), n(st.refFriends), sum(st.ch2 && st.ch2.lv), KC ? KC.prog(st.chars) : 0, KF ? KF.prog(st.fl, st.quay) : 0];
   }
   // какая копия лучше: 1 — a, -1 — b, 0 — одинаковые. Копия, которую восстановил автор (/restore), главнее всех,
@@ -410,7 +412,7 @@
     if (st.home) st.home.photos = st.home.photos.filter(isObj);
     if (st.fl != null && !isObj(st.fl)) delete st.fl;
     if (st.quay != null && !isObj(st.quay)) delete st.quay;   // набережная «Цветочного» (с 25.12)
-    for (const [k, M] of [["hol", HOL], ["story", STO], ["pres", GFT]]) if (st[k] !== undefined) { const h = M ? M.fix(st[k]) : isObj(st[k]) ? st[k] : undefined; if (h) st[k] = h; else delete st[k]; }   // каникулы и история (с 25.12)
+    for (const [k, M] of [["hol", HOL], ["story", STO], ["pres", GFT], ["santa", SAN]]) if (st[k] !== undefined) { const h = M ? M.fix(st[k]) : isObj(st[k]) ? st[k] : undefined; if (h) st[k] = h; else delete st[k]; }   // каникулы и история (с 25.12)
     st.mig = isObj(st.mig) ? st.mig : {};   // разовые отметки обновлений: { upd1216: 1, … } — новые отметки только сюда
   }
   // старые сохранения: купальник убран из игры (вернуть блёстки), кепка переехала в аксессуары
@@ -1531,7 +1533,7 @@
   // ---------------- приглашения ----------------
   const myId = () => TG && TG.initDataUnsafe && TG.initDataUnsafe.user ? TG.initDataUnsafe.user.id : 0;
   // в настоящей игре ссылка ведёт в чат с ботом: подруга жмёт «Старт», бот проверяет, что она новенькая,
-  // и ждёт её первую процедуру — тогда пригласившей приходит кнопка «Забрать +300 ❤️ и +5 💎» (REF_BONUS)
+  // и ждёт её первую процедуру — тогда пригласившей приходит кнопка «Забрать +300 ❤️» (REF_BONUS)
   const refLink = () => LIVE && myId() ? `${BOT_CHAT}?start=ref_${myId().toString(36)}` : `${BOT_APP}?startapp=ref_${S.refCode}`;
   function refCard() {
     const n = S.refFriends.length, sum = S.refFriends.reduce((a, f) => { const b = refGot(f); a.h += b.h; a.gl += b.gl; return a; }, { h: 0, gl: 0 });
@@ -1620,7 +1622,7 @@
     else copyText(link);
   }
   // Друг открыл игру по ссылке. В прототипе только запоминаем, кто позвал; в настоящей игре сервер
-  // проверит, что игрок новый и это не он сам, а после первой процедуры подруги пришлёт пригласившей +300 ❤️ и +5 💎.
+  // проверит, что игрок новый и это не он сам, а после первой процедуры подруги пришлёт пригласившей +300 ❤️.
   function checkInvite(param) {
     const m = /^(?:ref_([A-Za-z0-9]+)|duel_([0-9a-z]+)_[0-9a-f]+)$/.exec(param || ""), by = m && (m[1] || m[2]);   // новенькая по вызову на дуэль — тоже приглашённая
     if (!by || !S || S.refBy || by === S.refCode || !isNewPlayer) return;
@@ -2428,7 +2430,7 @@
       ? `<div class="tl-h tg tg-${t.id}">${topCrown(rank, t, "tl-cr",r)}<span class="tg-nw">${topFrame(r.n, r.me)}</span></div>`
       : `<div class="tl-h"><span class="tl-n">${topPlace(rank)}</span><b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>`;
     const html = `<div class="tl">
-      ${head}
+      ${head}${SAN ? SAN.ribbon(r.me ? S.wear : (c.look || {}).wear) : ""}
       <div class="tl-sub">${sc ? `★${sc} · ${starTitle(sc)}` : `вау ${+r.w || 0}%`}${t ? ` <span class="tl-tier tg-${t.id}">${t.name}</span>` : ""}</div>
       <div class="tl-wrap">${pic}${arr}</div>
       <div class="tl-foot">${foot}</div>
@@ -2702,7 +2704,7 @@
       const lim = (x, was, top) => (x == null ? was : Math.max(0, Math.min(top, Math.floor(Number(x) || 0))));
       const b = { h: lim(g.h, REF_WAS.h, 1000), gl: lim(g.g, REF_WAS.gl, 100) };
       S.refFriends.push({ name: g.n, at: g.t * 1000, id: g.f, lk: b.h, gl: b.gl }); S.likes += b.h; S.glitter += b.gl;
-      zhora("Подружка! Подружка!"); SND.sfx("coins"); confetti(30); toast(`${g.n} — по твоей ссылке: +${b.h} ❤️ и +${b.gl} 💎`);
+      zhora("Подружка! Подружка!"); SND.sfx("coins"); confetti(30); toast(`${g.n} — по твоей ссылке: +${b.h} ❤️${b.gl ? ` и +${b.gl} 💎` : ""}`);
     } else if (g.k === "p") {
       // подарок к покупке (bg 💎, bh ❤️) есть только в ссылках бота с 08.12.2026 — к старым покупкам его не добавляем
       const b = { gl: Math.max(0, Math.min(1e5, Math.floor(Number(g.bg) || 0))), h: Math.max(0, Math.min(1e6, Math.floor(Number(g.bh) || 0))) };
@@ -2742,7 +2744,7 @@
       if (g.i !== "gl" && !r) { toast("Закрой игру и открой снова, тогда подарок появится"); return; }
       got = { id: g.r, i: g.i, n: String(g.n || "Подруга").slice(0, 40), had: !!r && S.items.includes(r.id), gl: lim(g.g, 1e5), h: lim(g.h, 1e6) };
       if (got.had) got.h += r.price * 50;   // такая вещь уже есть — вместо неё ❤️
-      else if (r) for (const x of [r.id, r.bonus24]) if (x && !S.items.includes(x)) S.items.push(x);
+      else if (r) for (const x of [r.id, r.bonus24].concat(r.santa ? r.parts || [] : [])) if (x && !S.items.includes(x)) S.items.push(x);   // образ «Тайного Санты» — вместе со своей короной
       S.glitter += got.gl; S.likes += got.h;
     } else return;
     if (!S.claimed.includes(id)) S.claimed.push(id);
@@ -2888,6 +2890,7 @@
     if (HOL) got.n += HOL.merge(dst, src, give);
     if (STO) got.n += STO.merge(dst, src, give);
     if (GFT) GFT.merge(dst, src);
+    if (SAN) SAN.merge(dst, src);
     if (isObj(src.chestN) && isObj(dst.chestN)) for (const k of ["s", "g", "d"]) if ((Number(src.chestN[k]) || 0) > (Number(dst.chestN[k]) || 0)) dst.chestN[k] = Number(src.chestN[k]);
     // «уже видела» и разовые отметки обновлений — чтобы не показывать их ещё раз
     for (const k of ["beautySeen", "beauty2Seen", "beauty3Seen", "heroSeen", "wrSeen", "mlSeen", "seen50", "seen100"]) if (src[k] && !dst[k]) dst[k] = src[k];
@@ -3862,6 +3865,7 @@
     if (a === "glCard" && HOL && v !== triedId) { triedId = v; HOL.ev("t"); }   // примерила ещё одну вещь
     if (a.slice(0, 2) === "gl" && window.KlavaGlowShop && KlavaGlowShop.act(a, v, el)) return;   // «✨ Сияние» (glow.js)
     if (/^gf[A-Z]/.test(a) && GFT && GFT.act(a, v)) return;            // подарки (gifts.js)
+    if ((a === "santa" || /^sn[A-Z]/.test(a)) && SAN && SAN.act(a, v)) return;   // «Тайный Санта» (santa.js)
     if (a.slice(0, 3) === "hol" && HOL && HOL.act(a, v)) return;       // «Каникулы Клавы» (season.js)
     if (a.slice(0, 5) === "story" && STO && STO.act(a, v)) return;     // «История Клавы» (stories.js)
     switch (a) {
@@ -4146,6 +4150,7 @@
     newsTick();
     kitTick();
     if (GFT) try { GFT.tick(); } catch (e) { console.error(e); }
+    if (SAN) try { SAN.tick(); } catch (e) { console.error(e); }
     if (HOL) try { HOL.tick(); } catch (e) { console.error(e); }
     try { ch2Tick(); if (tab === "proc") updateCh2Card(); } catch (e) { console.error(e); }
     const ph = rafPhase();
@@ -4248,6 +4253,13 @@
       return `<div class="gf-sc">${KS.svg(KS.LIST.some((x) => x.id === T.scene) ? T.scene : "room", { still: true })}</div>${A.klavaSVG(optsOf(T, Object.assign({ full: !bust, mood: "happy" }, look && Array.isArray(look.tone) ? { hairTune: look.tone } : {})))}`;
     },
     share: (text, code) => { const url = `${BOT_APP}?startapp=${code}`; if (TG && TG.openTelegramLink) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + url); },
+    wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); wtab = "things"; goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
+  }, sharedApi));
+  if (SAN) SAN.init(Object.assign({
+    srv: srvCall, online: () => !!srvOn(), toast, fmt, daily: () => loginInfo().claimed, askWrite, poll: () => { if (GFT) GFT.poll(); }, openGift: () => { if (GFT) { GFT.poll(); if (GFT.count()) act("gfBox"); else toast("Подарок загружается, открой ещё раз через минуту"); } },
+    has: (i) => S.items.includes(i), refresh: () => { SAN.paint(); markDaily(); },
+    klava: (i) => A.klavaSVG(optsOf(klavaIn(i), { full: true, mood: "happy" })),
+    share: (text) => { if (TG) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + refLink()); },
     wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); wtab = "things"; goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
   }, sharedApi));
   // «✨ Сияние»: магазин и примерка (glow.js). Примерка — на копии сохранения; покупка — как другие покупки за 💎/❤️

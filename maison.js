@@ -190,6 +190,18 @@ function catalog(BY,HAIR,DATA){
  prize('yny1','ny1','Снежная королева','legend','dress',{royal:true,parts:['ynyc1'],bg:'m20sc6',covers:['top','bottom','legs','coat','shoes','bag','hand','neck']})
  prize('yny4','pny4','Снежные наушники','hacc','hacc')
  prize('yny5','pny5','Малиновые наушники','hacc','hacc')
+ // «Тайный Санта» (новогодняя полночь 2027): каждый образ в одном экземпляре. В магазине и «Сиянии» их нет, приходят подарком от бота.
+ // Данные — santa-looks.js; номера xs001… и короны xc… лежат в сохранениях: не менять, новые — только в конец
+ for(const [n,e] of ((window.SANTA_LOOKS||{}).list||[]).entries()){
+  const k=String(n+1).padStart(3,'0'),key='x'+k,more={santa:n+1,covers:e.covers,clip:e.clip}
+  lay20[key]=e.lay;card20[key]=e.card
+  if(e.crown){
+   uv24['cx'+k]=e.crown
+   prize('xc'+k,'cx'+k,'Корона · '+e.n,'head','head',{santa:n+1})
+   Object.assign(more,{royal:true,parts:['xc'+k],bg:e.bg})
+  }
+  prize('xs'+k,key,e.n,e.crown?'legend':'look','dress',more)
+ }
  Object.assign(BY,all)
 }
 const ink='#412938',white='#fffaf4'
