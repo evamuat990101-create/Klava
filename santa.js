@@ -1,5 +1,5 @@
 // santa.js — «Тайный Санта»: билеты до конца 31.12.2026, подарки в новогоднюю полночь, 1.01.2027 00:00 МСК
-// Билет стоит 100 💎. Один билет — один полный образ, у одной участницы не больше 10 билетов. Каждый образ в одном экземпляре: ни в магазине, ни в
+// Билет стоит 100 💎. Один билет — один полный образ, у одной участницы не больше 20 билетов (до вечера 27.12 было 10). Каждый образ в одном экземпляре: ни в магазине, ни в
 // «Сиянии» его нет, повторов не бывает. Билетов столько, сколько образов; добавим образы (santa-looks.js и бот) — добавятся и билеты.
 // Сразу после закрытия бот случайно раздаёт образы по билетам (/santa в worker.js). Образ приходит как подарок (/present, gifts.js) и ложится в гардероб.
 // Здесь — полоса под сценой, окно с условиями и покупка билетов. Билеты помнит бот; одна покупка засчитывается один раз.
@@ -7,7 +7,7 @@
 //             x — номера покупок, с которыми всё решено, t — номера моих билетов, d — когда окно открылось само }
 (function () {
   "use strict";
-  const Y = "26", END = Date.UTC(2026, 11, 31, 21), OVER = Date.UTC(2027, 0, 6, 21), PRICE = 100, LIM = 10, DAY = 864e5;   // 21:00 UTC = 00:00 МСК
+  const Y = "26", END = Date.UTC(2026, 11, 31, 21), OVER = Date.UTC(2027, 0, 6, 21), PRICE = 100, LIM = 20, DAY = 864e5;   // 21:00 UTC = 00:00 МСК
   const LIST = (window.SANTA_LOOKS || {}).list || [], tier = (i) => (LIST[+String(i).slice(2) - 1] || {}).q || 0;   // уровень образа: 0 — средний, 1 — высокий, 2 — максимальный
   const TIERS = [["m", "Средний"], ["h", "Высокий"], ["x", "Максимальный"]].map(([k, t], q) => ({ k, t, n: LIST.filter((e) => (e.q || 0) === q).length }));
   const SHOW = ["xs004", "xs051", "xs086"];   // образы на витрине: средний, высокий, максимальный
@@ -55,7 +55,7 @@
   }
 
   // ---------- бот ----------
-  const srv = (o) => api.srv("/santa", o);
+  const srv = (o) => api.srv("/santa", Object.assign({ v: 2 }, o));   // v: 2 — эта страница умеет до 20 билетов (старым бот даёт до 10)
   async function see() {
     at = Date.now(); let r = null; try { r = await srv({ op: "see" }); } catch (e) { }
     if (!take(r)) { fails++; return; }
@@ -116,9 +116,10 @@
     return `<ol class="sn-r"><li>Один билет стоит <b>${PRICE} 💎</b>. <b>Один билет — один образ.</b></li>
       <li>Можно взять <b>до ${lim()} билетов</b>. Например, 5 билетов — 5 образов.</li>
       <li><b>Образы не повторяются.</b> Каждый один на всю игру: его нет ни в магазине, ни в «Сиянии», и второго такого не будет.</li>
-      <li>Сейчас в мешке ${lk(LIST.length || max())}: <b>${TIERS[0].n} среднего качества, ${TIERS[1].n} высокого и ${TIERS[2].n} максимального</b>. Какой достанется, решает случай. Билетов станет больше — добавим новые образы, тоже без повторов.</li>
+      <li>В мешке ${lk(LIST.length || max())}: <b>${TIERS[0].n} среднего качества, ${TIERS[1].n} высокого и ${TIERS[2].n} максимального</b>. Какой достанется, решает случай. Билетов станет больше — добавим новые образы, тоже без повторов.</li>
       <li>Билеты продаются до <b>конца 31 декабря, 23:59 по Москве</b>.</li>
       <li>Подарки приходят <b>в новогоднюю полночь, с 31 декабря на 1 января, 00:00 по Москве</b>. <b>Каждый билет выигрывает</b>, без подарка никто не останется.</li>
+      ${x && x.goals.length ? `<li><b>❤️ за проданные билеты.</b> ${x.goals.map((g, k) => `${k ? "Продадим" : "Когда продадим"} ${tk(g[0])} — каждая участница получит <b>${k ? "уже " : "ещё "}${api.fmt(g[1])} ❤️</b>`).join(". ")}. Лайки приходят вместе с подарками и только тем, кто купил билеты.</li>` : ""}
       <li>💎 за билеты не возвращаются. Образ нельзя обменять или передарить.</li></ol>`;
   }
   const chips = (l) => `<div class="sn-ts">${l.map((n) => `<span>№${n}</span>`).join("")}</div>`;
@@ -127,9 +128,9 @@
     const n = count(), P = people(), T = total(), have = api.S().glitter, more = PRICE - have, h = shown + [n, P, T, waiting(), full(), open(), done(), more > 0, (x ? x.i : []).map((i) => +api.has(i))].join();
     if (el.dataset.k === h) return; el.dataset.k = h;
     const cnt = `<div class="sn-c"><b>Участниц: ${P} · билетов: ${n} из ${max()}</b><div class="sn-b"><i style="width:${Math.min(100, Math.max(n ? 3 : 0, 100 * n / max()))}%"></i></div></div>`;
-    // общая цель (включается на сервере): чем больше участниц, тем больше ❤️ каждой вместе с образом
-    const G = x ? x.goals : [], hit = G.filter((g) => P >= g[0]).pop(), next = G.find((g) => P < g[0]);
-    const goal = G.length && !done() ? `<div class="sn-g">${hit ? `Общий подарок открыт: каждой участнице ещё <b>+${api.fmt(hit[1])} ❤️</b>` : ""}${hit && next ? "<br>" : ""}${next ? `Когда нас станет ${next[0]}, каждая участница получит ${hit ? "" : "ещё "}<b>+${api.fmt(next[1])} ❤️</b>. Осталось ${next[0] - P}` : ""}</div>` : "";
+    // общий подарок (числа — с сервера): чем больше продано билетов, тем больше ❤️ каждой, кто их купил
+    const G = x ? x.goals : [], next = G.find((g) => n < g[0]);
+    const goal = G.length && !done() ? `<div class="sn-g"><b>Общий подарок за проданные билеты</b>${G.map((g) => `<span class="${n >= g[0] ? "on" : ""}">${n >= g[0] ? "✅" : "🎁"} ${tk(g[0])} — каждой участнице <b>${api.fmt(g[1])} ❤️</b></span>`).join("")}${next ? `<small>До следующего подарка: ${tk(next[0] - n)}</small>` : `<small>Все подарки открыты!</small>`}</div>` : "";
     const time = open() ? `<div class="sn-t">Раздача подарков через <b id="snT">${left(true)}</b></div>` : "";
     const call = `<button class="btn big" data-act="snShare">📲 Позвать подругу</button>`, buy = (t) => (more > 0 ? `<div class="sn-ok">У тебя ${api.fmt(have)} 💎, на билет не хватает <b>${api.fmt(more)} 💎</b></div><button class="btn big gl pulse" data-act="needGl" data-v="${more}">Пополнить алмазы</button>` : `<button class="btn big gl pulse" data-act="snAsk">${t}</button>`);
     let act;
@@ -145,7 +146,7 @@
   function win() {
     shown = String(Date.now());
     api.modal(`<div class="sn-m" id="snWin"><div class="sn-h"><div class="big-t">ТАЙНЫЙ САНТА</div><div class="sub">${lk(LIST.length || max())}, которых больше нигде нет.<br>Один билет — один образ</div></div>
-      <div class="sn-3">${TIERS.map((t, k) => `<button class="sn-l ${t.k}" data-act="snLook" data-v="${k}"><div>${pic(SHOW[k])}</div><b>${t.t}</b><small>${t.n} образов</small></button>`).join("")}</div>
+      <div class="sn-3">${TIERS.map((t, k) => `<button class="sn-l ${t.k}" data-act="snLook" data-v="${k}"><div>${pic(SHOW[k])}</div><b>${t.t}</b><small>${lk(t.n)}</small></button>`).join("")}</div>
       <div class="sn-n">Это три образа из ${LIST.length || max()} на твоей Клаве. Нажми, чтобы рассмотреть</div>
       <div id="snBody"></div><button class="btn link" data-act="close">Закрыть</button></div>`, "full");
     draw(); if (api.online() && Date.now() - at > 8000) see();

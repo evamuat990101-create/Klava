@@ -193,6 +193,7 @@ function catalog(BY,HAIR,DATA){
  // «Тайный Санта» (новогодняя полночь 2027): каждый образ в одном экземпляре. В магазине и «Сиянии» их нет, приходят подарком от бота.
  // Данные — santa-looks.js; номера xs001… и короны xc… лежат в сохранениях: не менять, новые — только в конец
  for(const [n,e] of ((window.SANTA_LOOKS||{}).list||[]).entries()){
+  if(!e.lay)continue;   // имя и уровень уже известны, картинка ещё рисуется
   const k=String(n+1).padStart(3,'0'),key='x'+k,more={santa:n+1,covers:e.covers,clip:e.clip}
   lay20[key]=e.lay;card20[key]=e.card
   if(e.crown){
