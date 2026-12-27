@@ -284,8 +284,59 @@
   // «Мои образы» (обновление 12.12): игрок сохраняет, что сейчас на Клаве, и потом надевает это в одно касание.
   // Образ — { id, n: название, t: когда сохранён, p: выбор из S.pick (только то, что не как у новой Клавы; oc — цвет наряда),
   // m: макияж, w: вещи из сундуков }. Всё лежит в сохранении игрока, поэтому образов не больше ML_MAX и не больше ML_SIZE
-  // символов вместе (рисунки кистью в макияже бывают большими, а у копии у бота есть предел размера).
-  const ML_MAX = 30, ML_SIZE = 60000;
+  // символов вместе. Рисунки кистью бывают большими, поэтому в образе они лежат сжато: m.pz вместо m.paint (28.12: раньше лежали
+  // как есть, и с большими рисунками помещалось 6 образов вместо 30). На самой Клаве (S.makeup) рисунок обычный — m.paint.
+  const ML_MAX = 30, ML_SIZE = 500000;
+  // Мазок строкой: цвет, толщина, «:кисть», апостроф, точки. Первая точка — 4 знака, дальше сдвиг от прошлой — 2 знака, далёкий прыжок —
+  // «~» и снова 4 знака. Без потерь: мазок, который не разворачивается точно в тот же самый, остаётся как был.
+  const PZ = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%()*+,-./:;=?@[]^_{|}", PZN = PZ.length;
+  const pzD = (a) => "M " + a.map((q) => q.join(",")).join(" L ") + (a.length === 1 ? ` L ${a[0][0]},${a[0][1] + 0.5}` : "");   // как dOf в salon.js
+  const pzAbs = (v) => PZ[Math.floor((v + 1000) / PZN)] + PZ[(v + 1000) % PZN];
+  function pzOut(s) {   // строка → мазок
+    if (typeof s !== "string") return s && typeof s === "object" ? s : null;
+    const h = /^([0-9A-Fa-f]{6})(\d+(?:\.\d+)?)(?::([a-z0-9]{1,12}))?'/.exec(s), a = [];
+    if (!h) return null;
+    const v = (i) => PZ.indexOf(s.charAt(i) || "0"), abs = (i) => v(i) * PZN + v(i + 1) - 1000;
+    let i = h[0].length, x = 0, y = 0;
+    while (i < s.length) {
+      if (!a.length || s[i] === "~") { if (a.length) i++; x = abs(i); y = abs(i + 2); i += 4; } else { x += v(i) - 42; y += v(i + 1) - 42; i += 2; }
+      a.push([x, y]);
+    }
+    if (!a.length) return null;
+    const o = { c: "#" + h[1], w: +h[2], d: pzD(a) };
+    if (h[3]) o.b = h[3];
+    return o;
+  }
+  function pzIn(x) {   // мазок → строка
+    try {
+      if (!x || typeof x !== "object" || typeof x.d !== "string" || typeof x.w !== "number" || !/^#[0-9A-Fa-f]{6}$/.test(x.c) || Object.keys(x).some((k) => !["c", "w", "d", "b"].includes(k))) return x;
+      const n = (x.d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number), a = [];
+      for (let i = 0; i + 1 < n.length; i += 2) a.push([n[i], n[i + 1]]);
+      if (a.length === 2 && pzD([a[0]]) === x.d) a.pop();   // точка: одно касание
+      const lim = PZN * PZN - 1001;
+      if (!a.length || a.some((q) => q.some((v) => !Number.isInteger(v) || v < -1000 || v > lim))) return x;
+      let s = x.c.slice(1) + x.w + (x.b ? ":" + x.b : "") + "'", px = NaN, py = NaN;
+      for (const [q, w] of a) {
+        const dx = q - px + 42, dy = w - py + 42;
+        s += dx >= 0 && dx < PZN && dy >= 0 && dy < PZN ? PZ[dx] + PZ[dy] : (px === px ? "~" : "") + pzAbs(q) + pzAbs(w);
+        px = q; py = w;
+      }
+      const y = pzOut(s);
+      return y && y.d === x.d && y.c === x.c && y.w === x.w && y.b === x.b ? s : x;
+    } catch (e) { return x; }
+  }
+  const mlPack = (m) => {   // макияж для образа: рисунок — сжато; уже сжатый не трогает
+    if (!m || !Array.isArray(m.paint)) return m;
+    const { paint, pz, ...o } = m, l = (Array.isArray(pz) ? pz : []).concat(paint.filter(Boolean).map(pzIn));
+    if (l.length) o.pz = l;
+    return o;
+  };
+  const mlOpen = (m) => {   // обратно: рисунок — как рисует klava.js
+    if (!m || typeof m !== "object" || (m.pz === undefined && (m.paint === undefined || Array.isArray(m.paint)))) return m;
+    const { paint, pz, ...o } = m, l = (Array.isArray(pz) ? pz : []).map(pzOut).filter(Boolean).concat(Array.isArray(paint) ? paint : []);
+    if (l.length) o.paint = l.slice(-60);
+    return o;
+  };
   const mlCache = new Map();   // готовые картинки образов (mlThumb)
   let mlIO = null;              // следит, какие плитки образов видно на экране (mlLazy)
   const mlName = (v) => Array.from(String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f-\u009f<>]/g, "").replace(/\s+/g, " ").trim()).slice(0, 24).join("").trim();
@@ -450,7 +501,7 @@
     delete st.salon;
     st.scene = st.scene || "room"; st.ownedScenes = st.ownedScenes || [];
     st.zhoraWear = st.zhoraWear || ""; st.ownedZhora = st.ownedZhora || [];
-    st.makeup = st.makeup || {};
+    st.makeup = mlOpen(st.makeup || {});   // образ надели на странице до 28.12: она не знает сжатых рисунков
     if (!st.home) { const t = Date.now(); st.home = { food: 70, foodAt: t, mood: 70, moodAt: t, photos: [], happyDay: null }; }   // дом Жоры (salon.js)
     if (st.pick.cap) st.pick.acc.head = "cap";
     delete st.pick.cap;
@@ -522,6 +573,7 @@
     for (const L of st.myLooks) {
       L.n = mlName(L.n) || "Образ";
       if (!L.m || typeof L.m !== "object" || Array.isArray(L.m)) L.m = {};
+      L.m = mlPack(L.m);   // образы, сохранённые до 28.12
       if (!L.w || typeof L.w !== "object" || Array.isArray(L.w)) L.w = {};
       L.t = Number(L.t) || 0;
     }
@@ -3323,7 +3375,7 @@
     }
     const oc = st.pick.outfitColor && st.pick.outfitColor[st.pick.outfit];
     if (oc) p.oc = oc;
-    return { p, m: JSON.parse(JSON.stringify(st.makeup || {})), w: Object.assign({}, st.wear || {}) };
+    return { p, m: mlPack(JSON.parse(JSON.stringify(st.makeup || {}))), w: Object.assign({}, st.wear || {}) };
   }
   // для сравнения образов: ключи по алфавиту; в макияже и вещах пустое ("", [], {}, null, false) — всё равно что ничего
   function canon(v, drop) {
@@ -3380,7 +3432,7 @@
       if (typeof id === "string" && hasItem(st, id) && (!KI || (it && it.slot === s))) wear[s] = id; else miss++;
     }
     fixHalves(wear);   // обувь, сумка, корона… живут вместе с образом, верх или низ — только с раздельным
-    const makeup = L.m && typeof L.m === "object" && !Array.isArray(L.m) ? JSON.parse(JSON.stringify(L.m)) : {};
+    const makeup = L.m && typeof L.m === "object" && !Array.isArray(L.m) ? mlOpen(JSON.parse(JSON.stringify(L.m))) : {};
     return { pick, makeup, wear, miss };
   }
   // Клава в образе — для картинки: уровни, ★ и кепка режиссёра — свои, остальное — из образа
@@ -3426,7 +3478,8 @@
     if (same) { toast(`Этот образ уже сохранён — «${same.n}» ✓`); haptic("light"); return null; }
     if (S.myLooks.length >= ML_MAX) { toast(`Уже ${ML_MAX} образов — удали какой-нибудь, чтобы сохранить новый`); haptic("error"); return null; }
     const L = Object.assign({ id: "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n: mlNext(), t: Date.now() }, cur);
-    if (JSON.stringify(S.myLooks).length + JSON.stringify(L).length > ML_SIZE) {
+    const len = JSON.stringify(L).length;
+    if (JSON.stringify(S.myLooks).length + len > ML_SIZE || body().length + len > SAVE_CAP * 0.9) {
       toast("Не хватает места — удали какой-нибудь образ. Больше всего места занимают рисунки кистью"); haptic("error"); return null;
     }
     S.myLooks.push(L); mlFresh = L.id;
