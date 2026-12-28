@@ -7,7 +7,7 @@
 //             x — номера покупок, с которыми всё решено, t — номера моих билетов, d — когда окно открылось само }
 (function () {
   "use strict";
-  const Y = "26", END = Date.UTC(2026, 11, 31, 21), OVER = Date.UTC(2027, 0, 6, 21), PRICE = 100, LIM = 300, DAY = 864e5;   // 21:00 UTC = 00:00 МСК
+  const Y = "26", END = Date.UTC(2026, 11, 31, 21), OVER = Date.UTC(2027, 0, 6, 21), PRICE = 100, LIM = 500, DAY = 864e5;   // 21:00 UTC = 00:00 МСК
   const LIST = (window.SANTA_LOOKS || {}).list || [], tier = (i) => (LIST[+String(i).slice(2) - 1] || {}).q || 0;   // уровень образа: 0 — средний, 1 — высокий, 2 — максимальный
   const TIERS = [["m", "Средний"], ["h", "Высокий"], ["x", "Максимальный"]].map(([k, t], q) => ({ k, t, n: LIST.filter((e) => (e.q || 0) === q).length }));
   const SHOW = ["xs004", "xs051", "xs086"];   // образы на витрине: средний, высокий, максимальный
@@ -63,7 +63,7 @@
   }
   function take(r) {
     if (!isObj(r) || !Number.isFinite(r.now)) return false;
-    const t = Date.now(); x = { p: num(r.p, 1e5), lim: num(r.lim, 1e5) || LIM, i: (Array.isArray(r.i) ? r.i : []).filter(is), skew: Math.abs(r.now * 1000 - t) > 4000 ? r.now * 1000 - t : 0, end: num(r.end, 1e11) * 1000 || END, n: num(r.n, 1e5), max: num(r.max, 1e5) || LIST.length || 100, done: r.done ? 1 : 0, goals: (Array.isArray(r.goals) ? r.goals : []).filter((g) => Array.isArray(g) && g[0] > 0 && g[1] > 0).slice(0, 4) };
+    const t = Date.now(); x = { p: num(r.p, 1e5), lim: num(r.lim, 1e5) || LIM, i: (Array.isArray(r.i) ? r.i : []).filter(is), skew: Math.abs(r.now * 1000 - t) > 4000 ? r.now * 1000 - t : 0, end: num(r.end, 1e11) * 1000 || END, n: num(r.n, 1e5), max: num(r.max, 1e5) || LIST.length || 100, done: r.done ? 1 : 0, goals: (Array.isArray(r.goals) ? r.goals : []).filter((g) => Array.isArray(g) && g[0] > 0 && g[1] > 0).slice(0, 12) };
     if (Array.isArray(r.t)) { const m = mine(), t = nums(r.t); if (t.join() !== m.t.join()) { m.t = t; api.save(); } }   // билеты помнит бот
     return true;
   }
@@ -119,7 +119,7 @@
       <li>В мешке ${lk(LIST.length || max())}: <b>${TIERS[0].n} среднего качества, ${TIERS[1].n} высокого и ${TIERS[2].n} максимального</b>. Какой достанется, решает случай. Билетов станет больше — добавим новые образы, тоже без повторов.</li>
       <li>Билеты продаются до <b>конца 31 декабря, 23:59 по Москве</b>.</li>
       <li>Подарки приходят <b>в новогоднюю полночь, с 31 декабря на 1 января, 00:00 по Москве</b>. <b>Каждый билет выигрывает</b>, без подарка никто не останется.</li>
-      ${x && x.goals.length ? `<li><b>❤️ за проданные билеты.</b> ${x.goals.map((g, k) => `${k ? "Продадим" : "Когда продадим"} ${tk(g[0])} — каждая участница получит <b>${k ? "уже " : "ещё "}${api.fmt(g[1])} ❤️</b>`).join(". ")}. Лайки приходят вместе с подарками и только тем, кто купил билеты.</li>` : ""}
+      ${x && x.goals.length ? `<li><b>❤️ за проданные билеты.</b> Чем больше билетов продано, тем больше ❤️ получит каждая участница: ${x.goals.map((g) => `${tk(g[0])} — <b>${api.fmt(g[1])} ❤️</b>`).join(", ")}. Это подарок <b>за участие, а не за билет</b>: приходит один раз, сколько бы билетов у тебя ни было, и ступени не складываются. Лайки придут вместе с образами и только тем, кто купил билеты.</li>` : ""}
       <li>💎 за билеты не возвращаются. Образ нельзя обменять или передарить.</li></ol>`;
   }
   // номера билетов; идущие подряд — одной записью: №74–№93
@@ -132,7 +132,7 @@
     const cnt = `<div class="sn-c"><b>Участниц: ${P} · билетов: ${n} из ${max()}</b><div class="sn-b"><i style="width:${Math.min(100, Math.max(n ? 3 : 0, 100 * n / max()))}%"></i></div></div>`;
     // общий подарок (числа — с сервера): чем больше продано билетов, тем больше ❤️ каждой, кто их купил
     const G = x ? x.goals : [], next = G.find((g) => n < g[0]);
-    const goal = G.length && !done() ? `<div class="sn-g"><b>Общий подарок за проданные билеты</b>${G.map((g) => `<span class="${n >= g[0] ? "on" : ""}">${n >= g[0] ? "✅" : "🎁"} ${tk(g[0])} — каждой участнице <b>${api.fmt(g[1])} ❤️</b></span>`).join("")}${next ? `<small>До следующего подарка: ${tk(next[0] - n)}</small>` : `<small>Все подарки открыты!</small>`}</div>` : "";
+    const goal = G.length && !done() ? `<div class="sn-g"><b style="white-space:normal">Подарок каждой участнице за проданные билеты</b>${G.map((g) => `<span class="${n >= g[0] ? "on" : ""}">${n >= g[0] ? "✅" : "🎁"} ${tk(g[0])} — <b>${api.fmt(g[1])} ❤️</b></span>`).join("")}<small>${next ? `До следующего подарка: ${tk(next[0] - n)}` : "Все подарки открыты!"}<br>Один раз за участие, а не за каждый билет</small></div>` : "";
     const time = open() ? `<div class="sn-t">Раздача подарков через <b id="snT">${left(true)}</b></div>` : "";
     const call = `<button class="btn big" data-act="snShare">📲 Позвать подругу</button>`, buy = (t) => (more > 0 ? `<div class="sn-ok">У тебя ${api.fmt(have)} 💎, на билет не хватает <b>${api.fmt(more)} 💎</b></div><button class="btn big gl pulse" data-act="needGl" data-v="${more}">Пополнить алмазы</button>` : `<button class="btn big gl pulse" data-act="snAsk">${t}</button>`);
     let act;
