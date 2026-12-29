@@ -1392,7 +1392,7 @@
     P.querySelectorAll(".wr-cats button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     if (o) o.innerHTML = v === "outfits" ? outfitsHTML() : "";
     if (g) {
-      for (const b of g.children) b.hidden = b.dataset.c === "more" ? v !== "all" : !(v === "all" || (v === "glow" ? !!b.dataset.y : b.dataset.c === v));
+      for (const b of g.children) b.hidden = b.dataset.c === "more" ? v !== "all" : !(v === "all" || (v === "glow" ? !!b.dataset.y : v === "santa" ? !!b.dataset.sn : b.dataset.c === v));
       g.hidden = v === "outfits" || !g.querySelector(".wr-it:not(.wr-more)");
     }
     if (e) e.hidden = v !== "all";
@@ -4034,6 +4034,11 @@
       // «Гардероб» во вкладке: вещи, наряды, аксессуары, образы (без перерисовки вкладки — wrSync)
       case "wrCat": wrCat(v); break;
       case "wrItem": wrWear(v); break;
+      case "wrSanta": {   // из окна «Тайного Санты» — сразу к своим образам: раздел «🎅 Санта», полоса разделов сверху
+        closeModal(); archiveView = false; wtab = "things"; wcat = "santa"; goTab("wardrobe");
+        const P = $("panel"), q = P.querySelector(".wr-bar"); if (q) { P.scrollTop += q.getBoundingClientRect().top - P.getBoundingClientRect().top; wrLazy(); }
+        break;
+      }
       case "wrUndress": undress(); SND.sfx("whoosh", { vol: 0.5 }); haptic("light"); wrSync(); break;
       case "wrArchive": archiveView=!archiveView;wcat="all";drawPanel();break;
       case "wrRandom": wrRandom(); break;

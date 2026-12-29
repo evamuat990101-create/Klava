@@ -204,7 +204,7 @@
     if (!m.n) { api.closeModal(); return api.toast("Закрой игру и открой снова, тогда подарки появятся", 4500); }
     api.sfx("tada"); api.confetti(160); api.haptic("success");
     api.modal(`<div class="gf-m sn-gift"><div class="big-t">ОБРАЗЫ ТВОИ!</div><div class="gf-box">${BOX}</div>${m.gl || m.h ? `<div class="gift-big">${[m.gl ? `+${fmt(m.gl)} 💎` : "", m.h ? `+${fmt(m.h)} ❤️` : ""].filter(Boolean).join("<br>")}</div>` : ""}
-      <div class="sub">Новых образов: <b>${m.n}</b>. Все уже в гардеробе, и таких больше ни у кого нет.</div><button class="btn big pulse" data-act="santa">👗 Посмотреть все</button><button class="btn link" data-act="close">Закрыть</button></div>`);
+      <div class="sub">Новых образов: <b>${m.n}</b>. Все уже в гардеробе, в разделе «Санта», и таких больше ни у кого нет.</div><button class="btn big pulse" data-act="wrSanta">👗 Посмотреть все</button><button class="btn link" data-act="close">Закрыть</button></div>`);
   }
   async function unwrap() {
     const b = box[0]; if (!b || busy) return; busy = true;

@@ -119,6 +119,7 @@
       <li>В мешке ${lk(LIST.length || max())}: <b>${TIERS[0].n} среднего качества, ${TIERS[1].n} высокого и ${TIERS[2].n} максимального</b>. Какой достанется, решает случай. Билетов станет больше — добавим новые образы, тоже без повторов.</li>
       <li>Билеты продаются до <b>конца 31 декабря, 23:59 по Москве</b>.</li>
       <li>Подарки приходят <b>в новогоднюю полночь, с 31 декабря на 1 января, 00:00 по Москве</b>. <b>Каждый билет выигрывает</b>, без подарка никто не останется.</li>
+      <li>Все твои образы лягут в <b>гардероб, в раздел «🎅 Санта»</b>. Места хватит на все, сколько бы билетов у тебя ни было.</li>
       ${x && x.goals.length ? `<li><b>❤️ за проданные билеты.</b> Чем больше билетов продано, тем больше ❤️ получит каждая участница: ${x.goals.map((g) => `${tk(g[0])} — <b>${api.fmt(g[1])} ❤️</b>`).join(", ")}. Это подарок <b>за участие, а не за билет</b>: приходит один раз, сколько бы билетов у тебя ни было, и ступени не складываются. Лайки придут вместе с образами и только тем, кто купил билеты.</li>` : ""}
       <li>💎 за билеты не возвращаются. Образ нельзя обменять или передарить.</li></ol>`;
   }
@@ -136,7 +137,7 @@
     const time = open() ? `<div class="sn-t">Раздача подарков через <b id="snT">${left(true)}</b></div>` : "";
     const call = `<button class="btn big" data-act="snShare">📲 Позвать подругу</button>`, buy = (t) => (more > 0 ? `<div class="sn-ok">У тебя ${api.fmt(have)} 💎, на билет не хватает <b>${api.fmt(more)} 💎</b></div><button class="btn big gl pulse" data-act="needGl" data-v="${more}">Пополнить алмазы</button>` : `<button class="btn big gl pulse" data-act="snAsk">${t}</button>`);
     let act;
-    if (done() && x.i.length) act = `<div class="sn-ok">${x.i.length > 1 ? "Твои образы:" : "Твой образ:"}</div><div class="sn-my">${x.i.map((i) => (api.has(i) ? `<div><b>«${esc(nm(i))}»</b><button class="btn mini" data-act="snWear" data-v="${i}">👗 Надеть</button></div>` : "")).join("")}</div>${x.i.every((i) => api.has(i)) ? "" : `<button class="btn big pulse" data-act="snGift">🎁 Открыть ${x.i.filter((i) => !api.has(i)).length > 1 ? "подарки" : "подарок"}</button>`}`;
+    if (done() && x.i.length) act = `<div class="sn-ok">${x.i.length > 1 ? "Твои образы:" : "Твой образ:"}</div>${x.i.filter((i) => api.has(i)).length > 1 ? `<button class="btn big gl" data-act="wrSanta">👗 Смотреть в гардеробе</button>` : ""}<div class="sn-my">${x.i.map((i) => (api.has(i) ? `<div><b>«${esc(nm(i))}»</b><button class="btn mini" data-act="snWear" data-v="${i}">👗 Надеть</button></div>` : "")).join("")}</div>${x.i.every((i) => api.has(i)) ? "" : `<button class="btn big pulse" data-act="snGift">🎁 Открыть ${x.i.filter((i) => !api.has(i)).length > 1 ? "подарки" : "подарок"}</button>`}`;
     else if (done()) act = `<div class="sn-ok">Все подарки нашли хозяек. Спасибо каждой участнице!</div>`;
     else if (!open()) act = `<div class="sn-ok">Продажа билетов закрыта. Санта раздаёт подарки, это займёт пару минут.</div>`;
     else if (T) act = `<div class="sn-ok">${waiting() ? `Оплачено, ждём ответ бота: ${tk(waiting())}` : `Ты участвуешь! У тебя <b>${tk(T)}</b>:`}</div>${chips(mine().t)}<div class="sn-ok">В ночь раздачи придёт <b>${lk(T)}</b>, все разные.</div>
