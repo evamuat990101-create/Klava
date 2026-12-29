@@ -99,12 +99,21 @@
     const w = el.parentElement, s = document.getElementById("santaBar"); if (w && w.classList.contains("bars")) w.classList.toggle("two", !!h && !!s && !s.hidden);
   }
 
+  // ---------- картинки ----------
+  // Наряд, корона и фон весят до полумегабайта. Пока они не пришли, показываем готовую карточку образа: без наряда Клава стояла бы раздетой
+  const got = new Set(), raw = (i) => ((window.AUCTION_LOOKS || {}).list || [])[+String(i).slice(2) - 1] || {};
+  const files = (i) => { const l = raw(i); return l.lay ? [`s20/${l.lay.s}.webp`].concat(l.crown ? [`k24-${l.crown[0]}.webp`] : [], l.bg ? [l.bg] : []) : []; };
+  const one = (u) => new Promise((ok) => { const m = new Image(), f = () => { got.add(u); ok(true); }; m.onload = () => (m.decode ? m.decode().then(f, f) : f()); m.onerror = () => ok(false); m.src = u; });
+  const here = (i) => files(i).every((u) => got.has(u));
+  const load = (i, ms) => (here(i) ? Promise.resolve(true) : Promise.race([Promise.all(files(i).filter((u) => !got.has(u)).map(one)).then((r) => r.every(Boolean)), new Promise((ok) => setTimeout(() => ok(false), ms))]));
+  const cover = (e) => { const f = "position:absolute;left:0;top:0;width:100%;height:100%;"; return `<img src="auc/a${e.k}.webp" alt="" style="${f}object-fit:cover;filter:blur(14px) brightness(.8);transform:scale(1.15)"><img src="auc/a${e.k}.webp" alt="" style="${f}object-fit:contain"><small style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;border-radius:999px;background:rgba(42,30,44,.86);color:#fff;font-weight:700;font-size:12.5px;line-height:1.1">Примеряю на твою Клаву…</small>`; };
+
   // ---------- окна ----------
   const winOn = () => !!document.getElementById("auWin");
   const tag = (e) => (owned(e.i) ? `<em class="me">Твой</em>` : waits(e.i) ? `<em class="wt">Ждём бота</em>` : sold(e.i) ? `<em class="no">Продано</em>` : `<em>1 экземпляр</em>`);
-  function card(e) {
+  function card(e, n) {
     const s = sold(e.i), who = s && !owned(e.i) ? `<small>Хозяйка: ${esc(x.s[e.i] || "секрет")}</small>` : `<small class="${e.c}">${money(e.p, e.c)}</small>`;
-    return `<button class="au-c${s && !owned(e.i) ? " off" : ""}${e.p >= 10000 && e.c === "gl" ? " vip" : ""}" data-act="auLook" data-v="${e.i}"><span class="au-i"><img src="auc/a${e.k}.webp" alt="" loading="lazy" decoding="async">${tag(e)}</span><b>${esc(e.n)}</b>${who}</button>`;
+    return `<button class="au-c${s && !owned(e.i) ? " off" : ""}${e.p >= 10000 && e.c === "gl" ? " vip" : ""}" data-act="auLook" data-v="${e.i}"><span class="au-i"><i style="position:absolute;left:0;right:0;top:46%;font-style:normal;font-weight:700;font-size:12.5px;color:#8A6B8F">Загружаю…</i><img src="auc/a${e.k}.webp" alt="" style="position:relative"${n < 4 ? "" : ` loading="lazy"`} decoding="async" onerror="this.onerror=null;this.src+='?r=1'">${tag(e)}</span><b>${esc(e.n)}</b>${who}</button>`;
   }
   function draw() {
     const el = document.getElementById("auBody"); if (!el || !x) return;
@@ -127,12 +136,15 @@
       : s ? `<div class="sn-ok">Образ продан. Его хозяйка — <b>${esc(x.s[i] || "секрет")}</b></div>`
       : more > 0 ? `<div class="sn-ok">У тебя ${money(have(e.c), e.c)}, не хватает <b>${money(more, e.c)}</b></div>${e.c === "h" ? `<div class="fine">❤️ зарабатываются в «Играх», в «Цветочном» и в «Салоне Клавы»</div>` : `<button class="btn big gl pulse" data-act="needGl" data-v="${more}">Пополнить алмазы</button>`}`
       : `<button class="btn big gl pulse" data-act="auAsk" data-v="${i}">Купить за ${money(e.p, e.c)}</button>`;
-    api.modal(`<div class="sn-m" id="auLookW"><div class="sn-p au-p"><div class="sn-bg">${r && r.bg ? api.sceneSVG(r.bg) : ""}</div>${api.klava(i)}</div>
+    const stage = () => `<div class="sn-bg">${r && r.bg ? api.sceneSVG(r.bg) : ""}</div>${api.klava(i)}`, wait = !here(i);
+    api.modal(`<div class="sn-m" id="auLookW" data-i="${i}"><div class="sn-p au-p">${wait ? cover(e) : stage()}</div>
       <div class="sn-nm">«${esc(e.n)}»</div><div class="au-pr">${money(e.p, e.c)}</div><div class="sub">Один на всю игру. ${e.a.length ? `В образе: ${["наряд"].concat(e.a).join(", ")}.` : ""}</div>${act}
       <div class="sn-nav"><button class="btn mini" data-act="auLook" data-v="${go(-1)}" aria-label="Предыдущий">←</button><button class="btn" data-act="auc">Все образы</button><button class="btn mini" data-act="auLook" data-v="${go(1)}" aria-label="Следующий">→</button></div></div>`, "full");
+    if (wait) load(i, 60e3).then((ok) => { const el = document.querySelector(`#auLookW[data-i="${i}"] .au-p`); if (!el) return; if (ok) el.innerHTML = stage(); else { const t = el.querySelector("small"); if (t) t.remove(); } });   // не загрузилось — остаётся карточка
   }
   function ask(i) {
     const e = BY[i]; if (!e) return; if (!api.online() || !x) return api.toast("Нет связи с ботом. Попробуй ещё раз"); if (sold(i) || waits(i) || have(e.c) < e.p) return look(i);
+    load(i, 60e3);   // к покупке картинки уже будут на месте
     api.modal(`<div class="sn-m" id="auAskW"><div class="big-t">ПОКУПАЕМ?</div><div class="au-one"><img src="auc/a${e.k}.webp" alt=""></div><div class="sn-nm">«${esc(e.n)}»</div>
       <div class="pv-price">Цена: <b>${money(e.p, e.c)}</b><br>У тебя ${money(have(e.c), e.c)} → останется <b>${money(have(e.c) - e.p, e.c)}</b></div>
       <button class="btn big gl" id="auBtn" data-act="auBuy" data-v="${i}">🔨 Купить за ${money(e.p, e.c)}</button><div class="fine">Образ один на всю игру и останется у тебя навсегда. Покупка окончательная: ${cur(e.c)} не возвращаются.</div>
@@ -153,6 +165,11 @@
     api.modal(`<div class="sn-m"><div class="big-t">ОБРАЗ ТВОЙ!</div><div class="au-one"><img src="auc/a${BY[i].k}.webp" alt=""></div><div class="sn-nm">«${esc(nm(i))}»</div><div class="sub">Такой один на всю игру, и он твой навсегда. Лежит в гардеробе, в разделе «Аукцион».</div>
       <button class="btn big gl pulse" data-act="auWear" data-v="${i}">Надеть</button><button class="btn big" data-act="auShare" data-v="${i}">📲 Показать подруге</button><button class="btn link" data-act="auc">К аукциону</button></div>`);
   }
+  async function wear(i) {   // сначала картинки, потом надеваем. Закрыла окно, пока ждали, — не надеваем
+    const b = document.querySelector('#modal [data-act="auWear"]');
+    if (!here(i)) { if (b) { b.disabled = true; b.textContent = "Надеваю…"; } await load(i, 15e3); if (b && !document.contains(b)) return; }
+    api.wear(i);
+  }
   const share = (i) => api.share(owned(i) ? `🔨 Я купила у Клавы «${nm(i)}» — такой образ один на всю игру! Загляни на аукцион, выбери себе свой` : "🔨 У Клавы аукцион: каждый образ — один на всю игру. Загляни, пока твой не купили");
   const ribbon = (w) => (w && is(w.dress) && rec(w.dress) ? `<div class="sn-ex au">🔨 «${esc(nm(w.dress))}» с аукциона, один на всю игру</div>` : "");   // в окне игрока из топа
   function act(a, v) {
@@ -161,7 +178,7 @@
       case "auLook": look(v); break;
       case "auAsk": ask(v); break;
       case "auBuy": buy(v); break;
-      case "auWear": api.wear(v); break;
+      case "auWear": wear(v); break;
       case "auShare": share(v); break;
       default: return false;
     }
