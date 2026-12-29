@@ -15,6 +15,7 @@
   const KF = window.KlavaFlowers;   // «Цветочный»: 3D-остров с Клавиной цветочной лавкой (flowers.js, three.js грузится при первом входе)
   const GFT = window.KlavaGifts;    // подарки: вещь подруге или игроку из топа и «Хочу в подарок» (gifts.js, с 26.12.2026)
   const HOL = window.KlavaSeason;   // «Каникулы Клавы»: дела дня и награды сезона (season.js, с 31.12.2026)
+  const AUC = window.KlavaAuction;  // «Аукцион»: образы в одном экземпляре, кто первый купил — того и образ (auction.js, с 30.12.2026)
   const SAN = window.KlavaSanta;    // «Тайный Санта»: билеты по 100 💎, образы в одном экземпляре (santa.js, 28.12.2026–1.01.2027)
   const STO = window.KlavaStories;   // «История Клавы»: серии с выбором (stories.js, с 25.12)
   const WR = window.KlavaWardrobe, KI = window.KlavaItems;   // гардероб: сундуки, вещи, образы (wardrobe.js, items.js)
@@ -412,7 +413,7 @@
     const sum = (o) => (o && typeof o === "object" ? Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0) : 0);
     return [Number(st.restoreN) || 0, sum(st.lv), Number(st.stars) || 0,
       n(st.ownedOutfits) + n(st.ownedAcc) + n(st.ownedColors) + n(st.ownedScenes) + n(st.ownedZhora) + n(st.items) + n(st.ownedBeauty)
-        + Object.keys(st.courses && typeof st.courses === "object" ? st.courses : {}).length + (HOL ? HOL.prog(st.hol) : 0) + (STO ? STO.prog(st.story) : 0) + (SAN ? SAN.prog(st.santa) : 0),
+        + Object.keys(st.courses && typeof st.courses === "object" ? st.courses : {}).length + (HOL ? HOL.prog(st.hol) : 0) + (STO ? STO.prog(st.story) : 0) + (SAN ? SAN.prog(st.santa) : 0) + (AUC ? AUC.prog(st.auc) : 0),
       n(st.pays), n(st.claimed), n(st.refFriends), sum(st.ch2 && st.ch2.lv), KC ? KC.prog(st.chars) : 0, KF ? KF.prog(st.fl, st.quay) : 0];
   }
   // какая копия лучше: 1 — a, -1 — b, 0 — одинаковые. Копия, которую восстановил автор (/restore), главнее всех,
@@ -463,7 +464,7 @@
     if (st.home) st.home.photos = st.home.photos.filter(isObj);
     if (st.fl != null && !isObj(st.fl)) delete st.fl;
     if (st.quay != null && !isObj(st.quay)) delete st.quay;   // набережная «Цветочного» (с 25.12)
-    for (const [k, M] of [["hol", HOL], ["story", STO], ["pres", GFT], ["santa", SAN]]) if (st[k] !== undefined) { const h = M ? M.fix(st[k]) : isObj(st[k]) ? st[k] : undefined; if (h) st[k] = h; else delete st[k]; }   // каникулы и история (с 25.12)
+    for (const [k, M] of [["hol", HOL], ["story", STO], ["pres", GFT], ["santa", SAN], ["auc", AUC]]) if (st[k] !== undefined) { const h = M ? M.fix(st[k]) : isObj(st[k]) ? st[k] : undefined; if (h) st[k] = h; else delete st[k]; }   // каникулы и история (с 25.12)
     st.mig = isObj(st.mig) ? st.mig : {};   // разовые отметки обновлений: { upd1216: 1, … } — новые отметки только сюда
   }
   // старые сохранения: купальник убран из игры (вернуть блёстки), кепка переехала в аксессуары
@@ -1392,7 +1393,7 @@
     P.querySelectorAll(".wr-cats button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     if (o) o.innerHTML = v === "outfits" ? outfitsHTML() : "";
     if (g) {
-      for (const b of g.children) b.hidden = b.dataset.c === "more" ? v !== "all" : !(v === "all" || (v === "glow" ? !!b.dataset.y : v === "santa" ? !!b.dataset.sn : b.dataset.c === v));
+      for (const b of g.children) b.hidden = b.dataset.c === "more" ? v !== "all" : !(v === "all" || (v === "glow" ? !!b.dataset.y : v === "santa" ? !!b.dataset.sn : v === "auc" ? !!b.dataset.au : b.dataset.c === v));
       g.hidden = v === "outfits" || !g.querySelector(".wr-it:not(.wr-more)");
     }
     if (e) e.hidden = v !== "all";
@@ -1446,7 +1447,7 @@
   let targetTier=0;
   function panelScenes() {
     let h = `<div class="hint">Куда отправить Клаву? Фоны навсегда · за ❤️ или 100 💎 за «Новогодний салют».</div><div class="scenes">`;
-    for (const sc of KS.LIST.filter(x=>(x.id!=="m20sc10"||S.stars>=20)&&(!x.prize||sceneOwned(x)||HOL&&HOL.on())).slice().sort((a,b)=>targetTier?Number(b.tier===targetTier)-Number(a.tier===targetTier):0)) {
+    for (const sc of KS.LIST.filter(x=>(x.id!=="m20sc10"||S.stars>=20)&&(!x.prize||sceneOwned(x)||HOL&&HOL.on())&&(!x.auc||sceneOwned(x))).slice().sort((a,b)=>targetTier?Number(b.tier===targetTier)-Number(a.tier===targetTier):0)) {
       const on = S.scene === sc.id, owned = sceneOwned(sc);
       h += `<div class="scn ${on ? "on" : ""}"><div class="scn-th">${KS.svg(sc.id, { still: true })}</div>
         <b>${sc.name}</b><div class="sub">${sc.desc}</div>
@@ -2482,7 +2483,7 @@
       ? `<div class="tl-h tg tg-${t.id}">${topCrown(rank, t, "tl-cr",r)}<span class="tg-nw">${topFrame(r.n, r.me)}</span></div>`
       : `<div class="tl-h"><span class="tl-n">${topPlace(rank)}</span><b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>`;
     const html = `<div class="tl">
-      ${head}${SAN ? SAN.ribbon(r.me ? S.wear : (c.look || {}).wear) : ""}
+      ${head}${SAN ? SAN.ribbon(r.me ? S.wear : (c.look || {}).wear) : ""}${AUC ? AUC.ribbon(r.me ? S.wear : (c.look || {}).wear) : ""}
       <div class="tl-sub">${sc ? `★${sc} · ${starTitle(sc)}` : `вау ${+r.w || 0}%`}${t ? ` <span class="tl-tier tg-${t.id}">${t.name}</span>` : ""}</div>
       <div class="tl-wrap">${pic}${arr}</div>
       <div class="tl-foot">${foot}</div>
@@ -2943,6 +2944,7 @@
     if (STO) got.n += STO.merge(dst, src, give);
     if (GFT) GFT.merge(dst, src);
     if (SAN) SAN.merge(dst, src);
+    if (AUC) AUC.merge(dst, src);
     if (isObj(src.chestN) && isObj(dst.chestN)) for (const k of ["s", "g", "d"]) if ((Number(src.chestN[k]) || 0) > (Number(dst.chestN[k]) || 0)) dst.chestN[k] = Number(src.chestN[k]);
     // «уже видела» и разовые отметки обновлений — чтобы не показывать их ещё раз
     for (const k of ["beautySeen", "beauty2Seen", "beauty3Seen", "heroSeen", "wrSeen", "mlSeen", "seen50", "seen100"]) if (src[k] && !dst[k]) dst[k] = src[k];
@@ -3918,6 +3920,7 @@
     if (a === "glCard" && HOL && v !== triedId) { triedId = v; HOL.ev("t"); }   // примерила ещё одну вещь
     if (a.slice(0, 2) === "gl" && window.KlavaGlowShop && KlavaGlowShop.act(a, v, el)) return;   // «✨ Сияние» (glow.js)
     if (/^gf[A-Z]/.test(a) && GFT && GFT.act(a, v)) return;            // подарки (gifts.js)
+    if ((a === "auc" || /^au[A-Z]/.test(a)) && AUC && AUC.act(a, v)) return;   // «Аукцион» (auction.js)
     if ((a === "santa" || /^sn[A-Z]/.test(a)) && SAN && SAN.act(a, v)) return;   // «Тайный Санта» (santa.js)
     if (a.slice(0, 3) === "hol" && HOL && HOL.act(a, v)) return;       // «Каникулы Клавы» (season.js)
     if (a.slice(0, 5) === "story" && STO && STO.act(a, v)) return;     // «История Клавы» (stories.js)
@@ -4083,7 +4086,7 @@
       case "scene": if(!KS.LIST.some(sc=>sc.id===v&&sceneOwned(sc)))break; S.scene = v; drawScene(true); setMood("happy", 1200); zhora(); SND.sfx("magic", { vol: 0.5 }); redraw(); break;
       case "buyScene": {
         const sc = KS.LIST.find((x) => x.id === v);
-        if(!sc||sc.prize||sceneOwned(sc)||sc.tier>glowOpen(S))break;
+        if(!sc||sc.prize||sc.auc||sceneOwned(sc)||sc.tier>glowOpen(S))break;
         previewBuy({ title: "НОВЫЙ ФОН", cur: sc.gem?undefined:"likes", cost: sc.price, before: stageMock(S.scene), after: stageMock(sc.id),
           lines: [`<b>${sc.name}</b>`, sc.desc, "Фон живой: всё двигается и мерцает", "Навсегда твой — меняй фоны бесплатно"],
           run: () => { if (!sceneOwned(sc)&&!(sc.tier>glowOpen(S))&&(sc.gem?spend(sc.price):spendLikes(sc.price))) { S.ownedScenes.push(sc.id); S.scene = sc.id; save();syncNow(); drawScene(true); setMood("sparkle", 2000);
@@ -4209,6 +4212,7 @@
     kitTick();
     if (GFT) try { GFT.tick(); } catch (e) { console.error(e); }
     if (SAN) try { SAN.tick(); } catch (e) { console.error(e); }
+    if (AUC) try { AUC.tick(); } catch (e) { console.error(e); }
     if (HOL) try { HOL.tick(); } catch (e) { console.error(e); }
     try { ch2Tick(); if (tab === "proc") updateCh2Card(); } catch (e) { console.error(e); }
     const ph = rafPhase();
@@ -4312,6 +4316,12 @@
     },
     share: (text, code) => { const url = `${BOT_APP}?startapp=${code}`; if (TG && TG.openTelegramLink) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + url); },
     wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); wtab = "things"; goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
+  }, sharedApi));
+  if (AUC) AUC.init(Object.assign({
+    srv: srvCall, online: () => !!srvOn(), toast, fmt, spendLikes, refresh: () => AUC.paint(), scene: () => drawScene(true),
+    klava: (i) => A.klavaSVG(optsOf(klavaIn(i), { full: true, mood: "happy" })),
+    share: (text) => { if (TG) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + refLink()); },
+    wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); syncNow(); archiveView = false; wtab = "things"; wcat = "auc"; goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
   }, sharedApi));
   if (SAN) SAN.init(Object.assign({
     srv: srvCall, online: () => !!srvOn(), toast, fmt, daily: () => loginInfo().claimed, askWrite, poll: () => { if (GFT) GFT.poll(); }, openGift: () => { if (GFT) { GFT.poll(); if (GFT.count()) act("gfBox"); else toast("Подарок загружается, открой ещё раз через минуту"); } },

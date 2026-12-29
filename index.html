@@ -6,7 +6,7 @@
   <title>Клава: из чучела в красотки</title>
   <!-- async: если telegram.org отвечает медленно, игра всё равно открывается сразу -->
   <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.__tgLoaded && window.__tgLoaded()"></script>
-  <link rel="stylesheet" href="style.css?v=20261229a">
+  <link rel="stylesheet" href="style.css?v=20261230c">
 <link rel="stylesheet" href="maison.css?v=20a">
 </head>
 <body>
@@ -38,7 +38,10 @@
       </div>
     </section>
 
-    <button id="santaBar" class="santa-bar" data-act="santa" hidden></button>
+    <div class="bars">
+      <button id="santaBar" class="santa-bar" data-act="santa" hidden></button>
+      <button id="aucBar" class="santa-bar auc-bar" data-act="auc" hidden></button>
+    </div>
 
     <div id="salonBar" class="salon"></div>
 
@@ -75,20 +78,22 @@
   <script src="sound.js?v=20261210" onerror="__bad()"></script>
   <script src="games.js?v=20261224a" onerror="__bad()"></script>
   <script src="salon.js?v=20261217" onerror="__bad()"></script>
-  <script src="wardrobe.js?v=20261230b" onerror="__bad()"></script>
+  <script src="wardrobe.js?v=20261230c" onerror="__bad()"></script>
   <script src="chapter2.js?v=20261210" onerror="__bad()"></script>
   <script src="chars.js?v=20261210" onerror="__bad()"></script>
   <script src="flowers.js?v=20261229c" onerror="__bad()"></script>
   <script src="home.js?v=20261226a" onerror="__bad()"></script>
   <script src="atelier.js?v=lux3" onerror="__bad()"></script>
   <script src="santa-looks.js?v=20261230a" onerror="__bad()"></script>
-  <script src="maison.js?v=20261228b" onerror="__bad()"></script>
+  <script src="auction-looks.js?v=20261230c" onerror="__bad()"></script>
+  <script src="maison.js?v=20261230c" onerror="__bad()"></script>
 <script src="halves.js?v=20261224a"></script>
 <script src="glow.js?v=20261227a" onerror="__bad()"></script>
   <script src="season.js?v=20261226a" onerror="__bad()"></script>
   <script src="stories.js?v=20261226a" onerror="__bad()"></script>
   <script src="gifts.js?v=20261230b" onerror="__bad()"></script>
   <script src="santa.js?v=20261230b" onerror="__bad()"></script>
-  <script src="game.js?v=20261230b" onerror="__bad()"></script>
+  <script src="auction.js?v=20261230c" onerror="__bad()"></script>
+  <script src="game.js?v=20261230c" onerror="__bad()"></script>
 </body>
 </html>

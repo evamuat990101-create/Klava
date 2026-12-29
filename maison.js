@@ -108,11 +108,23 @@ function grip(d,r){
  const uid='kgl'+(++serial)
  return '<clipPath id="'+uid+'"><rect x="'+(342+262*d)+'" y="1612" width="100" height="108"/></clipPath><g clip-path="url(#'+uid+')">'+(glove(r)||B.armsSkin())+'</g>'
 }
+// образы «Аукциона»: колготки — родные ноги ровным цветом от своей линии (t: цвет, верх слева, верх справа), слой h — подвязки и кружево с картинки, i — подъём стопы между щиколоткой и туфлей
+const hose=(key,e)=>{
+ const t=e.p?.t;if(!t)return layer(key,'h')
+ const uid='kgl'+(++serial)
+ return '<clipPath id="'+uid+'"><path d="M-100 '+t[1]+'H392V'+t[2]+'H900V2900H-100Z"/></clipPath><g clip-path="url(#'+uid+')">'+B.tights(t[0],.93)+'</g>'+layer(key,'h')
+}
+const sole=(e,ctx)=>{
+ const i=e.p?.i;if(!i)return ''
+ return [[283.5,354],[430,500.5]].slice(i[2]).map(([a,b])=>{const m=(a+b)/2,l='M'+a+' 2690L'+(m-i[1])+' '+i[0],q=(m+i[1])+' '+i[0];return P(l+'H'+(m+i[1])+'L'+b+' 2690Z',ctx?.foot||SKIN,'none',0)+P(l+'M'+b+' 2690L'+q,'none',undefined,9)}).join('')
+}
 // обувь, сумка и украшение на шее, нарисованные на образе: только пока на этом месте нет своей вещи
 function part(r,slot,W,ctx={}){
  const key=r.key24,e=lay20[key]
  if(!e||W[slot])return ''
- if(slot==='shoes')return layer(key,'f',ctx)
+ if(slot==='shoes')return sole(e,ctx)+layer(key,'f',ctx)
+ if(slot==='legs')return hose(key,e)
+ if(slot==='ears')return layer(key,'e')
  if(slot==='neck')return layer(key,'n')
  if(slot!=='bag'||!e.g)return ''
  const bag=layer(key,'g')+(e.d?grip(e.d,r):'')
@@ -125,7 +137,7 @@ function art24(r,ctx){
  if(r.slot==='shoes')return layer(key,'f',ctx)
  if(r.slot==='bag')return layer(key,'g')+(e.d?grip(e.d):'')
  if(r.slot==='hacc')return '<g transform="translate(0 '+lift(key,ctx)+')">'+layer(key,'b')+'</g>'
- return layer(key,'b')
+ return (e.p?.k?P(e.p.k,SKIN,'none',0):'')+layer(key,'b')   // k — кожа, открытая на картинке не там, где у родной Клавы (запястье в кармане, живот)
 }
 function hair24(r){
  const front=c=>{
@@ -202,6 +214,21 @@ function catalog(BY,HAIR,DATA){
    Object.assign(more,{royal:true,parts:['xc'+k],bg:e.bg})
   }
   prize('xs'+k,key,e.n,e.crown?'legend':'look','dress',more)
+ }
+ // «Аукцион» (30.12.2026): образы автора, каждый в одном экземпляре. В магазине и «Сиянии» их нет: покупают в окне «Аукцион» (auction.js), кому достался — помнит бот.
+ // Данные — auction-looks.js; номера xa001… и короны xh… лежат в сохранениях и у бота: не менять, новые — только в конец
+ for(const [n,e] of ((window.AUCTION_LOOKS||{}).list||[]).entries()){
+  const k=String(n+1).padStart(3,'0'),key='u'+k,more={auc:n+1,covers:['top','bottom','legs','coat','shoes','bag','hand','neck'],clip:e.clip,parts:[]}
+  lay20[key]=e.lay;e.lay.p=e
+  if(e.card)card20[key]=e.card
+  if(e.bg)more.bg='au'+k
+  if(e.t)more.img={parts:{},foot:e.t[0]}
+  if(e.crown){
+   uv24['cu'+k]=e.crown
+   prize('xh'+k,'cu'+k,'Корона · '+e.n,'head','head',{auc:n+1})
+   Object.assign(more,{royal:true,parts:['xh'+k]})
+  }
+  prize('xa'+k,key,e.n,e.crown?'legend':'look','dress',more)
  }
  Object.assign(BY,all)
 }
@@ -338,7 +365,7 @@ function crown7(cls='',n=7){
  (n>=7?'<g class="m20dust">'+P('M118 4L120.4 11L127 13.4L120.4 15.8L118 23L115.6 15.8L109 13.4L115.6 11Z','#fffaf4','#e7ad49',1)+'</g>':'')+'</svg>'
 }
 function wings(r){
- if(r?.key24)return ""
+ if(r?.key24)return layer(r.key24,'r')   // подкладка платья — за ногами и волосами
  if(!r?.maison||!r.royal||r.i===25)return ''
  const n=r.i-20,c=['#91f4ef','#ffffff','#e4f2ff','#8276df','#ffcd54'][n]
  let out=each(6,j=>{
@@ -371,8 +398,11 @@ function equip(s,r){
  }
 }
 const old=KlavaScenes.svg
-KlavaScenes.LIST.push(...scenes)
+// свои фоны образов «Аукциона»: не продаются, приходят вместе с образом (auc — в списке фонов видны только хозяйке)
+const aucBg=Object.fromEntries(((window.AUCTION_LOOKS||{}).list||[]).map((e,n)=>['au'+String(n+1).padStart(3,'0'),e]).filter(x=>x[1].bg))
+KlavaScenes.LIST.push(...scenes,...Object.entries(aucBg).map(([id,e])=>({id,name:e.n,desc:'Фон образа с аукциона',price:1,auc:true})))
 KlavaScenes.svg=(key,opt)=>{
+ if(aucBg[key])return '<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><image href="'+aucBg[key].bg+'" preserveAspectRatio="none" x="-1" y="-1" width="302" height="402"/></svg>'
  const i=scenes.findIndex(x=>x.id===key)
  if(i<0)return old(key,opt)
  const wrap=g=>'<svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">'+g+'</svg>'

@@ -2065,3 +2065,36 @@ body.gl-try .salon { visibility: hidden; }
 .sn-gift .gf-card { background: #FFF1D6; }
 .sn-ex { margin: 4px auto 0; width: fit-content; max-width: 100%; padding: 4px 12px 5px; border: 2px solid var(--dark); border-radius: 999px; background: linear-gradient(100deg, #DDF0FF, #EBDCFF); font-size: 13px; font-weight: 800; line-height: 1.2; text-align: center; }
 @media (max-width: 359px) { .santa-bar b { font-size: 14px; } .santa-bar small { font-size: 11.5px; } .sn-h .big-t { font-size: 25px; } .sn-h .sub { font-size: 13px; } }
+
+/* «Аукцион» (30.12.2026) */
+.bars { flex: 0 0 auto; display: flex; gap: 7px; padding: 0 12px; }
+.bars .santa-bar { flex: 1 1 0; min-width: 0; width: auto; margin: 8px 0 0; }
+.auc-bar { background: radial-gradient(circle at 14% 28%, rgba(255, 255, 255, .8) 0 1.5px, transparent 2.1px), radial-gradient(circle at 57% 76%, rgba(255, 255, 255, .7) 0 1.5px, transparent 2.1px), radial-gradient(circle at 88% 30%, rgba(255, 255, 255, .8) 0 1.6px, transparent 2.2px), linear-gradient(100deg, #3A1E5C, #7A2E8E 52%, #C9791F); }
+.auc-bar small { color: #FFF1D6; }
+.bars.two .santa-bar { gap: 6px; padding: 6px 8px 7px; align-items: flex-start; }
+.bars.two .santa-bar i { font-size: 20px; margin-top: 1px; }
+.bars.two .santa-bar b { font-size: 13px; line-height: 1.12; }
+.bars.two .santa-bar small { font-size: 11px; line-height: 1.16; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.bars.two .santa-bar { position: relative; overflow: visible; }
+.bars.two .santa-bar em { position: absolute; top: -13px; right: 8px; padding: 3px 7px; font-size: 11px; border: 1.5px solid var(--dark); }
+.bars.two .auc-bar em { display: none; }
+.au-h { margin: -4px -4px 8px; padding: 12px 10px 11px; border-radius: 18px; border: 2.5px solid var(--dark); background: linear-gradient(120deg, #3A1E5C, #7A2E8E 55%, #C9791F); }
+.au-h .big-t, .au-h .sub { color: #fff; }
+.au-m { text-align: center; font-weight: 700; font-size: 13.5px; margin: 2px 0 8px; }
+.au-g { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 12px; }
+.au-c { position: relative; min-width: 0; padding: 0 0 8px; border: 2.5px solid var(--dark); border-radius: 17px; background: #fff; text-align: center; overflow: hidden; color: var(--dark); }
+.au-c:active { transform: scale(.98); }
+.au-c.vip { border-color: #B9811F; box-shadow: 0 0 0 2px #FFD873 inset, 0 3px 0 #B9811F; background: linear-gradient(#fff 60%, #FFF3CF); }
+.au-i { position: relative; display: block; aspect-ratio: 3 / 4; background: linear-gradient(#F4E3EE, #E6D3EA); overflow: hidden; }
+.au-i img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.au-i em { position: absolute; left: 6px; top: 6px; padding: 4px 8px; border-radius: 999px; background: rgba(255, 255, 255, .94); color: var(--dark); font-style: normal; font-weight: 800; font-size: 11px; line-height: 1; border: 1.5px solid var(--dark); }
+.au-i em.no { background: #E0245E; color: #fff; } .au-i em.me { background: #1F8A5B; color: #fff; } .au-i em.wt { background: #FFD873; }
+.au-c b { display: block; margin: 7px 5px 3px; font-family: "Mont"; font-weight: 900; font-size: 13.5px; line-height: 1.12; }
+.au-c small { display: block; margin: 0 6px; font-weight: 800; font-size: 14px; line-height: 1.15; color: #6B2FA0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-c small.h { color: #C2185B; }
+.au-c.off img { filter: grayscale(.75) brightness(.86); } .au-c.off small { color: #6B5B66; font-size: 12.5px; font-weight: 700; }
+.au-p { background: #2A1E2C; }
+.au-pr { text-align: center; font-family: "Mont"; font-weight: 900; font-size: 21px; line-height: 1.2; color: #6B2FA0; }
+.au-one { width: min(52vw, 210px); margin: 6px auto 8px; border: 2.5px solid var(--dark); border-radius: 18px; overflow: hidden; aspect-ratio: 3 / 4; }
+.au-one img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sn-ex.au { color: #fff; background: linear-gradient(100deg, #7A2E8E, #C9791F); }
