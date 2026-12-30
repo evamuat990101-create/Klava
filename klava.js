@@ -1944,6 +1944,16 @@
   const wholeCut = (k) => { const w = WIDE[k]; return coatCut([[126, 400], [126, 806], [192, 884], [200, 930], [247, 966], [239, 1004], [225, 1074], [209, 1160], ...(w == null ? [[195, 1250], [198, 1330], [212, 1420], [214, 1500], [168, 1585], [60, 1600], [-500, 1600]] : [[202, 1250], [202, 1300], [w - 8, 1590], [-500, 1596]]), [-500, 3200]]); };
   function underCoat(s, low, whole) { if (!s) return s; const id = "uc" + (++gid); return `<clipPath id="${id}"><path d="${whole ? wholeCut(whole) : low ? COAT_CUT_LOW : COAT_CUT_UP}"/></clipPath><g clip-path="url(#${id})">${s}</g>`; }
   function handOver(W) { const id = "ho" + (++gid); return `<clipPath id="${id}"><rect x="84" y="1546" width="100" height="164"/></clipPath><g clip-path="url(#${id})">${window.Maison && W && Maison.glove(W.dress) || KB.armsSkin()}</g>`; }
+  // ---------- образы, нарисованные вместе с руками (31.12.2026) ----------
+  // fist у вещи — сдвиг [x, y] от родной кисти до нарисованной. Обычная сумка висит в другой руке, поэтому её отражаем; сумку через плечо не трогаем
+  const SLING = /^(g06[6-9]|yk24p12_[37])$/;
+  function bagInFist(W, draw, m) {   // m — вид со спины: всё отражено
+    const u = Maison.unbag(W.dress), under = m ? MIRROR(u) : u;
+    if (SLING.test(W.bag.id)) return under + draw();
+    const f = W.dress.fist; Maison.hold(1); const s = draw(); Maison.hold(0); if (!s) return "";
+    const p = Maison.fingers(W.dress); return `${under}<g transform="translate(${784 + (m ? -f[0] : f[0])} ${f[1] + 45}) scale(-1 1)">${s}</g>${m ? MIRROR(p) : p}`;
+  }
+  const itemInFist = (W, s) => { const f = W.dress.fist; return `${Maison.unbag(W.dress)}<g transform="translate(${f[0]} ${f[1]})">${s}</g>${Maison.fingers(W.dress)}`; };
   function klavaSVG(o) {
     uid = 0;
     o = Object.assign({}, o, { hairStyle: styleOf(o.hairStyle) });
@@ -2024,10 +2034,11 @@
     if (neckIn) g.push(GL.extra(W, "neck", gc));
     if (coatLate) g.push(GL.art(W.coat, { part: "low" }));
     if (GL && W.coat) g.push(GL.art(W.coat, { part: "up" }));
-    if (W.bag && IT) g.push(IT.art(W.bag, { full })); else if (GL && !W.hideLookBag) g.push(GL.extra(W, "bag", gc));
+    const fist = GL && W.dress && W.dress.fist;   // образ со своими руками (с 31.12): своя сумка и вещь в руке ложатся в нарисованные пальцы
+    if (W.bag && IT) g.push(fist ? W.hand ? "" : bagInFist(W, () => IT.art(W.bag, { full })) : IT.art(W.bag, { full })); else if (GL && !W.hideLookBag) g.push(GL.extra(W, "bag", gc));
     const held = GL && full ? (W.hand ? GL.art(W.hand, gc) : GL.extra(W, "hand", gc)) : "";   // кисть ниже пояса: по пояс не видно
     const wand24=full&&!o.backBody&&(W.hand?.key24?held:!W.hand&&W.dress?.key24?.startsWith("d16_")?GL.art(Maison.all["yk24p16_"+W.dress.i],gc):"");
-    if (held&&!wand24) g.push(held + handOver(W));   // в руках (Сияние): игрушка, телефон…
+    if (held&&!wand24) g.push(fist ? itemInFist(W, held) : held + handOver(W));   // в руках (Сияние): игрушка, телефон…
     if (o.overBody) g.push(o.overBody);   // поверх одежды, под волосами (фартук цветочницы)
     if (HX && HX.over) g.push(HX.over(hc, hd, hl));
     if (W.neck && IT) g.push(IT.art(W.neck, { full })); else if (o.neck) g.push(necklace(o.neck)); else if (GL && !neckIn) g.push(GL.extra(W, "neck", gc));   // своё украшение — вместо нарисованного на образе
@@ -2126,7 +2137,7 @@
     if (X.fx === "zzz") g.push(careZzz());   // спит: «Zz» поверх волос и шляпок
     // live — главная Клава на экране: моргает сама, каждый раз в своём ритме (иногда дважды подряд); уставшая моргает медленно (и не дважды)
     const slow = !!(CR && CR.tired);
-    if(wand24)g.push(wand24+handOver(W));
+    if(wand24)g.push(fist?itemInFist(W,wand24):wand24+handOver(W));
     const live = o.live ? ` class="kl-live${!slow && Math.random() < 0.3 ? " kl-2" : ""}${slow ? " kl-slow" : ""}" style="${W.dress?.key24&&(W.dress.royal||W.dress.broad)?"overflow:visible;":""}--bl:${(3.6 + Math.random() * 2.4).toFixed(2)}s;--bd:-${(Math.random() * 3).toFixed(2)}s"` : "";
     return picMark(retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}${!live&&W.dress?.key24&&(W.dress.royal||W.dress.broad)?' style="overflow:visible"':""}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone), o.view || (full ? VIEW_FULL : VIEW));
   }
@@ -2190,8 +2201,8 @@
   // сумка со спины: ремень через спину, под волосами. В настоящем виде со спины (салон 360°) она в другой руке
   // и на другом плече, то есть зеркально; текстуру со спины 3D-«Цветочный» сам показывает зеркально (фигурка
   // поворачивается, как бумажная карточка), поэтому там сумка нарисована как спереди (paper) — на экране она тоже в другой руке
-  const bagBack = (W, IT, paper) => {
-    if (!W.bag || !IT) return "";
+  const bagBack = (W, IT, paper) => !W.bag || !IT ? "" : W.dress && W.dress.fist && window.Maison ? bagInFist(W, () => bagSide(W, IT, paper), !paper) : bagSide(W, IT, paper);
+  const bagSide = (W, IT, paper) => {
     const a = IT.art(W.bag, { back: true, paper });
     if (W.bag.maison || W.bag.custom) return a;   // «Сияние 20» и ателье: glow.js сам отражает перед, когда надо
     if (W.bag.t === "y") return paper ? MIRROR(a) : a;   // вещь «Сияния»: её вид со спины уже отражён (bk) — для 3D-карточки возвращаем как спереди
@@ -2229,7 +2240,8 @@
     const W = o.wear || {}, IT = window.KlavaItems;
     // вещи-картинки «Сияния» со спины — своя картинка bk (glow.js); она уже нарисована «как видно сзади» — не отражаем
     const GL = IT && window.KlavaGlow, gc = GL ? { dome: GL.dome(o) } : null;
-    g.push(KB.skin(true));   // со спины: без ключиц, пупка и коленок
+    const fist = GL && W.dress && W.dress.fist, fid = "bk" + (++gid);
+    g.push(fist ? `<clipPath id="${fid}"><path d="${W.dress.clip}"/></clipPath><g clip-path="url(#${fid})">${KB.skin(true)}</g>` : KB.skin(true));   // со спины: без ключиц, пупка и коленок; у образа со своими руками — только шея и ноги
     const H = GL && GL.halfOf ? GL.halfOf(W) : "", lookBot = H === "bottom", whole = H ? "" : wholeLook(W.dress);   // как спереди: от раздельного образа осталась половина
     const cloth = IT && (lookBot ? W.top : W.dress || W.top);
     const isDress = cloth ? !!W.dress && !H : KB.DRESS_OUTFITS.includes(o.outfit), bot = !isDress && !lookBot && IT && W.bottom;
@@ -2241,7 +2253,7 @@
     const uc = GL && W.coat ? (s, low) => underCoat(s, low, whole) : (s) => s, bk = (part) => H === "top" ? GL.half(W.dress, "top", { part, ...bkc }) : IT.art(cloth, { part, ...bkc, noSet: !!bot || lookBot });   // под курткой — без торчащих рукавов
     const lowB = cloth ? (isDress && !whole ? bk("low") : uc(bk("low"), true)) : "";   // спина верха «Сияния» нарисована вместе с рукавами
     g.push(cloth && cloth.t === "y" && !cloth.maison ? lowB + coat[0] + KB.armsSkin() + uc(bk("up")) + coat[1]
-      : cloth ? lowB + KB.armsSkin() + uc(bk("up")) + coat[0] + coat[1]
+      : cloth ? lowB + (fist ? "" : KB.armsSkin()) + uc(bk("up")) + coat[0] + coat[1]
       : torsoBack(o.outfit, o.outfitColor) + coat[0] + coat[1]);
     g.push(bagBack(W, IT, o.paper));   // сумка: ремень через спину, под волосами
     if (GL && !W.bag && W.dress && W.dress.key24) g.push(GL.extra(W, "bag", { ...gc, back: true, paper: !!o.paper }));   // сумка образа ★20 — отдельный слой

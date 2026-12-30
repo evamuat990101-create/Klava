@@ -4,7 +4,7 @@
 // S.auc = { q — оплаченные покупки, о которых бот ещё не ответил: { u — номер, i — образ, p — сколько списано, c — чем: gl или h, t }, x — номера покупок, с которыми всё решено, m — мои образы }
 (function () {
   "use strict";
-  const LIST = ((window.AUCTION_LOOKS || {}).list || []).map((e, n) => ({ i: "xa" + String(n + 1).padStart(3, "0"), n: e.n, p: e.p, c: e.c, k: String(n + 1).padStart(2, "0"), a: [e.crown && "корона", "туфли", "сумка", e.lay && e.lay.n && "украшение", e.lay && e.lay.e && "серьги", e.bg && "свой фон"].filter(Boolean) })), BY = Object.fromEntries(LIST.map((e) => [e.i, e]));
+  const LIST = ((window.AUCTION_LOOKS || {}).list || []).map((e, n) => ({ i: "xa" + String(n + 1).padStart(3, "0"), n: e.n, p: e.p, c: e.c, k: String(n + 1).padStart(2, "0"), w: e.w || 1, a: [(e.crown || e.head) && "корона", "туфли", "сумка", e.lay && e.lay.n && "украшение", e.lay && e.lay.e && "серьги", e.bg && "свой фон"].filter(Boolean) })), BY = Object.fromEntries(LIST.map((e) => [e.i, e]));
   const UID = /^[0-9a-z]{16}$/, is = (i) => /^xa\d{3}$/.test(String(i));
   let api = null, x = null, at = 0, fails = 0, busy = false;
   const isObj = (o) => !!o && typeof o === "object" && !Array.isArray(o), num = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
@@ -42,7 +42,7 @@
   function drop(i) {
     const S = api.S(), r = rec(i), M = isObj(S.auc) ? S.auc : null; let n = 0;
     const out = (l, id) => { const k = Array.isArray(l) ? l.indexOf(id) : -1; if (k >= 0) { l.splice(k, 1); n++; } };
-    for (const id of [i].concat((r && r.parts) || [])) { out(S.items, id); if (isObj(S.wear)) for (const s in S.wear) if (S.wear[s] === id) { delete S.wear[s]; n++; } }
+    for (const id of [i].concat(((r && r.parts) || []).filter((q) => /^xh\d{3}$/.test(q)))) { out(S.items, id); if (isObj(S.wear)) for (const s in S.wear) if (S.wear[s] === id) { delete S.wear[s]; n++; } }
     if (r && r.bg) { out(S.ownedScenes, r.bg); if (S.scene === r.bg) { S.scene = "room"; n++; api.scene(); } }
     if (M) out(M.m, i);
     return n;
@@ -50,7 +50,7 @@
 
   // ---------- бот ----------
   const srv = (o) => api.srv("/auction", Object.assign({ v: 1 }, o));
-  const waits = (i) => (my().q || []).some((p) => p.i === i), owned = (i) => (my().m || []).includes(i), sold = (i) => !!(x && x.s[i] != null), left = () => LIST.filter((e) => !sold(e.i)).length;
+  const waits = (i) => (my().q || []).some((p) => p.i === i), owned = (i) => (my().m || []).includes(i), sold = (i) => !!(x && x.s[i] != null), lots = () => (x ? LIST.slice(0, x.n) : LIST), left = () => lots().filter((e) => !sold(e.i)).length;   // бот ещё не знает новых лотов (r.n) — в витрине их нет
   async function see() {
     at = Date.now(); let r = null; try { r = await srv({ op: "see" }); } catch (e) { }
     if (!take(r)) { fails++; return false; }
@@ -58,7 +58,7 @@
   }
   function take(r) {
     if (!isObj(r) || !Array.isArray(r.s)) return false;
-    x = { s: Object.fromEntries(r.s.filter((q) => Array.isArray(q) && is(q[0])).map((q) => [q[0], String(q[1] || "")])) };
+    x = { n: num(r.n, 999) || 21, s: Object.fromEntries(r.s.filter((q) => Array.isArray(q) && is(q[0])).map((q) => [q[0], String(q[1] || "")])) };
     if (Array.isArray(r.my) && r.my.length) {   // мои образы помнит бот: на новом телефоне или после сбоя они вернутся сами
       const m = mine(), l = r.my.filter((i) => is(i) && BY[i]), more = l.filter((i) => !m.m.includes(i)), back = l.filter(give);
       if (more.length) m.m = m.m.concat(more); if (more.length || back.length) { api.save(); if (back.length && !busy) { api.saveNow(); api.redraw(); api.toast(`🔨 ${back.length > 1 ? "Твои образы с аукциона" : `«${nm(back[0])}»`} в гардеробе`, 3500); } }
@@ -110,14 +110,16 @@
 
   // ---------- окна ----------
   const winOn = () => !!document.getElementById("auWin");
-  const tag = (e) => (owned(e.i) ? `<em class="me">Твой</em>` : waits(e.i) ? `<em class="wt">Ждём бота</em>` : sold(e.i) ? `<em class="no">Продано</em>` : `<em>1 экземпляр</em>`);
+  const tag = (e) => (owned(e.i) ? `<em class="me">Твой</em>` : waits(e.i) ? `<em class="wt">Ждём бота</em>` : sold(e.i) ? `<em class="no">Продано</em>` : e.w > 1 ? `<em class="nw">✨ Новый</em>` : `<em>1 экземпляр</em>`);
   function card(e, n) {
     const s = sold(e.i), who = s && !owned(e.i) ? `<small>Хозяйка: ${esc(x.s[e.i] || "секрет")}</small>` : `<small class="${e.c}">${money(e.p, e.c)}</small>`;
     return `<button class="au-c${s && !owned(e.i) ? " off" : ""}${e.p >= 10000 && e.c === "gl" ? " vip" : ""}" data-act="auLook" data-v="${e.i}"><span class="au-i"><i style="position:absolute;left:0;right:0;top:46%;font-style:normal;font-weight:700;font-size:12.5px;color:#8A6B8F">Загружаю…</i><img src="auc/a${e.k}.webp" alt="" style="position:relative"${n < 4 ? "" : ` loading="lazy"`} decoding="async" onerror="this.onerror=null;this.src+='?r=1'">${tag(e)}</span><b>${esc(e.n)}</b>${who}</button>`;
   }
+  // сначала новые лоты, потом остальные непроданные, в конце проданные
+  const order = () => { const f = lots().filter((e) => !sold(e.i)); return f.filter((e) => e.w > 1).concat(f.filter((e) => e.w < 2), lots().filter((e) => sold(e.i))); };
   function draw() {
     const el = document.getElementById("auBody"); if (!el || !x) return;
-    const l = LIST.filter((e) => !sold(e.i)).concat(LIST.filter((e) => sold(e.i))), h = `<div class="au-m">У тебя ${api.fmt(api.S().glitter)} 💎 и ${api.fmt(api.S().likes)} ❤️</div><div class="au-g">${l.map(card).join("")}</div>
+    const l = order(), h = `<div class="au-m">У тебя ${api.fmt(api.S().glitter)} 💎 и ${api.fmt(api.S().likes)} ❤️</div><div class="au-g">${l.map(card).join("")}</div>
       <ol class="sn-r"><li>Каждый образ существует <b>в одном экземпляре на всю игру</b>. Кто первый купил, тот и хозяйка. Второй раз его не купить никому.</li>
       <li>В образ входит всё, что на картинке: наряд, обувь, сумка, украшения и свой фон. Обувь, сумку и украшения можно менять на свои.</li>
       <li>Имя хозяйки видят все. Скрылась из топа — вместо имени будет «секрет».</li><li>Купленный образ лежит в гардеробе, в разделе «Аукцион». Он остаётся навсегда.</li><li>💎 и ❤️ за образ не возвращаются. Передарить или обменять его нельзя.</li></ol>`;
@@ -130,7 +132,7 @@
   }
   function look(i) {
     const e = BY[i]; if (!e) return; if (!x) return win();
-    const l = LIST.filter((q) => sold(q.i) === sold(i)), k = l.indexOf(e), go = (d) => l[(k + d + l.length) % l.length].i, r = rec(i), more = e.p - have(e.c), s = sold(i);
+    const l = order().filter((q) => sold(q.i) === sold(i)), k = l.indexOf(e), go = (d) => l[(k + d + l.length) % l.length].i, r = rec(i), more = e.p - have(e.c), s = sold(i);
     const act = owned(i) ? `<div class="sn-ok">Этот образ твой, такого больше ни у кого нет</div><button class="btn big gl" data-act="auWear" data-v="${i}">Надеть</button>`
       : waits(i) ? `<div class="sn-ok">Образ оплачен. Ждём ответ бота, это займёт минуту</div>`
       : s ? `<div class="sn-ok">Образ продан. Его хозяйка — <b>${esc(x.s[i] || "секрет")}</b></div>`
@@ -174,7 +176,7 @@
   // раздел «🔨 Аукцион» в гардеробе (game.js): есть у хозяек и у всех, пока не всё раскуплено. n — сколько образов уже в гардеробе
   const shelfOn = () => !!api && !!LIST.length && (!!(my().m || []).length || !x || left() > 0);
   const shelf = (n) => { const l = x ? left() : 0; return n && x && !l ? "" : `<div class="wr-empty au-w">${n ? "" : `<b>Здесь будут твои образы с аукциона</b><small>Каждый один на всю игру: кто первый купил, тот и хозяйка</small>`}<div class="wr-empty-b"><button class="btn mini gl" data-act="auc">🔨 Открыть аукцион</button></div>${l ? `<small>${n1(l)} ${lk(l)}</small>` : ""}</div>`; };
-  const ribbon = (w) => (w && is(w.dress) && rec(w.dress) ? `<div class="sn-ex au">🔨 «${esc(nm(w.dress))}» с аукциона, один на всю игру</div>` : "");   // в окне игрока из топа
+  const ribbon = (w) => w && /^xg\d{3}$/.test(w.dress) && rec(w.dress) ? `<div class="sn-ex au">👑 «${esc(rec(w.dress).name)}»: подарок Клавы самым красивым, один на всю игру</div>` : (w && is(w.dress) && rec(w.dress) ? `<div class="sn-ex au">🔨 «${esc(nm(w.dress))}» с аукциона, один на всю игру</div>` : "");   // в окне игрока из топа
   function act(a, v) {
     switch (a) {
       case "auc": win(); break;

@@ -1414,7 +1414,7 @@
     const au = P.querySelectorAll('.wr-it[data-au]').length;
     if (o) o.innerHTML = v === "outfits" ? outfitsHTML() : v === "auc" && AUC && AUC.shelf && !archiveView ? AUC.shelf(au) : "";
     if (g) {
-      for (const b of g.children) b.hidden = b.dataset.c === "more" ? v !== "all" : !(v === "all" || (v === "glow" ? !!b.dataset.y : v === "santa" ? !!b.dataset.sn : v === "auc" ? !!b.dataset.au : b.dataset.c === v));
+      for (const b of g.children) b.hidden = b.dataset.c === "more" ? v !== "all" : !(v === "all" || (v === "glow" ? !!b.dataset.y : v === "santa" ? !!b.dataset.sn : v === "auc" ? !!b.dataset.au : v === "kg" ? !!b.dataset.kg : b.dataset.c === v));
       g.hidden = v === "outfits" || (v === "auc" && !au) || !g.querySelector(".wr-it:not(.wr-more)");
     }
     if (e) e.hidden = v !== "all";
@@ -2818,7 +2818,7 @@
       if (g.i !== "gl" && !r) { toast("Закрой игру и открой снова, тогда подарок появится"); return; }
       got = { id: g.r, i: g.i, n: String(g.n || "Подруга").slice(0, 40), had: !!r && S.items.includes(r.id), gl: lim(g.g, 1e5), h: lim(g.h, 1e6) };
       if (got.had) got.h += r.price * 50;   // такая вещь уже есть — вместо неё ❤️
-      else if (r) for (const x of [r.id, r.bonus24].concat(r.santa ? r.parts || [] : [])) if (x && !S.items.includes(x)) S.items.push(x);   // образ «Тайного Санты» — вместе со своей короной
+      else if (r) { for (const x of [r.id, r.bonus24].concat(r.santa || r.kg ? r.parts || [] : [])) if (x && !S.items.includes(x)) S.items.push(x); if (r.kg && r.bg && !S.ownedScenes.includes(r.bg)) S.ownedScenes.push(r.bg); }   // образ «Тайного Санты» — вместе со своей короной
       S.glitter += got.gl; S.likes += got.h;
     } else return;
     if (!S.claimed.includes(id)) S.claimed.push(id);
@@ -4336,7 +4336,7 @@
       return `<div class="gf-sc">${KS.svg(KS.LIST.some((x) => x.id === T.scene) ? T.scene : "room", { still: true })}</div>${A.klavaSVG(optsOf(T, Object.assign({ full: !bust, mood: "happy" }, look && Array.isArray(look.tone) ? { hairTune: look.tone } : {})))}`;
     },
     share: (text, code) => { const url = `${BOT_APP}?startapp=${code}`; if (TG && TG.openTelegramLink) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + url); },
-    wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); wtab = "things"; goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
+    wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); wtab = "things"; if (/^xg/.test(id)) { archiveView = false; wcat = "kg"; syncNow(); } goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
   }, sharedApi));
   if (AUC) AUC.init(Object.assign({
     srv: srvCall, online: () => !!srvOn(), toast, fmt, spendLikes, refresh: () => AUC.paint(), scene: () => drawScene(true),

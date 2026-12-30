@@ -103,8 +103,14 @@ function layer(key,l,ctx){
 }
 // рука образа, если она нарисована на нём (длинные перчатки «Алой камелии»): её, а не голую кисть, кладём поверх вещи в руке
 const glove=r=>r?.key24==='d1_0'?layer('d1_0','b'):''
+// образы с 31.12 нарисованы со своими руками (fist: где пальцы, k — кожа, kh — кисть, слой a — линии пальцев): своя сумка и вещь в руке ложатся в эти пальцы
+let ownHand=false
+const hold=on=>{ownHand=!!on}
+const fingers=r=>{const e=lay20[r?.key24];return e?.p?.kh?P(e.p.kh,SKIN,'none',0)+layer(r.key24,'a'):''}
+const unbag=r=>layer(r?.key24,'z')+fingers(r)   // место, где была сумка образа: ткань или мех без следов ручки
 // пальцы поверх ручки сумки
 function grip(d,r){
+ if(ownHand)return ''
  const uid='kgl'+(++serial)
  return '<clipPath id="'+uid+'"><rect x="'+(342+262*d)+'" y="1612" width="100" height="108"/></clipPath><g clip-path="url(#'+uid+')">'+(glove(r)||B.armsSkin())+'</g>'
 }
@@ -127,6 +133,7 @@ function part(r,slot,W,ctx={}){
  if(slot==='ears')return layer(key,'e')
  if(slot==='neck')return layer(key,'n')
  if(slot!=='bag'||!e.g)return ''
+ if(e.p?.fist)return W.hand||W.hadHand?'':layer(key,'g')   // сумка уже в нарисованных пальцах; в этой руке своя вещь — сумку убираем
  const bag=layer(key,'g')+(e.d?grip(e.d,r):'')
  return e.d<0&&(W.hand||W.hadHand)?MIR(bag):bag // в этой руке своя вещь — сумка переходит в другую
 }
@@ -137,7 +144,8 @@ function art24(r,ctx){
  if(r.slot==='shoes')return layer(key,'f',ctx)
  if(r.slot==='bag')return layer(key,'g')+(e.d?grip(e.d):'')
  if(r.slot==='hacc')return '<g transform="translate(0 '+lift(key,ctx)+')">'+layer(key,'b')+'</g>'
- return (e.p?.k?P(e.p.k,SKIN,'none',0):'')+layer(key,'b')   // k — кожа, открытая на картинке не там, где у родной Клавы (запястье в кармане, живот)
+ return (e.p?.k?P(e.p.k,SKIN,'none',0):'')+(e.c&&!ctx.back?layer(key,'c'):'')+layer(key,'b')   // c — грудь и живот с картинки: видны только спереди и только на этом образе
+   // k — кожа, открытая на картинке не там, где у родной Клавы (запястье в кармане, живот)
 }
 function hair24(r){
  const front=c=>{
@@ -219,18 +227,21 @@ function catalog(BY,HAIR,DATA){
  }
  // «Аукцион» (30.12.2026): образы автора, каждый в одном экземпляре. В магазине и «Сиянии» их нет: покупают в окне «Аукцион» (auction.js), кому достался — помнит бот.
  // Данные — auction-looks.js; номера xa001… и короны xh… лежат в сохранениях и у бота: не менять, новые — только в конец
- for(const [n,e] of ((window.AUCTION_LOOKS||{}).list||[]).entries()){
-  const k=String(n+1).padStart(3,'0'),key='u'+k,more={auc:n+1,covers:['top','bottom','legs','coat','shoes','bag','hand','neck'],clip:e.clip,parts:[],broad:broad(e.lay)}
+ // Подарки от Клавы (31.12.2026): xg001…, тот же вид образов, но не продаются: хозяйку назначает бот (KG в worker.js)
+ for(const [n,e,own] of [...((window.AUCTION_LOOKS||{}).list||[]).entries()].concat(((window.KLAVA_GIFTS||{}).list||[]).map((e,n)=>[n,e,1]))){
+  const k=String(n+1).padStart(3,'0'),key=(own?'v':'u')+k,more={...(own?{kg:n+1}:{auc:n+1}),covers:['top','bottom','legs','coat','shoes','bag','hand','neck'],clip:e.clip,parts:[],broad:broad(e.lay)}
   lay20[key]=e.lay;e.lay.p=e
   if(e.card)card20[key]=e.card
-  if(e.bg)more.bg='au'+k
+  if(e.bg)more.bg=(own?'ag':'au')+k
+  if(e.fist)more.fist=e.fist
+  if(e.head)more.parts=[e.head]   // корона «Зимний лес» из «Сияния»: на картинке автора образ с ней
   if(e.t)more.img={parts:{},foot:e.t[0]}
   if(e.crown){
    uv24['cu'+k]=e.crown
    prize('xh'+k,'cu'+k,'Корона · '+e.n,'head','head',{auc:n+1})
    Object.assign(more,{royal:true,parts:['xh'+k]})
   }
-  prize('xa'+k,key,e.n,e.crown?'legend':'look','dress',more)
+  prize((own?'xg':'xa')+k,key,e.n,e.crown?'legend':'look','dress',more)
  }
  Object.assign(BY,all)
 }
@@ -391,7 +402,7 @@ function equip(s,r){
  if(r.royal)s.pick.acc={};else delete s.pick.acc.neck
  for(const id of r.parts){
   if(!s.items.includes(id))s.items.push(id)
-  s.wear[all[id].slot]=id
+  const it=all[id]||KlavaItems.byId(id);if(it)s.wear[it.slot]=id
  }
  if(r.coif){
   if(!s.ownedBeauty.includes('bHair:'+r.coif))s.ownedBeauty.push('bHair:'+r.coif)
@@ -401,8 +412,8 @@ function equip(s,r){
 }
 const old=KlavaScenes.svg
 // свои фоны образов «Аукциона»: не продаются, приходят вместе с образом (auc — в списке фонов видны только хозяйке)
-const aucBg=Object.fromEntries(((window.AUCTION_LOOKS||{}).list||[]).map((e,n)=>['au'+String(n+1).padStart(3,'0'),e]).filter(x=>x[1].bg))
-KlavaScenes.LIST.push(...scenes,...Object.entries(aucBg).map(([id,e])=>({id,name:e.n,desc:'Фон образа с аукциона',price:1,auc:true})))
+const aucBg=Object.fromEntries([['au',window.AUCTION_LOOKS],['ag',window.KLAVA_GIFTS]].flatMap(([p,L])=>((L||{}).list||[]).map((e,n)=>[p+String(n+1).padStart(3,'0'),e])).filter(x=>x[1].bg))
+KlavaScenes.LIST.push(...scenes,...Object.entries(aucBg).map(([id,e])=>({id,name:e.n,desc:id[1]==='g'?'Фон подарка от Клавы':'Фон образа с аукциона',price:1,auc:true})))
 KlavaScenes.svg=(key,opt)=>{
  if(aucBg[key])return '<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><image href="'+aucBg[key].bg+'" preserveAspectRatio="none" x="-1" y="-1" width="302" height="402"/></svg>'
  const i=scenes.findIndex(x=>x.id===key)
@@ -417,5 +428,5 @@ const remains=()=>{
  const minutes=Math.ceil((Date.UTC(2026,11,20,21)+(week()+1)*604800000-Date.now())/60000)
  return Math.floor(minutes/1440)+' д. '+Math.floor(minutes%1440/60)+' ч. '+minutes%60+' мин.'
 }
-return {part,glove,wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
+return {part,glove,fingers,unbag,hold,wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
 })()
