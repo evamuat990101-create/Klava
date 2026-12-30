@@ -2098,3 +2098,11 @@ body.gl-try .salon { visibility: hidden; }
 .au-one { width: min(52vw, 210px); margin: 6px auto 8px; border: 2.5px solid var(--dark); border-radius: 18px; overflow: hidden; aspect-ratio: 3 / 4; }
 .au-one img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sn-ex.au { color: #fff; background: linear-gradient(100deg, #7A2E8E, #C9791F); }
+
+/* Картинка наряда ещё не пришла (30.12.2026): раздетую Клаву не показываем. Класс kl-wait ставит и снимает klava.js, надпись появляется, если ждать дольше полсекунды */
+.kl-wait { overflow: visible !important; }
+.kl-wait > * { visibility: hidden; }
+.kl-wait > .kl-w { display: inline; visibility: visible; animation: klWait 1.5s ease-in-out .5s infinite both; }
+@keyframes klWait { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.kl-hint { position: absolute; left: 50%; bottom: 44px; z-index: 4; transform: translateX(-50%); padding: 6px 13px 7px; border: 2px solid var(--dark); border-radius: 999px; background: #fff; color: var(--dark); font-weight: 800; font-size: 13px; line-height: 1.1; white-space: nowrap; pointer-events: none; }
+.kl-hint[hidden] { display: none; }

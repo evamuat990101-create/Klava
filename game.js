@@ -720,8 +720,18 @@
   function klavaOpts(extra) { return optsOf(S, Object.assign({ mood }, extra || {})); }
   // Волосы из сериала и голливудская улыбка — картинки внутри рисунка, а новая картинка появляется не в тот же миг.
   // Поэтому новый рисунок сначала лежит невидимым поверх старого и сменяет его, когда картинки готовы: Клава не мигает.
-  let drawN = 0, klavaFull = null, klavaTab = null;   // в каком виде Клава нарисована сейчас (полный рост или по пояс) и на какой вкладке
+  // Наряд, которого ещё нет на телефоне, надеваем только когда пришли его картинки: до этого Клава стоит в прежнем (с 30.12)
+  let drawN = 0, waitKey = "", waitFrom = 0, hintT = 0, klavaFull = null, klavaTab = null;   // в каком виде Клава нарисована сейчас (полный рост или по пояс) и на какой вкладке
   const HIDE = { position: "absolute", top: "0", left: "50%", transform: "translateX(-50%)", opacity: "0", "pointer-events": "none" };
+  function dressHint(on) {   // «Наряд загружается…» — если ждём дольше полсекунды
+    let el = $("klHint");
+    if (!on) { clearTimeout(hintT); hintT = 0; if (el) el.hidden = true; return; }
+    if (hintT) return;
+    hintT = setTimeout(() => {
+      if (!el) { el = document.createElement("div"); el.id = "klHint"; el.className = "kl-hint"; el.textContent = "👗 Наряд загружается…"; document.querySelector(".stage").appendChild(el); }
+      el.hidden = false;
+    }, 500);
+  }
   function drawKlava(immediate=false) {
     const o0 = { expr, live: true, full: stageFull() }, cf = careFace();
     if (cf) {   // уход: спит — глаза закрыты и «Zz» (настроение не важно); грустит или устала — такое лицо вместо спокойного
@@ -732,14 +742,23 @@
     if (tab === "glow" && window.KlavaGlowShop) o = KlavaGlowShop.stage(o);   // «✨ Сияние»: в полный рост и примерка (вещь для головы — по пояс)
     const full = !!o.full; klavaTab = tab;
     if (full !== klavaFull) { klavaFull = full; document.querySelector(".stage").classList.toggle("full", full); }   // в полный рост — без значка титула (он закрыл бы ноги)
-    const box = $("klava"), html = A.klavaSVG(o), n = ++drawN;
-    if (immediate===true || !box.firstElementChild || !html.includes("<image")) { box.innerHTML = html; return; }
+    const box = $("klava"), html = A.klavaSVG(o), n = ++drawN, wait = A.picsWait ? A.picsWait(html) : null, old = box.firstElementChild;
+    if (!old || old.classList.contains("kl-wait") || !html.includes("<image") || (immediate===true && !wait)) { box.innerHTML = html; waitFrom = 0; dressHint(false); return; }
+    for (const c of [...box.children]) if (c !== old) c.remove();   // ждали другой наряд — он уже не нужен
     box.insertAdjacentHTML("beforeend", html);
     const svg = box.lastElementChild;
+    svg.classList.remove("kl-wait");
+    let cap = 300;
+    if (wait) {   // сколько ещё ждём: 20 секунд от нажатия, а не от последней перерисовки (Клава моргает и меняет лицо)
+      const key = Object.values(o.wear || {}).map((w) => (w && (w.id || w.kind)) || w).join(); if (!waitFrom || key !== waitKey) { waitKey = key; waitFrom = Date.now(); }
+      cap = Math.max(300, 20000 - (Date.now() - waitFrom));
+    } else waitFrom = 0;
+    dressHint(!!wait);
     for (const k in HIDE) svg.style.setProperty(k, HIDE[k]);
     const ready = [...svg.querySelectorAll("image")].map((im) => new Promise((ok) => { im.addEventListener("load", ok); im.addEventListener("error", ok); }));
-    Promise.race([Promise.all(ready), new Promise((ok) => setTimeout(ok, 300))]).then(() => {
+    Promise.race([Promise.all(ready.concat(wait || [])), new Promise((ok) => setTimeout(ok, cap))]).then(() => {
       if (n !== drawN) { svg.remove(); return; }
+      waitFrom = 0; dressHint(false); if (A.picsFix) A.picsFix(svg);
       for (const k in HIDE) svg.style.removeProperty(k);
       for (const c of [...box.children]) if (c !== svg) c.remove();
     });

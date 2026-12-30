@@ -342,14 +342,16 @@
   const HOME_IDLE = [["smile", 6], ["lookL", 3], ["lookR", 3], ["lookUp", 2], ["think", 2], ["shy", 2], ["dreamy", 2], ["wink", 1], ["laugh", 1]];
   function swap(box, html) {
     if (!box) return;
-    if (!box.firstElementChild || !html.includes("<image")) { box.innerHTML = html; return; }
+    const wait = A.picsWait ? A.picsWait(html) : null, old = box.firstElementChild;   // картинки наряда ещё в пути — Клава пока в прежнем (как в game.js)
+    if (!old || old.classList.contains("kl-wait") || !html.includes("<image")) { box.innerHTML = html; return; }
+    for (const c of [...box.children]) if (c !== old) c.remove();
     box.insertAdjacentHTML("beforeend", html);
-    const svg = box.lastElementChild; svg.style.cssText = "position:absolute;left:0;top:0;opacity:0";
+    const svg = box.lastElementChild, css = svg.getAttribute("style") || ""; svg.classList.remove("kl-wait"); svg.style.cssText = css + ";position:absolute;left:0;top:0;opacity:0";
     const n = (swap.n = (swap.n || 0) + 1);
     const ready = [...svg.querySelectorAll("image")].map((im) => new Promise((ok) => { im.addEventListener("load", ok); im.addEventListener("error", ok); }));
-    Promise.race([Promise.all(ready), new Promise((ok) => setTimeout(ok, 300))]).then(() => {
+    Promise.race([Promise.all(ready.concat(wait || [])), new Promise((ok) => setTimeout(ok, wait ? 20000 : 300))]).then(() => {
       if (n !== swap.n) { svg.remove(); return; }
-      svg.style.cssText = "";
+      svg.style.cssText = css; if (A.picsFix) A.picsFix(svg);
       for (const c of [...box.children]) if (c !== svg) c.remove();
     });
   }

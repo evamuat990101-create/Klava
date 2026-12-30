@@ -2128,9 +2128,56 @@
     const slow = !!(CR && CR.tired);
     if(wand24)g.push(wand24+handOver(W));
     const live = o.live ? ` class="kl-live${!slow && Math.random() < 0.3 ? " kl-2" : ""}${slow ? " kl-slow" : ""}" style="${W.dress?.key24&&(W.dress.royal||W.dress.broad)?"overflow:visible;":""}--bl:${(3.6 + Math.random() * 2.4).toFixed(2)}s;--bd:-${(Math.random() * 3).toFixed(2)}s"` : "";
-    return retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}${!live&&W.dress?.key24&&(W.dress.royal||W.dress.broad)?' style="overflow:visible"':""}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone);
+    return picMark(retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}${!live&&W.dress?.key24&&(W.dress.royal||W.dress.broad)?' style="overflow:visible"':""}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone), o.view || (full ? VIEW_FULL : VIEW));
   }
   const VIEW = "-110 -170 1004 1490";
+  // ---------- картинки нарядов, причёсок и корон ----------
+  // Картинка идёт до телефона от долей секунды до многих секунд, а тело Клавы рисуется сразу: без картинки она стояла бы раздетой.
+  // Поэтому рисунок, у которого пришли не все картинки, получает класс kl-wait: style.css прячет фигуру и пишет «Наряжаюсь…».
+  // Класс снимается сам, как только картинки на месте, не позже чем через 20 секунд (с 30.12.2026)
+  const PIC = { ok: new Set(), go: new Map(), bad: new Map(), re: new Set(), max: 20000 };
+  const picUrls = (s) => [...new Set([...s.matchAll(/<image\b[^>]*?\shref="([^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith("data:")))];
+  const picMiss = (u) => !PIC.ok.has(u) && !(PIC.bad.get(u) > Date.now() - 60000);   // не пришла после четырёх попыток — минуту её не ждём
+  function picLoad(u) {
+    let p = PIC.go.get(u);
+    if (!p) PIC.go.set(u, p = new Promise((ok) => {
+      const end = (good) => { PIC.go.delete(u); if (good) { PIC.ok.add(u); PIC.bad.delete(u); } else PIC.bad.set(u, Date.now()); ok(); picSweep(); };
+      const go = (k) => {
+        const m = new Image();
+        m.onload = () => { const f = () => end(true); if (m.decode) Promise.race([m.decode(), new Promise((r) => setTimeout(r, 1500))]).then(f, f); else f(); };
+        m.onerror = () => { PIC.re.add(u); if (k < 3) setTimeout(go, [700, 1800, 4000][k], k + 1); else end(false); };
+        m.src = u;
+      };
+      go(0);
+    }));
+    return p;
+  }
+  // промис, пока картинки этого рисунка в пути; всё на месте — null
+  function picsWait(html) { const l = picUrls(html).filter(picMiss); return l.length ? Promise.all(l.map(picLoad)) : null; }
+  // картинка пришла не с первой попытки — рисунок, который её не дождался, берёт её заново
+  function picsFix(svg) {
+    if (PIC.re.size) for (const im of svg.querySelectorAll("image")) { const u = im.getAttribute("href"); if (PIC.re.has(u) && PIC.ok.has(u)) { im.removeAttribute("href"); im.setAttribute("href", u); } }
+  }
+  function picMark(s, view) {
+    if (typeof Image === "undefined" || typeof document === "undefined") return s;
+    const miss = picUrls(s).filter(picMiss); if (!miss.length) return s;
+    miss.forEach(picLoad);
+    const [x, y, w, h] = view.split(/[\s,]+/).map(Number), f = Math.round(Math.min(w * 0.125, h * 0.06));
+    s = s.replace(/<\/svg>$/, `<g class="kl-w" display="none"><text x="${x + w / 2}" y="${Math.round(y + h * 0.55)}" text-anchor="middle" font-family="Mont, sans-serif" font-weight="900" font-size="${f}" fill="#E0245E" stroke="#FFFFFF" stroke-width="${Math.round(f * 0.22)}" stroke-linejoin="round" paint-order="stroke">Наряжаюсь…</text></g></svg>`);
+    return /^<svg [^>]*class="/.test(s) ? s.replace('class="', 'class="kl-wait ') : s.replace("<svg ", '<svg class="kl-wait" ');
+  }
+  const picW8 = typeof document === "undefined" ? [] : document.getElementsByClassName("kl-wait"), picSeen = new WeakMap();
+  function picSweep() {
+    for (const el of [...picW8]) {
+      let r = picSeen.get(el);
+      if (!r) picSeen.set(el, r = { t: Date.now(), u: [...el.querySelectorAll("image")].map((im) => im.getAttribute("href")) });
+      if (Date.now() - r.t > PIC.max || !r.u.some((u) => PIC.go.has(u))) { picsFix(el); el.classList.remove("kl-wait"); }
+    }
+  }
+  if (typeof document !== "undefined") {
+    if (window.MutationObserver) new MutationObserver(() => { if (picW8.length) picSweep(); }).observe(document.documentElement, { childList: true, subtree: true });
+    setInterval(() => { if (picW8.length) picSweep(); }, 500);
+  }
   const AURA_DEFS = `<defs><radialGradient id="aura"><stop offset="0" stop-color="#FFE9A8" stop-opacity="0.95"/><stop offset="0.6" stop-color="#FFD1EA" stop-opacity="0.5"/><stop offset="1" stop-color="#FFD1EA" stop-opacity="0"/></radialGradient></defs>`;
 
   // ---------------- Клава со спины (для поворота на 360°) ----------------
@@ -2365,7 +2412,7 @@
     group.innerHTML=shine({hairColor:color,hairStyle:group.dataset.glitter,hairTune:tuning});
     return true;
   }
-  window.KlavaArt = { liveDye, dyeGlow, backCap, backFill, klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
+  window.KlavaArt = { pics: PIC, picsWait, picsFix, liveDye, dyeGlow, backCap, backFill, klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
     // для вещей из сундуков (items.js): те же кисти и мерки тела
     h: { P, E, C, shade, sparkle, MIRROR: (x) => MIRROR(x), OL, SW, SKIN, SKIN_D, VIEW_FULL, gid: () => ++gid },
     SERIAL };
