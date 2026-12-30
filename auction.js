@@ -10,7 +10,7 @@
   const isObj = (o) => !!o && typeof o === "object" && !Array.isArray(o), num = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
-  const rec = (i) => (window.KlavaGlow && KlavaGlow.byId(i)) || null, nm = (i) => (BY[i] || {}).n || "Образ", lk = (n) => `${n} ${pl(n, "образ", "образа", "образов")}`;
+  const rec = (i) => (window.KlavaGlow && KlavaGlow.byId(i)) || null, nm = (i) => (BY[i] || {}).n || "Образ", lk = (n) => `${n} ${pl(n, "образ", "образа", "образов")}`, n1 = (n) => pl(n, "Остался", "Осталось", "Осталось");
   const cur = (c) => (c === "h" ? "❤️" : "💎"), money = (p, c) => `${api.fmt(p)} ${cur(c)}`, have = (c) => (c === "h" ? api.S().likes : api.S().glitter);
 
   // ---------- сохранение ----------
@@ -171,6 +171,9 @@
     api.wear(i);
   }
   const share = (i) => api.share(owned(i) ? `🔨 Я купила у Клавы «${nm(i)}» — такой образ один на всю игру! Загляни на аукцион, выбери себе свой` : "🔨 У Клавы аукцион: каждый образ — один на всю игру. Загляни, пока твой не купили");
+  // раздел «🔨 Аукцион» в гардеробе (game.js): есть у хозяек и у всех, пока не всё раскуплено. n — сколько образов уже в гардеробе
+  const shelfOn = () => !!api && !!LIST.length && (!!(my().m || []).length || !x || left() > 0);
+  const shelf = (n) => { const l = x ? left() : 0; return n && x && !l ? "" : `<div class="wr-empty au-w">${n ? "" : `<b>Здесь будут твои образы с аукциона</b><small>Каждый один на всю игру: кто первый купил, тот и хозяйка</small>`}<div class="wr-empty-b"><button class="btn mini gl" data-act="auc">🔨 Открыть аукцион</button></div>${l ? `<small>${n1(l)} ${lk(l)}</small>` : ""}</div>`; };
   const ribbon = (w) => (w && is(w.dress) && rec(w.dress) ? `<div class="sn-ex au">🔨 «${esc(nm(w.dress))}» с аукциона, один на всю игру</div>` : "");   // в окне игрока из топа
   function act(a, v) {
     switch (a) {
@@ -184,5 +187,5 @@
     }
     return true;
   }
-  window.KlavaAuction = { init: (o) => { api = o; }, fix, merge, tick, act, bar, paint, ribbon, is, LIST, prog: (s) => (isObj(s) && Array.isArray(s.m) ? s.m.length : 0) };
+  window.KlavaAuction = { init: (o) => { api = o; }, fix, merge, tick, act, bar, paint, ribbon, is, LIST, shelf, shelfOn, prog: (s) => (isObj(s) && Array.isArray(s.m) ? s.m.length : 0) };
 })();

@@ -1227,13 +1227,14 @@
     const haveArchive=S.items.some(id=>id!=="ynt204"&&retired(id));
     if(!haveArchive)archiveView=false;
     const list = WRU && KI ? WRU.mineOf(S.items.filter(id=>id!=="ynt204"&&retired(id)===archiveView)) : [], n = WRU ? WRU.countOf(list) : { all: 0 };
-    if (wcat !== "all" && wcat !== "outfits" && !n[wcat]) wcat = "all";
-    const cats = (WRU ? WRU.CATS : [["all", "✨", "Всё"], ["outfits", "🧥", "Наряды"]]).filter(([k]) => k === "all" || k === "outfits" || n[k]);
+    const aucTab = !archiveView && !!AUC && !!AUC.shelfOn && AUC.shelfOn(), shelf = (k) => (k === "auc" && aucTab ? AUC.shelf(n.auc || 0) : "");   // раздел «Аукцион» виден всем (с 30.12): у кого образов нет — там вход в аукцион
+    if (wcat !== "all" && wcat !== "outfits" && !n[wcat] && !(wcat === "auc" && aucTab)) wcat = "all";
+    const cats = (WRU ? WRU.CATS : [["all", "✨", "Всё"], ["outfits", "🧥", "Наряды"]]).filter(([k]) => k === "all" || k === "outfits" || n[k] || (k === "auc" && aucTab));
     let h = (haveArchive?`<button class="btn mini" style="margin:5px 0" data-act="wrArchive">${archiveView?"← К моим вещам":"Архив покупок · "+S.items.filter(retired).length}</button>`:"")+`<div class="wr-bar"><div class="wr-tools"><button class="btn mini" data-act="wrUndress">🧺 Раздеть</button>
         <button class="btn mini" data-act="wrRandom">🎲 Случайный</button><button class="btn mini wr-save" data-act="wrSave">💾 Сохранить<span> образ</span></button></div>
       <div class="wr-cats">${cats.map(([k, i, nm]) => `<button class="${wcat === k ? "on" : ""}" data-act="wrCat" data-v="${k}"><i>${i}</i>${nm}<small>${k === "outfits" ? OUTFITS.filter(outOwned).length : n[k] || ""}</small></button>`).join("")}</div></div>`;
     const more = archiveView?0:300 - (WRU ? WRU.chestGot(S.items) : 300);
-    h += `<div class="wr-grid wr-in" id="wrGrid"${wcat === "outfits" || !list.length ? " hidden" : ""}>`
+    h += `<div class="wr-grid wr-in" id="wrGrid"${wcat === "outfits" || !list.length || (wcat === "auc" && !n.auc) ? " hidden" : ""}>`
       + list.map((it) => WRU.tileHTML(it, wornId(it.id), 'data-act="wrItem"', "", !WRU.inCat(it, wcat))).join("")
       + (more > 0 ? `<button class="wr-it wr-more" data-act="wardrobe" data-v="chests" data-c="more"${wcat === "all" ? "" : " hidden"}><i>🎁</i><span>${WRU.moreText(more)}</span></button>` : "")
       + `</div>`;
@@ -1243,7 +1244,7 @@
         <div class="wr-empty-b">${WR ? `<button class="btn mini ready" data-act="wardrobe" data-v="chests">🎁 Сундуки</button>` : ""}${glow ? `<button class="btn mini gl" data-act="wrGlow">✨ Сияние</button>` : ""}</div>
         <small>Наряды из сериала — в разделе «🧥 Наряды»</small></div>`;
     }
-    return h + `<div id="wrOut">${wcat === "outfits" ? outfitsHTML() : ""}</div>`;
+    return h + `<div id="wrOut">${wcat === "outfits" ? outfitsHTML() : shelf(wcat)}</div>`;
   }
   // «🧥 Наряды» — 10 старых нарядов: открываются на вау или покупаются за 💎 (S.ownedOutfits); надет — когда сверху нет
   // верха или платья из сундука; цвет надетого — бесплатно (10 цветов)
@@ -1391,10 +1392,11 @@
     wcat = v; SND.sfx("click", { vol: 0.3 });
     const P = $("panel"), g = $("wrGrid"), e = $("wrEmpty"), o = $("wrOut");
     P.querySelectorAll(".wr-cats button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
-    if (o) o.innerHTML = v === "outfits" ? outfitsHTML() : "";
+    const au = P.querySelectorAll('.wr-it[data-au]').length;
+    if (o) o.innerHTML = v === "outfits" ? outfitsHTML() : v === "auc" && AUC && AUC.shelf && !archiveView ? AUC.shelf(au) : "";
     if (g) {
       for (const b of g.children) b.hidden = b.dataset.c === "more" ? v !== "all" : !(v === "all" || (v === "glow" ? !!b.dataset.y : v === "santa" ? !!b.dataset.sn : v === "auc" ? !!b.dataset.au : b.dataset.c === v));
-      g.hidden = v === "outfits" || !g.querySelector(".wr-it:not(.wr-more)");
+      g.hidden = v === "outfits" || (v === "auc" && !au) || !g.querySelector(".wr-it:not(.wr-more)");
     }
     if (e) e.hidden = v !== "all";
     // полоска разделов стоит сверху: если сетку прокрутили под неё — вернуться к началу раздела

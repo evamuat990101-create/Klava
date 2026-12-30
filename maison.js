@@ -197,6 +197,8 @@ function catalog(BY,HAIR,DATA){
  card20.ny1=['ny1',334,393,2,2,330,389,-486.3,803.3,1755,2065]
  uv24.cny1=['pny1',...uv24.c5.slice(1)]
  for(const n of [4,5])lay20['pny'+n]={s:'ny'+n,W:515,H:361,b:[2,2,511,357,-46.8,43.5,851.7,595]}
+ // рисунок шире кадра Клавы (−110…894): шлейф и накидку показываем целиком, без обрезки по бокам (с 30.12). Раньше так было только у образов с короной
+ const broad=e=>['r','b','h','g','n','f','e'].some(l=>e[l]&&(e[l][4]< -112||e[l][4]+e[l][6]>896))
  const prize=(id,key24,name,sec,slot,more)=>add({id,key24,name,sec,slot,maison:true,t:'y',tier:4,kind:'glow',price:0,i:0,cur:'glitter',hidden:true,ny:true,img:{parts:{}},...more})
  prize('ynyc1','cny1','Корона · Снежная королева','head','head')
  prize('yny1','ny1','Снежная королева','legend','dress',{royal:true,parts:['ynyc1'],bg:'m20sc6',covers:['top','bottom','legs','coat','shoes','bag','hand','neck']})
@@ -206,7 +208,7 @@ function catalog(BY,HAIR,DATA){
  // Данные — santa-looks.js; номера xs001… и короны xc… лежат в сохранениях: не менять, новые — только в конец
  for(const [n,e] of ((window.SANTA_LOOKS||{}).list||[]).entries()){
   if(!e.lay)continue;   // имя и уровень уже известны, картинка ещё рисуется
-  const k=String(n+1).padStart(3,'0'),key='x'+k,more={santa:n+1,covers:e.covers,clip:e.clip}
+  const k=String(n+1).padStart(3,'0'),key='x'+k,more={santa:n+1,covers:e.covers,clip:e.clip,broad:broad(e.lay)}
   lay20[key]=e.lay;card20[key]=e.card
   if(e.crown){
    uv24['cx'+k]=e.crown
@@ -218,7 +220,7 @@ function catalog(BY,HAIR,DATA){
  // «Аукцион» (30.12.2026): образы автора, каждый в одном экземпляре. В магазине и «Сиянии» их нет: покупают в окне «Аукцион» (auction.js), кому достался — помнит бот.
  // Данные — auction-looks.js; номера xa001… и короны xh… лежат в сохранениях и у бота: не менять, новые — только в конец
  for(const [n,e] of ((window.AUCTION_LOOKS||{}).list||[]).entries()){
-  const k=String(n+1).padStart(3,'0'),key='u'+k,more={auc:n+1,covers:['top','bottom','legs','coat','shoes','bag','hand','neck'],clip:e.clip,parts:[]}
+  const k=String(n+1).padStart(3,'0'),key='u'+k,more={auc:n+1,covers:['top','bottom','legs','coat','shoes','bag','hand','neck'],clip:e.clip,parts:[],broad:broad(e.lay)}
   lay20[key]=e.lay;e.lay.p=e
   if(e.card)card20[key]=e.card
   if(e.bg)more.bg='au'+k

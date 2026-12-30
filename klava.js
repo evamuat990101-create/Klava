@@ -2127,8 +2127,8 @@
     // live — главная Клава на экране: моргает сама, каждый раз в своём ритме (иногда дважды подряд); уставшая моргает медленно (и не дважды)
     const slow = !!(CR && CR.tired);
     if(wand24)g.push(wand24+handOver(W));
-    const live = o.live ? ` class="kl-live${!slow && Math.random() < 0.3 ? " kl-2" : ""}${slow ? " kl-slow" : ""}" style="${W.dress?.key24&&W.dress.royal?"overflow:visible;":""}--bl:${(3.6 + Math.random() * 2.4).toFixed(2)}s;--bd:-${(Math.random() * 3).toFixed(2)}s"` : "";
-    return retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}${!live&&W.dress?.key24&&W.dress.royal?' style="overflow:visible"':""}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone);
+    const live = o.live ? ` class="kl-live${!slow && Math.random() < 0.3 ? " kl-2" : ""}${slow ? " kl-slow" : ""}" style="${W.dress?.key24&&(W.dress.royal||W.dress.broad)?"overflow:visible;":""}--bl:${(3.6 + Math.random() * 2.4).toFixed(2)}s;--bd:-${(Math.random() * 3).toFixed(2)}s"` : "";
+    return retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}${!live&&W.dress?.key24&&(W.dress.royal||W.dress.broad)?' style="overflow:visible"':""}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone);
   }
   const VIEW = "-110 -170 1004 1490";
   const AURA_DEFS = `<defs><radialGradient id="aura"><stop offset="0" stop-color="#FFE9A8" stop-opacity="0.95"/><stop offset="0.6" stop-color="#FFD1EA" stop-opacity="0.5"/><stop offset="1" stop-color="#FFD1EA" stop-opacity="0"/></radialGradient></defs>`;

@@ -2042,6 +2042,7 @@
   // ---------------- бумажные фигурки ----------------
   let klava = null, kFront = null, kBack = null, kKey = "", kShadow = null, bouquet = null;
   const KH = 2.15, KW = KH * 1004 / 3110;   // картинка Клавы в полный рост: 1004 × 3110 (body.js)
+  const BROAD = 2600 / 1004;   // образ со шлейфом или накидкой шире кадра: картинка во столько раз шире, середина та же (с 30.12)
   const imgCache = {};
   async function dataUrl(src) {
     if (imgCache[src]) return imgCache[src];
@@ -2106,19 +2107,22 @@
       const geo = new T.PlaneGeometry(KW, KH); geo.translate(0, KH / 2, 0);
       const mat = paperMat(null);
       const pl = new T.Mesh(geo, mat); pl.rotation.x = -0.32; pl.name = "paper"; klava.add(pl);
+      const gw = new T.PlaneGeometry(KW * BROAD, KH); gw.translate(0, KH / 2, 0); pl.userData.geo = [geo, gw];
       kShadow = addShadow(scene, 0, 0, 0.55); kShadow.scale.set(1, 0.6, 1);
       bouquet = new T.Mesh(new T.PlaneGeometry(0.62, 0.78), paperMat(null));
       bouquet.geometry.translate(0, 0.39, 0); bouquet.position.set(0.32, 0.8, 0.12); bouquet.rotation.x = -0.32; bouquet.visible = false; klava.add(bouquet);
       klava.position.set(SPAWN.x, 0, SPAWN.z);
     }
-    const o = klavaOpts(), key = JSON.stringify(o);
+    const o = klavaOpts(), dr = (o.wear || {}).dress, wide = !!(dr && dr.key24 && (dr.royal || dr.broad)), tw = wide ? 1326 : 512;
+    if (wide) o.view = "-908 -190 2600 3110";
+    const key = JSON.stringify(o);
     if (key === kKey) return;
     kKey = key;
     const A = window.KlavaArt;
-    const [cf, cb] = await Promise.all([svgCanvas(A.klavaSVG(o), 512, 1586), svgCanvas(A.klavaBackSVG(o), 512, 1586)]);
+    const [cf, cb] = await Promise.all([svgCanvas(A.klavaSVG(o), tw, 1586), svgCanvas(A.klavaBackSVG(o), tw, 1586)]);
     if (kFront) kFront.dispose(); if (kBack) kBack.dispose();
     kFront = tex(cf); kBack = tex(cb);
-    const pl = klava.getObjectByName("paper"); pl.material.map = facing.back ? kBack : kFront; pl.material.needsUpdate = true;
+    const pl = klava.getObjectByName("paper"); pl.geometry = pl.userData.geo[wide ? 1 : 0]; pl.material.map = facing.back ? kBack : kFront; pl.material.needsUpdate = true;
   }
   function lookChanged() { if (built) makeKlava().catch((e) => console.warn("klava tex", e)); }
   // букет в руках: бумажный кулёк с цветами нужного сорта
