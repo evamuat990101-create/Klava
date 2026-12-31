@@ -1,0 +1,182 @@
+// chat.js — чат внутри игры (январь 2027). Один общий чат: имя, корона и титул — как в топе. Писать можно с 20% вау.
+// Проверяет и хранит сообщения бот (/chat в worker.js): ссылки, ники, телефоны и ругательства он не пропускает.
+// «Личные» — переписка вдвоём: начинается, только когда согласны оба; пожаловалась — автор видит последние 10 сообщений.
+// Что прочитано и кого игрок скрыл у себя, лежит только на телефоне (localStorage klava_chat), в сохранение игры не входит.
+(function () {
+  "use strict";
+  const LEN = 200, KEY = "klava_chat", QUICK = ["❤️", "😂", "🔥", "👑", "💎", "😍", "👏", "🎄"];
+  let api = null, on = false, open = false, me = null, off = false, online = 0, last = 0, L = [], at = 0, peekAt = 0, fails = 0, busy = false, sending = false, ans = null, fresh = 0, unread = 0;
+  let view = "all", dir = null, shut = 0, dm = 0, cur = null, D = [], dlast = 0;   // view: all — общий, dir — список личных, pm — переписка с cur; dm — сколько личного ждёт
+  const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x), $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let P = { seen: 0, mute: [], ok: 0 };   // seen — последнее прочитанное, mute — кого скрыли, ok — правила прочитаны
+  try { const x = JSON.parse(localStorage.getItem(KEY) || "{}"); if (isObj(x)) P = { seen: Number.isSafeInteger(x.seen) ? x.seen : 0, mute: (Array.isArray(x.mute) ? x.mute : []).filter((k) => /^[0-9a-f]{12}$/.test(k)).slice(-200), ok: x.ok ? 1 : 0 }; } catch (e) { }
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { } };
+  const srv = (o) => api.srv("/chat", o);
+  const uid = () => { let o = ""; const a = new Uint8Array(16); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => { a[i] = Math.random() * 256; }); for (const v of a) o += "0123456789abcdefghijklmnopqrstuvwxyz"[v % 36]; return o; };
+  const hm = (t) => new Date(t * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  const day = (t) => { const d = new Date(t * 1000), n = new Date(Date.now()), y = new Date(Date.now() - 864e5); return d.toDateString() === n.toDateString() ? "Сегодня" : d.toDateString() === y.toDateString() ? "Вчера" : d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }); };
+  const seenBy = (m) => !P.mute.includes(m.k) || m.me;
+
+  // ---------- бот ----------
+  function take(r) {
+    if (!isObj(r) || !Array.isArray(r.m)) return 0;
+    off = !!r.off; let n = 0; const have = new Set(L.map((m) => m.i));
+    for (const m of r.m) if (isObj(m) && Number.isSafeInteger(m.i) && typeof m.x === "string" && !have.has(m.i)) { L.push(m); last = Math.max(last, m.i); n++; if (!m.me && seenBy(m)) fresh++; }
+    const h = new Set((Array.isArray(r.h) ? r.h : [])), was = L.length; L = L.filter((m) => !h.has(m.i)).sort((a, b) => a.i - b.i).slice(-150);
+    if (r.p != null) dm = Math.max(0, +r.p || 0);
+    if (r.on) { on = true; online = Math.max(0, +r.n || 0); me = r.can ? { can: 1 } : { why: r.why || "", until: +r.until || 0, need: +r.need || 20 }; }
+    return n || (L.length !== was ? -1 : 0);
+  }
+  // ---------- личные ----------
+  async function loadDir() {
+    if (busy) return; busy = true; at = Date.now(); let r = null; try { r = await srv({ op: "p_dir" }); } catch (e) { } busy = false;
+    if (!isObj(r) || !Array.isArray(r.d)) { fails++; if (open) state(); return; } fails = 0; setDir(r); if (open && view === "dir") { state(); draw(); }
+  }
+  function setDir(r) { dir = r.d.filter((x) => isObj(x) && /^[0-9a-f]{12}$/.test(x.k)); shut = r.no ? 1 : 0; dm = dir.reduce((n, x) => n + (x.st === "in" ? 1 : +x.un || 0), 0); tabs(); }
+  async function loadPm(first) {
+    if (busy || !cur) return; busy = true; at = Date.now(); const k = cur.k; let r = null; try { r = await srv({ op: "p_new", k, a: first ? 0 : dlast }); } catch (e) { } busy = false;
+    if (!cur || cur.k !== k || view !== "pm") return; if (isObj(r) && (r.end || r.wait)) { api.toast(`Переписка с игроком ${cur.n} закончена`); return go("dir"); }
+    if (!isObj(r) || !Array.isArray(r.m)) { fails++; return state(); } fails = 0; const low = nearEnd(), n = takePm(r); state(); if (n || first) { draw(); if (first || low) down(); else jump(); }
+  }
+  function takePm(r) { const have = new Set(D.map((m) => m.i)); let n = 0; for (const m of r.m) if (isObj(m) && Number.isSafeInteger(m.i) && !have.has(m.i)) { D.push(m); dlast = Math.max(dlast, m.i); n++; if (!m.me) fresh++; } D = D.sort((a, b) => a.i - b.i).slice(-150); return n; }
+  function go(v, who) {   // сменить вкладку или открыть переписку
+    view = v; cur = v === "pm" ? who : null; D = []; dlast = 0; ans = null; fresh = 0; at = 0; const b = $("ctD"); if (b) b.hidden = true; $("ctF").dataset.w = ""; tabs(); state(); draw();
+    if (v === "all") { down(); load(!me); } else if (v === "dir") { list().scrollTop = 0; loadDir(); } else loadPm(true);
+  }
+  function tabs() {
+    const t = $("ctTb"); if (!t) return; t.innerHTML = view === "pm" ? `<button class="bk" data-act="ctTab" data-v="dir">←</button><button class="nm" data-act="ctPeer">${who(cur)}</button><button class="bk" data-act="ctPeer" aria-label="Действия">⋯</button>` : `<button class="${view === "all" ? "on" : ""}" data-act="ctTab" data-v="all">Общий</button><button class="${view === "dir" ? "on" : ""}" data-act="ctTab" data-v="dir">Личные${dm ? `<i>${dm > 99 ? "99+" : dm}</i>` : ""}</button>`;
+    t.classList.toggle("pm", view === "pm"); if (view === "pm") api.fit(t);
+  }
+  const who = (m) => { const t = api.tier(m.s); return t ? `<span class="ct-w tg tg-${t.id}">${api.crown(t, m)}${api.frame(m.n)}</span>` : `<b class="ct-p">${esc(m.n)}</b>`; };
+  function dirHTML() {
+    if (!dir) return `<div class="ct-0">Загружаю…</div>`;
+    const inn = dir.filter((x) => x.st === "in"), rest = dir.filter((x) => x.st !== "in");
+    return `${inn.map((x) => `<div class="ct-as"><div>${who(x)}</div><p>хочет с тобой переписываться</p><div class="ct-2"><button class="btn" data-act="ctNo" data-v="${x.k}">Отказаться</button><button class="btn gl" data-act="ctYes" data-v="${x.k}">Согласиться</button></div></div>`).join("")}${rest.map((x) => `<button class="ct-dg" data-act="ctPm" data-v="${x.k}"><span>${who(x)}<small>${x.st === "out" ? "Приглашение отправлено, ждём ответа" : x.x ? `${x.me ? "Ты: " : ""}${esc(x.x)}` : "Можно писать"}</small></span><em>${x.st === "out" ? "" : hm(x.t)}</em>${x.un ? `<i>${x.un > 99 ? "99+" : x.un}</i>` : ""}</button>`).join("")}${dir.length ? "" : `<div class="ct-0"><b>Личных переписок нет</b>Нажми на сообщение игрока в общем чате или открой его Клаву в топе и выбери «Написать лично»</div>`}`;
+  }
+  async function askPm(k, n, s) {
+    let r = null; try { r = await srv({ op: "p_ask", k }); } catch (e) { }
+    if (!isObj(r)) return api.toast("Нет связи. Попробуй ещё раз"); api.closeModal();
+    if (r.ok && r.st === 1) { if (!open) show(); return go("pm", { k, n, s }); }
+    api.toast(r.ok ? `Приглашение отправлено. ${n} ответит — и можно переписываться` : r.shut ? `${n}: сейчас не принимает личные сообщения` : r.lim ? "На сегодня хватит: пять приглашений в день" : r.gone ? "Этого игрока сейчас не найти" : r.why === "pm" ? `Звать в личные можно с ${r.need}% вау и через ${r.days} дня после начала игры` : r.why === "wow" ? `Писать можно с ${r.need}% вау` : r.why === "ban" ? "Писать в чат ты сейчас не можешь" : r.off ? "Чат сейчас закрыт" : "Не получилось. Попробуй ещё раз", 4500);
+    if (open && view === "dir") loadDir();
+  }
+  async function one2(op, k, then) { let r = null; try { r = await srv({ op, k }); } catch (e) { } if (!isObj(r)) return api.toast("Нет связи. Попробуй ещё раз"); then(r); }
+
+  async function load(first) {
+    if (busy) return; busy = true; at = Date.now(); let r = null;
+    try { r = await srv(first ? { op: "list", a: 0 } : { op: "new", a: last }); } catch (e) { }
+    busy = false;
+    if (!isObj(r) || !Array.isArray(r.m)) { fails++; if (open) state(); return; }
+    fails = 0; const low = nearEnd(), n = take(r); if (!open) return; tabs(); if (view !== "all") return;
+    state(); if (n || first) { draw(); if (first || low) down(); else jump(); }
+  }
+  // чат закрыт: раз в три минуты узнать, сколько нового, — цифра на кнопке
+  async function peek() {
+    peekAt = Date.now(); let r = null; try { r = await srv({ op: "new", a: P.seen }); } catch (e) { }
+    if (!isObj(r) || !Array.isArray(r.m)) return; on = true;
+    unread = r.m.filter((m) => !m.me && seenBy(m)).length; dm = Math.max(0, +r.p || 0); paint();
+  }
+  function tick() {
+    if (!api || api.frozen() || !api.synced() || !api.online() || document.hidden) return;
+    if (open) { if (Date.now() - at > (fails ? 12e3 : view === "dir" ? 7000 : 4500)) { if (view === "all") load(!me); else if (view === "dir") loadDir(); else loadPm(false); } } else if (Date.now() - peekAt > 18e4) peek();
+  }
+
+  // ---------- кнопка на сцене ----------
+  function paint() { const b = $("chatBtn"); if (!b) return; b.hidden = !on; const n = $("chatN"); const q = unread + dm; n.hidden = !q; n.textContent = q > 59 ? "60+" : q; n.classList.toggle("pm", dm > 0); }
+
+  // ---------- окно ----------
+  const box = () => $("chat"), list = () => $("ctL");
+  const nearEnd = () => { const l = list(); return !l || l.scrollHeight - l.scrollTop - l.clientHeight < 90; };
+  function down() { const l = list(); if (!l) return; l.scrollTop = l.scrollHeight; fresh = 0; jump(); read(); }
+  function jump() { const b = $("ctD"); if (!b) return; if (nearEnd()) { fresh = 0; read(); } b.hidden = !fresh; b.textContent = `↓ Новые: ${fresh}`; }
+  function read() { if (view !== "all") return paint(); if (last > P.seen) { P.seen = last; keep(); } unread = 0; paint(); }
+  function one(m, prev) {
+    const head = !prev || prev.k !== m.k || m.t - prev.t > 300 || day(prev.t) !== day(m.t), t = api.tier(m.s), name = who(m);
+    const ttl = t && t.id === "empress" ? `<em class="ct-t">${esc(t.title)}</em>` : "";
+    return `${!prev || day(prev.t) !== day(m.t) ? `<div class="ct-day">${day(m.t)}</div>` : ""}<div class="ct-m${m.me ? " me" : ""}${t ? " s-" + t.id : ""}${head ? "" : " more"}">${head && !m.me && view === "all" ? `<div class="ct-n">${name}${ttl}</div>` : ""}<button class="ct-b" data-act="ctMsg" data-v="${m.i}">${Array.isArray(m.q) ? `<span class="ct-q"><b>${esc(m.q[0])}</b>${esc(m.q[1])}</span>` : ""}<span class="ct-x">${esc(m.x)}</span><small>${hm(m.t)}</small></button></div>`;
+  }
+  function draw() {
+    const l = list(); if (!l) return; const top = l.scrollTop; l.classList.toggle("dir", view === "dir"); if (view === "dir") { l.innerHTML = dirHTML(); l.scrollTop = top; return api.fit(l); }
+    const V = view === "pm" ? D : L.filter(seenBy);
+    l.innerHTML = V.length ? V.map((m, i) => one(m, V[i - 1])).join("") : view === "pm" ? `<div class="ct-0"><b>Переписка открыта</b>Её видите только вы двое. Телефон, адрес и пароли не отправляй никому</div>` : `<div class="ct-0"><b>Здесь пока тихо</b>Напиши первой: поздоровайся или похвастайся новым образом</div>`;
+    l.scrollTop = top; api.fit(l);
+  }
+  function state() {   // строка под списком: писать можно или почему нельзя
+    const f = $("ctF"); if (!f) return; $("ctN").textContent = fails > 1 ? "нет связи…" : online > 1 ? `в игре ${online}` : "";
+    if (view === "dir") { const h = `dir${shut}`; if (f.dataset.w !== h) { f.dataset.w = h; f.innerHTML = `<label class="ct-no ct-sw"><input type="checkbox" ${shut ? "" : "checked"} data-act="ctShut"> Меня можно приглашать в личные</label>`; } return; }
+    const w = !me ? "Загружаю…" : off ? "Чат сейчас закрыт. Почитать можно, писать пока нельзя" : me.why === "ban" ? (me.until ? `Писать в чат ты сможешь ${new Date(me.until * 1000).toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}` : "Писать в чат ты больше не можешь: были жалобы") : me.why === "wow" ? `Писать можно с ${me.need}% вау. У твоей Клавы ${api.wow()}%, читать можно уже сейчас` : "";
+    const key = view + ":" + w; if (f.dataset.w === key) return; f.dataset.w = key;
+    f.innerHTML = w ? `<div class="ct-no">${esc(w)}</div>` : `<div class="ct-e">${QUICK.map((e) => `<button data-act="ctEmo" data-v="${e}">${e}</button>`).join("")}</div><div class="ct-re" id="ctRe" hidden></div><div class="ct-i"><textarea id="ctT" rows="1" maxlength="${LEN}" placeholder="Сообщение…"></textarea><button id="ctS" data-act="ctSay" aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M3.4 20.6 22 12 3.4 3.4 3.4 10.1 16 12 3.4 13.9Z" fill="currentColor"/></svg></button></div>`;
+    reply();
+  }
+  function reply() { const r = $("ctRe"); if (!r) return; r.hidden = !ans; r.innerHTML = ans ? `<span><b>Ответ: ${esc(ans.n)}</b>${esc(ans.x.slice(0, 70))}</span><button data-act="ctNoRe" aria-label="Не отвечать">✕</button>` : ""; }
+  function size() { const b = box(), v = window.visualViewport; if (!b || b.hidden || !v) return; b.style.height = Math.round(v.height) + "px"; b.style.top = Math.round(v.offsetTop) + "px"; }   // над клавиатурой
+  function show() {
+    if (!api.online()) return api.toast("Чат открывается в игре через бота");
+    let b = box();
+    if (!b) {
+      b = document.createElement("div"); b.id = "chat"; b.className = "ct";
+      b.innerHTML = `<div class="ct-h"><b>💬 Чат</b><span id="ctN"></span><button data-act="ctRules" aria-label="Правила">📜</button><button data-act="ctClose" aria-label="Закрыть">✕</button></div><div class="ct-tb" id="ctTb"></div><div class="ct-l" id="ctL"></div><button class="ct-d" id="ctD" data-act="ctDown" hidden></button><div class="ct-f" id="ctF"></div>`;
+      document.body.appendChild(b); list().addEventListener("scroll", () => { if (nearEnd() && fresh) jump(); }, { passive: true });
+      b.addEventListener("input", (e) => { if (e.target.id === "ctT") grow(e.target); }); b.addEventListener("keydown", (e) => { if (e.target.id === "ctT" && e.key === "Enter" && !e.shiftKey && matchMedia("(hover:hover)").matches) { e.preventDefault(); say(); } });
+      if (window.visualViewport) { visualViewport.addEventListener("resize", () => { const n = nearEnd(); size(); if (n) down(); }); visualViewport.addEventListener("scroll", size); }
+    }
+    open = true; b.hidden = false; document.body.classList.add("ct-on"); api.sfx("click"); size(); go("all"); if (me) load(true); if (!P.ok) rules();
+  }
+  function hide() { open = false; ans = null; const b = box(); if (b) b.hidden = true; document.body.classList.remove("ct-on"); peekAt = Date.now(); read(); }
+  const grow = (t) => { t.style.height = "auto"; t.style.height = Math.min(104, t.scrollHeight) + "px"; };
+  function rules() {
+    api.modal(`<div class="ct-ru"><div class="big-t">ПРАВИЛА ЧАТА</div><ol><li>Здесь добрые. Не обижай других.</li><li>Не пиши телефон, адрес, школу и пароли. Никому, даже если просят.</li><li>Ссылки, ники и реклама запрещены.</li><li>Не выпрашивай алмазы и подарки.</li><li>Личная переписка — только если согласны оба. Пожалуешься — автор игры увидит последние 10 сообщений.</li></ol><div class="fine">Кто нарушает, тот больше не пишет в чат. Увидела плохое — нажми на сообщение, потом «Пожаловаться». Твоё имя видят все: оно такое же, как в топе.</div>${P.mute.length ? `<button class="btn" data-act="ctUnmute">Показать скрытых: ${P.mute.length}</button>` : ""}<button class="btn big" data-act="ctOk">Понятно</button></div>`);
+  }
+  function menu(i) {
+    if (view === "pm") return; const m = L.find((y) => y.i === +i); if (!m) return; const can = me && me.can && !off;
+    api.modal(`<div class="ct-me"><div class="ct-mn">${esc(m.n)}</div><div class="ct-mx">${esc(m.x)}</div>${can ? `<button class="btn big" data-act="ctRe" data-v="${m.i}">💬 Ответить</button>` : ""}${m.me ? "" : `<button class="btn big gl" data-act="ctLook" data-v="${m.i}">👀 Посмотреть Клаву</button>${can ? `<button class="btn big tl-gift" data-act="ctAsk" data-v="${m.k}">💌 Написать лично</button>` : ""}<div class="ct-2"><button class="btn" data-act="ctRep" data-v="${m.i}">🚩 Пожаловаться</button><button class="btn" data-act="ctMute" data-v="${m.i}">🙈 Скрыть</button></div>`}<button class="btn link" data-act="close">Закрыть</button></div>`);
+  }
+  async function say() {
+    const t = $("ctT"), b = $("ctS"); if (!t || sending) return; const x = t.value.trim(); if (!x) return t.focus(); if (!P.ok) return rules();
+    sending = true; b.disabled = true; const pm = view === "pm" && cur ? cur.k : "", o = pm ? { op: "p_say", k: pm, u: uid(), a: dlast, x } : { op: "say", u: uid(), a: last, x, ...(ans ? { r: ans.i } : {}) }; let r = null;
+    for (let k = 0; k < 2 && !isObj(r); k++) { if (k) await new Promise((q) => setTimeout(q, 900)); try { r = await srv(o); } catch (e) { } }   // тем же номером: второго сообщения не будет
+    sending = false; b.disabled = false;
+    if (!isObj(r)) return api.toast("Сообщение не ушло. Проверь интернет и попробуй ещё раз");
+    if (pm && (!cur || cur.k !== pm)) return; if (r.end || r.wait) { api.toast("Эта переписка закончена"); return go("dir"); }
+    if (r.ok && pm) { t.value = ""; grow(t); takePm(r); draw(); down(); api.sfx("pop"); return; }
+    if (r.ok) { t.value = ""; grow(t); ans = null; reply(); take(r); draw(); down(); api.sfx("pop"); return; }
+    if (r.txt) return api.toast("В чате нельзя ссылки, ники, номера и ругательства. Поправь текст", 4000);
+    if (r.slow) return api.toast("Не так быстро! Подожди пару секунд"); if (r.dup) return api.toast("Ты это уже написала");
+    if (r.off) { off = true; return state(); } if (r.why) { me = { why: r.why, until: +r.until || 0, need: +r.need || 20 }; state(); }
+  }
+  function act(a, v) {
+    const m = L.find((y) => y.i === +v), g = dir && dir.find((y) => y.k === v);
+    switch (a) {
+      case "ctTab": go(v === "dir" ? "dir" : "all"); break;
+      case "ctAsk": { const y = L.find((q) => q.k === v) || api.row(v); if (y) askPm(v, y.n, y.s); break; }
+      case "ctPm": if (g && g.st === 1) go("pm", { k: g.k, n: g.n, s: g.s }); else if (g) api.modal(`<div class="ct-me"><div class="ct-mn">${esc(g.n)}</div><div class="sub">Приглашение отправлено. Ждём ответа</div><button class="btn" data-act="ctNo" data-v="${g.k}">Отменить приглашение</button><button class="btn link" data-act="close">Закрыть</button></div>`); break;
+      case "ctYes": if (g) one2("p_yes", v, () => { go("pm", { k: g.k, n: g.n, s: g.s }); }); break;
+      case "ctNo": one2("p_end", v, () => { api.closeModal(); go("dir"); }); break;
+      case "ctShut": srv({ op: "p_set", no: shut ? 0 : 1 }).then((r) => { if (isObj(r) && Array.isArray(r.d)) { setDir(r); api.toast(shut ? "Теперь тебя нельзя пригласить в личные" : "Приглашения снова приходят"); } $("ctF").dataset.w = ""; state(); }, () => { api.toast("Нет связи. Попробуй ещё раз"); $("ctF").dataset.w = ""; state(); }); break;
+      case "ctPeer": if (cur) api.modal(`<div class="ct-me"><div class="ct-mn">${esc(cur.n)}</div><button class="btn big gl" data-act="ctPl">👀 Посмотреть Клаву</button><div class="ct-2"><button class="btn" data-act="ctPr">🚩 Пожаловаться</button><button class="btn" data-act="ctPe">🚪 Закончить</button></div><div class="fine">Пожалуешься — автор игры увидит последние 10 сообщений, а переписка закончится.</div><button class="btn link" data-act="close">Закрыть</button></div>`); break;
+      case "ctPl": if (cur) api.look({ k: cur.k, n: cur.n, s: cur.s }); break;
+      case "ctPe": if (cur) one2("p_end", cur.k, () => { api.closeModal(); go("dir"); api.toast("Переписка закончена"); }); break;
+      case "ctPr": if (cur) one2("p_rep", cur.k, () => { api.closeModal(); go("dir"); api.toast("Спасибо! Автор игры посмотрит переписку", 4000); }); break;
+      case "chat": show(); break;
+      case "ctClose": hide(); break;
+      case "ctDown": down(); break;
+      case "ctRules": rules(); break;
+      case "ctOk": P.ok = 1; keep(); api.closeModal(); break;
+      case "ctUnmute": P.mute = []; keep(); api.closeModal(); draw(); down(); break;
+      case "ctEmo": { const t = $("ctT"); if (!t || t.value.length >= LEN - 2) break; const s = t.selectionStart == null ? t.value.length : t.selectionStart; t.value = t.value.slice(0, s) + v + t.value.slice(t.selectionEnd == null ? s : t.selectionEnd); t.selectionStart = t.selectionEnd = s + v.length; grow(t); break; }
+      case "ctSay": say(); break;
+      case "ctMsg": menu(v); break;
+      case "ctRe": if (m) { ans = m; api.closeModal(); reply(); const t = $("ctT"); if (t) t.focus(); } break;
+      case "ctNoRe": ans = null; reply(); break;
+      case "ctLook": if (m) api.look({ k: m.k, n: m.n, s: m.s }); break;
+      case "ctMute": if (m) { P.mute = P.mute.filter((k) => k !== m.k).concat(m.k).slice(-200); keep(); api.closeModal(); draw(); down(); api.toast(`${m.n}: сообщения скрыты только у тебя. Вернуть можно в правилах 📜`, 4000); } break;
+      case "ctRep": if (m) { api.closeModal(); srv({ op: "rep", m: m.i }).then((r) => api.toast(r ? "Спасибо! Автор игры посмотрит сообщение" : "Нет связи. Попробуй ещё раз"), () => api.toast("Нет связи. Попробуй ещё раз")); } break;
+      default: return false;
+    }
+    return true;
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && open) at = 0; });
+  window.KlavaChat = { init: (o) => { api = o; }, tick, act, isOpen: () => open, ready: () => on && !off, hide, paint };
+})();

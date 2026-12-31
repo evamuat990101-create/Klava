@@ -15,6 +15,7 @@
   const KF = window.KlavaFlowers;   // «Цветочный»: 3D-остров с Клавиной цветочной лавкой (flowers.js, three.js грузится при первом входе)
   const GFT = window.KlavaGifts;    // подарки: вещь подруге или игроку из топа и «Хочу в подарок» (gifts.js, с 26.12.2026)
   const HOL = window.KlavaSeason;   // «Каникулы Клавы»: дела дня и награды сезона (season.js, с 31.12.2026)
+  const CHT = window.KlavaChat;     // чат внутри игры (chat.js, с января 2027)
   const AUC = window.KlavaAuction;  // «Аукцион»: образы в одном экземпляре, кто первый купил — того и образ (auction.js, с 30.12.2026)
   const SAN = window.KlavaSanta;    // «Тайный Санта»: билеты по 100 💎, образы в одном экземпляре (santa.js, 28.12.2026–1.01.2027)
   const STO = window.KlavaStories;   // «История Клавы»: серии с выбором (stories.js, с 25.12)
@@ -2349,7 +2350,7 @@
   const topPlace = (i) => (i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1);
   // ★-игрок: корона его ступени (вырезана из образца №11) с местом на значке (1–3 — медаль),
   // имя — в рамке-«пилюле» с украшением на конце (сердечко · золотое сердечко · крыло). Имя целиком, без «…» — fitNames
-  const topCrown = (i, t, cls, row) => `<span class="${cls}">${t.id==="empress"?EMP.img():t.id==="diamond"?Maison.crown("",row.me?S.m20stone:row.stone):`<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}${i===0?'<b class="m20lead">ТОП 1</b>':`<i class="${i < 3 ? "md" : ""}">${topPlace(i)}</i>`}</span>`;
+  const topCrown = (i, t, cls, row) => `<span class="${cls}">${t.id==="empress"?EMP.img():t.id==="diamond"?Maison.crown("",row.me?S.m20stone:row.stone):`<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}${i<0?"":i===0?'<b class="m20lead">ТОП 1</b>':`<i class="${i < 3 ? "md" : ""}">${topPlace(i)}</i>`}</span>`;
   const topFrame = (name, you) => `<span class="tg-nf"><span class="tg-nm">${esc(name)}</span>${you ? `<em class="tg-you">ты</em>` : ""}</span>`;
   // строка топа; demo — демо-топ в ?test (в строках без ★ — номер, как раньше; имя «Ты» уже своё). Без ★ — точно как раньше
   function topRow(r, i, demo) {
@@ -2459,6 +2460,12 @@
     else if (!c || c.err || Date.now() - c.at > 60000) fetchLook(k);
     drawLook();
   }
+  // Клава игрока из чата: то же окно, что из топа. Место показываем, только если игрок есть в загруженном топе
+  function lookFromChat(r) {
+    const T = topData && topData.top ? topData.top : [], x = T.find((y) => y.k === r.k);
+    lookList = [Object.assign({ w: 0, l: 0 }, x, { k: r.k, n: r.n, s: r.s, me: 0, chat: 1, rank: x ? T.filter((y) => sameLeague(y, x.s)).indexOf(x) : -1 })];
+    openLook(r.k);
+  }
   function fetchLook(k) {
     if (!k || lookBusy === k || !TG || !TG.initData) return;
     lookBusy = k;
@@ -2503,7 +2510,9 @@
       foot = c.gone ? "" : c.liked
         ? `<div class="tl-like on">💖 Тебе нравится · ${fmt(likes)}</div>`
         : `<button class="btn big tl-like" data-act="lookLike" ${c.look ? "" : "disabled"}>💖 Нравится · ${fmt(likes)}</button>`;
+      const pmBtn = c.look && CHT && CHT.ready() ? `<button class="btn tl-pm" data-act="ctAsk" data-v="${esc(r.k)}">💌 Написать лично</button>` : "";
       if (c.look && GFT && GFT.ready()) foot = `<div class="tl-two">${foot}<button class="btn big tl-gift" data-act="lookGift">🎁 Подарить${c.g ? ` · ${fmt(c.g)}` : ""}</button></div>`;
+      foot += pmBtn;
     }
     const arr = n > 1 && list[(i + n - 1) % n].k && list[(i + 1) % n].k
       ? `<button class="tl-arr l" data-act="lookGo" data-v="${esc(list[(i + n - 1) % n].k)}" aria-label="Предыдущий игрок">‹</button>`
@@ -2513,14 +2522,14 @@
     if (sheet && sig === lookSig && sheet.querySelector(".tl-foot")) { sheet.querySelector(".tl-foot").innerHTML = foot; return; }   // та же Клава — только кнопка
     lookSig = sig;
     const t = GLOW_TIERS[glowTier(sc)];   // ★-игрок: большая корона, имя в рамке и название ступени
-    const rank = list.slice(0,i).filter(x=>sameLeague(x,r.s)).length;
+    const rank = r.chat ? r.rank : list.slice(0,i).filter(x=>sameLeague(x,r.s)).length;
     if(sc>=20&&!r.me){const head=lookCache.get(r.k)?.look?.wear?.head; if(/^ym20queen[0-4]$/.test(head))r.stone=Number(head.slice(-1))}
     const emp = !!t && t.id === "empress";
     const head = emp
-      ? `<div class="te-top"><img src="${EMP.WINGS}" alt="" draggable="false">${rank === 0 ? '<b class="m20lead">ТОП 1</b>' : `<i>${topPlace(rank)}</i>`}</div><div class="tl-h tg tg-empress"><span class="tg-nw">${topFrame(r.n, r.me)}</span></div><div class="te-ttl"><span class="emp-gold">${EMP.TITLE}</span></div>`
+      ? `<div class="te-top"><img src="${EMP.WINGS}" alt="" draggable="false">${rank < 0 ? "" : rank === 0 ? '<b class="m20lead">ТОП 1</b>' : `<i>${topPlace(rank)}</i>`}</div><div class="tl-h tg tg-empress"><span class="tg-nw">${topFrame(r.n, r.me)}</span></div><div class="te-ttl"><span class="emp-gold">${EMP.TITLE}</span></div>`
       : t
       ? `<div class="tl-h tg tg-${t.id}">${topCrown(rank, t, "tl-cr",r)}<span class="tg-nw">${topFrame(r.n, r.me)}</span></div>`
-      : `<div class="tl-h"><span class="tl-n">${topPlace(rank)}</span><b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>`;
+      : `<div class="tl-h">${rank < 0 ? "" : `<span class="tl-n">${topPlace(rank)}</span>`}<b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>`;
     const html = `<div class="tl${emp ? " tl-emp" : ""}">
       ${head}${SAN ? SAN.ribbon(r.me ? S.wear : (c.look || {}).wear) : ""}${AUC ? AUC.ribbon(r.me ? S.wear : (c.look || {}).wear) : ""}
       <div class="tl-sub">${emp ? `★${sc} · ${t.name}` : sc ? `★${sc} · ${starTitle(sc)}` : `вау ${+r.w || 0}%`}${t && !emp ? ` <span class="tl-tier tg-${t.id}">${t.name}</span>` : ""}</div>
@@ -3958,6 +3967,7 @@
   function act(a, v, el) {
     if (a === "glCard" && HOL && v !== triedId) { triedId = v; HOL.ev("t"); }   // примерила ещё одну вещь
     if (a.slice(0, 2) === "gl" && window.KlavaGlowShop && KlavaGlowShop.act(a, v, el)) return;   // «✨ Сияние» (glow.js)
+    if ((a === "chat" || /^ct[A-Z]/.test(a)) && CHT && CHT.act(a, v)) return;   // чат (chat.js)
     if (/^gf[A-Z]/.test(a) && GFT && GFT.act(a, v)) return;            // подарки (gifts.js)
     if ((a === "auc" || /^au[A-Z]/.test(a)) && AUC && AUC.act(a, v)) return;   // «Аукцион» (auction.js)
     if ((a === "santa" || /^sn[A-Z]/.test(a)) && SAN && SAN.act(a, v)) return;   // «Тайный Санта» (santa.js)
@@ -4015,7 +4025,7 @@
         break;
       }
       case "needGl": shop(+v); break;
-      case "lookGift": { const r = lookList.find((x) => x.k === lookK), c = lookCache.get(lookK); if (GFT && r && c && c.look) GFT.fromTop({ k: r.k, n: r.n, look: c.look }); break; }
+      case "lookGift": { const r = lookList.find((x) => x.k === lookK), c = lookCache.get(lookK); if (GFT && r && c && c.look && CHT && CHT.isOpen()) CHT.hide(); if (GFT && r && c && c.look) GFT.fromTop({ k: r.k, n: r.n, look: c.look }); break; }
       case "hairStyle": if (el.classList.contains("locked")) return toast("Откроется на этом уровне волос"); S.pick.hairStyle = v; S.pick.bHair = ""; redraw(); break;
       case "hairColor": {
         if (window.KlavaGlow?.byId(S.pick.bHair)?.sec === "hair") return toast("Палитра в разделе «Сияние → Волосы»");
@@ -4251,6 +4261,7 @@
     crownTick(); newsTick();
     kitTick();
     if (GFT) try { GFT.tick(); } catch (e) { console.error(e); }
+    if (CHT) try { CHT.tick(); } catch (e) { console.error(e); }
     if (SAN) try { SAN.tick(); } catch (e) { console.error(e); }
     if (AUC) try { AUC.tick(); } catch (e) { console.error(e); }
     if (HOL) try { HOL.tick(); } catch (e) { console.error(e); }
@@ -4357,6 +4368,11 @@
     },
     share: (text, code) => { const url = `${BOT_APP}?startapp=${code}`; if (TG && TG.openTelegramLink) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + url); },
     wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); wtab = "things"; if (/^xg/.test(id)) { archiveView = false; wcat = "kg"; syncNow(); } goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
+  }, sharedApi));
+  if (CHT) CHT.init(Object.assign({
+    srv: srvCall, online: () => !!srvOn(), toast, fit: fitNames, look: lookFromChat, row: (k) => lookList.find((x) => x.k === k) || null,
+    tier: (s) => { const t = GLOW_TIERS[glowTier(s)]; return t ? { id: t.id, title: starTitle(s) } : null; }, frame: (n) => topFrame(n, false),
+    crown: (t, m) => `<span class="ct-c">${t.id === "empress" ? EMP.img() : t.id === "diamond" ? Maison.crown("", 0) : `<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}</span>`,
   }, sharedApi));
   if (AUC) AUC.init(Object.assign({
     srv: srvCall, online: () => !!srvOn(), toast, fmt, spendLikes, refresh: () => AUC.paint(), scene: () => drawScene(true),
