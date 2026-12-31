@@ -35,3 +35,13 @@
 .ct-as{margin-bottom:10px;padding:12px;border-radius:18px;background:linear-gradient(120deg,#FFE3F1,#EFE2FF);border:2px solid var(--pink2);text-align:center}.ct-as p{margin:5px 0 2px;font-weight:600;font-size:14px}.ct-as .ct-w{justify-content:center}
 .ct-sw{display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer}.ct-sw input{width:20px;height:20px;accent-color:var(--pink)}
 .btn.tl-pm{width:100%;margin-top:8px}.ct-me .fine{margin-top:8px}
+
+/* висит, пока не прочитано: «3 новых» на кнопке и последнее сообщение над ней */
+.scene-btn.chat.new{width:auto;border-radius:20px;padding:0 11px 0 8px;display:flex;align-items:center;gap:5px;background:var(--pink);color:#fff;animation:ctHey 3s ease-in-out infinite}.scene-btn.chat.new[hidden]{display:none}
+.scene-btn.chat.new b{position:static;min-width:0;height:auto;padding:0;border:0;border-radius:0;background:none;font:800 13.5px/1 "Fira",sans-serif;white-space:nowrap}
+.scene-btn.chat.new.pm{background:#7A2BD6}
+@keyframes ctHey{0%,72%,100%{transform:none}77%{transform:rotate(-4deg)}82%{transform:rotate(4deg)}87%{transform:rotate(-3deg)}92%{transform:rotate(2deg)}}
+.ct-pop{position:absolute;right:54px;bottom:41px;z-index:3;display:block;max-width:min(186px,50%);padding:6px 11px 7px;box-sizing:border-box;border:2.5px solid var(--dark);border-radius:15px 5px 15px 15px;background:#fff;color:var(--ink);text-align:left;font:500 13.5px/1.25 "Fira",sans-serif;box-shadow:0 3px 0 var(--dark);cursor:pointer;animation:up .22s ease}.ct-pop[hidden]{display:none}
+.ct-pop b{display:block;color:var(--pink);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-pop span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+@media(max-width:340px){.ct-pop{bottom:37px;font-size:12.5px}.ct-pop span{-webkit-line-clamp:1}}
+@media(prefers-reduced-motion:reduce){.scene-btn.chat.new{animation:none}}

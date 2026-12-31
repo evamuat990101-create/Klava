@@ -7,6 +7,7 @@
   const LEN = 200, KEY = "klava_chat", QUICK = ["❤️", "😂", "🔥", "👑", "💎", "😍", "👏", "🎄"];
   let api = null, on = false, open = false, me = null, off = false, online = 0, last = 0, L = [], at = 0, peekAt = 0, fails = 0, busy = false, sending = false, ans = null, fresh = 0, unread = 0;
   let view = "all", dir = null, shut = 0, dm = 0, cur = null, D = [], dlast = 0;   // view: all — общий, dir — список личных, pm — переписка с cur; dm — сколько личного ждёт
+  let U = [], ulast = 0, popAt = 0, popT = 0;   // U — непрочитанное из общего чата, пока он закрыт; popAt — когда последний раз показали сообщение над кнопкой
   const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x), $ = (id) => document.getElementById(id);
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let P = { seen: 0, mute: [], ok: 0 };   // seen — последнее прочитанное, mute — кого скрыли, ok — правила прочитаны
@@ -71,26 +72,37 @@
     fails = 0; const low = nearEnd(), n = take(r); if (!open) return; tabs(); if (view !== "all") return;
     state(); if (n || first) { draw(); if (first || low) down(); else jump(); }
   }
-  // чат закрыт: раз в три минуты узнать, сколько нового, — цифра на кнопке
+  // чат закрыт: раз в 45 секунд узнать, сколько нового, — висящая плашка на кнопке (кто чат ещё не открывал — раз в две минуты)
   async function peek() {
-    peekAt = Date.now(); let r = null; try { r = await srv({ op: "new", a: P.seen }); } catch (e) { }
-    if (!isObj(r) || !Array.isArray(r.m)) return; on = true;
-    unread = r.m.filter((m) => !m.me && seenBy(m)).length; dm = Math.max(0, +r.p || 0); paint();
+    peekAt = Date.now(); const from = Math.max(P.seen, ulast); let r = null; try { r = await srv({ op: "new", a: from }); } catch (e) { }
+    if (open || !isObj(r) || !Array.isArray(r.m)) return; on = true; const hid = new Set(Array.isArray(r.h) ? r.h : []), was = dm, add = [];
+    for (const m of r.m) if (isObj(m) && Number.isSafeInteger(m.i) && m.i > from && typeof m.x === "string") { ulast = Math.max(ulast, m.i); if (!m.me) add.push(m); }
+    U = U.concat(add).filter((m) => m.i > P.seen && !hid.has(m.i)).slice(-150); unread = U.filter(seenBy).length; dm = Math.max(0, +r.p || 0); paint();
+    const m = add.filter((x) => seenBy(x) && !hid.has(x.i)).pop(); if (dm > was) pop("💌 Личные", "Для тебя там новое"); else if (m && P.ok) pop(m.n, m.x);
+  }
+  function pop(h, x) {   // последнее сообщение на несколько секунд, не чаще раза в полторы минуты
+    const b = $("chatBtn"), o = $("modal"); if (!b || open || Date.now() - popAt < 9e4 || (o && !o.hidden)) return; popAt = Date.now();
+    let e = $("ctPop"); if (!e) { e = document.createElement("button"); e.id = "ctPop"; e.className = "ct-pop"; e.dataset.act = "chat"; b.after(e); }
+    e.innerHTML = `<b>${esc(h)}</b><span>${esc(x)}</span>`; e.hidden = false; clearTimeout(popT); popT = setTimeout(() => { e.hidden = true; }, 8000);
   }
   function tick() {
     if (!api || api.frozen() || !api.synced() || !api.online() || document.hidden) return;
-    if (open) { if (Date.now() - at > (fails ? 12e3 : view === "dir" ? 7000 : 4500)) { if (view === "all") load(!me); else if (view === "dir") loadDir(); else loadPm(false); } } else if (Date.now() - peekAt > 18e4) peek();
+    if (open) { if (Date.now() - at > (fails ? 12e3 : view === "dir" ? 7000 : 4500)) { if (view === "all") load(!me); else if (view === "dir") loadDir(); else loadPm(false); } } else if (Date.now() - peekAt > (P.ok ? 45e3 : 12e4)) peek();
   }
 
   // ---------- кнопка на сцене ----------
-  function paint() { const b = $("chatBtn"); if (!b) return; b.hidden = !on; const n = $("chatN"); const q = unread + dm; n.hidden = !q; n.textContent = q > 59 ? "60+" : q; n.classList.toggle("pm", dm > 0); }
+  function paint() {
+    const b = $("chatBtn"); if (!b) return; b.hidden = !on; const n = $("chatN"), q = unread + dm; n.hidden = !q; b.classList.toggle("new", q > 0); b.classList.toggle("pm", dm > 0);
+    n.textContent = dm ? (dm > 1 ? `Личные: ${dm > 59 ? "60+" : dm}` : "Личное") : unread > 59 ? "60+ новых" : `${unread} ${unread % 10 === 1 && unread % 100 !== 11 ? "новое" : "новых"}`;
+    b.setAttribute("aria-label", q ? `Чат, непрочитанных: ${q}` : "Чат"); if (!q) { const e = $("ctPop"); if (e) e.hidden = true; }
+  }
 
   // ---------- окно ----------
   const box = () => $("chat"), list = () => $("ctL");
   const nearEnd = () => { const l = list(); return !l || l.scrollHeight - l.scrollTop - l.clientHeight < 90; };
   function down() { const l = list(); if (!l) return; l.scrollTop = l.scrollHeight; fresh = 0; jump(); read(); }
   function jump() { const b = $("ctD"); if (!b) return; if (nearEnd()) { fresh = 0; read(); } b.hidden = !fresh; b.textContent = `↓ Новые: ${fresh}`; }
-  function read() { if (view !== "all") return paint(); if (last > P.seen) { P.seen = last; keep(); } unread = 0; paint(); }
+  function read() { if (view !== "all") return paint(); if (last > P.seen) { P.seen = last; keep(); } unread = 0; U = []; paint(); }
   function one(m, prev) {
     const head = !prev || prev.k !== m.k || m.t - prev.t > 300 || day(prev.t) !== day(m.t), t = api.tier(m.s), name = who(m);
     const ttl = t && t.id === "empress" ? `<em class="ct-t">${esc(t.title)}</em>` : "";
@@ -122,7 +134,7 @@
       b.addEventListener("input", (e) => { if (e.target.id === "ctT") grow(e.target); }); b.addEventListener("keydown", (e) => { if (e.target.id === "ctT" && e.key === "Enter" && !e.shiftKey && matchMedia("(hover:hover)").matches) { e.preventDefault(); say(); } });
       if (window.visualViewport) { visualViewport.addEventListener("resize", () => { const n = nearEnd(); size(); if (n) down(); }); visualViewport.addEventListener("scroll", size); }
     }
-    open = true; b.hidden = false; document.body.classList.add("ct-on"); api.sfx("click"); size(); go("all"); if (me) load(true); if (!P.ok) rules();
+    open = true; b.hidden = false; document.body.classList.add("ct-on"); api.sfx("click"); { const e = $("ctPop"); if (e) e.hidden = true; } size(); if (dm && P.ok) go("dir"); else { go("all"); if (me) load(true); } if (!P.ok) rules();   // ждёт личное — сразу «Личные»
   }
   function hide() { open = false; ans = null; const b = box(); if (b) b.hidden = true; document.body.classList.remove("ct-on"); peekAt = Date.now(); read(); }
   const grow = (t) => { t.style.height = "auto"; t.style.height = Math.min(104, t.scrollHeight) + "px"; };
