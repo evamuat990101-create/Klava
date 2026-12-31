@@ -94,7 +94,7 @@ function draw24(key,ctx={},thumb=false){
 function layer(key,l,ctx){
  const e=lay20[key]
  if(!e?.[l])return ''
- let skin=l==='f'&&e.k?P(e.k[0],ctx?.foot||SKIN,'none',0)+P(e.k[1],'none',undefined,8):''
+ let skin=l==='f'&&e.k?P(e.k[0],ctx?.foot||SKIN,'none',0)+P(e.k[1],'none',undefined,8)+(e.k[2]?P(e.k[2],'#3A2730','none',0):''):''
  if(skin&&ctx?.pants){ // поверх брюк кожа видна только ниже штанины
   const uid='kgl'+(++serial)
   skin='<clipPath id="'+uid+'"><rect x="0" y="2700" width="784" height="300"/></clipPath><g clip-path="url(#'+uid+')">'+skin+'</g>'
@@ -122,7 +122,7 @@ const hose=(key,e)=>{
 }
 const sole=(e,ctx)=>{
  const i=e.p?.i;if(!i)return ''
- return [[283.5,354],[430,500.5]].slice(i[2]).map(([a,b])=>{const m=(a+b)/2,l='M'+a+' 2690L'+(m-i[1])+' '+i[0],q=(m+i[1])+' '+i[0];return P(l+'H'+(m+i[1])+'L'+b+' 2690Z',ctx?.foot||SKIN,'none',0)+P(l+'M'+b+' 2690L'+q,'none',undefined,9)}).join('')
+ return (i[3]?[[284,352],[432,500]]:[[283.5,354],[430,500.5]]).slice(i[2]).map(([a,b])=>{const m=(a+b)/2,l='M'+a+' 2690L'+(m-i[1])+' '+i[0],q=(m+i[1])+' '+i[0];return P(l+'H'+(m+i[1])+'L'+b+' 2690Z',ctx?.foot||SKIN,'none',0)+P(l+'M'+b+' 2690L'+q,'none',undefined,9)}).join('')
 }
 // обувь, сумка и украшение на шее, нарисованные на образе: только пока на этом месте нет своей вещи
 function part(r,slot,W,ctx={}){
@@ -132,8 +132,8 @@ function part(r,slot,W,ctx={}){
  if(slot==='legs')return hose(key,e)
  if(slot==='ears')return layer(key,'e')
  if(slot==='neck')return layer(key,'n')
- if(slot!=='bag'||!e.g)return ''
- if(e.p?.fist)return W.hand||W.hadHand?'':layer(key,'g')   // сумка уже в нарисованных пальцах; в этой руке своя вещь — сумку убираем
+ if(slot!=='bag'||!(e.g||e.q))return ''
+ if(e.p?.fist)return (e.q&&!ctx.own?layer(key,'q'):'')+(W.hand||W.hadHand?'':layer(key,'g'))   // сумка уже в нарисованных пальцах; в этой руке своя вещь — сумку убираем
  const bag=layer(key,'g')+(e.d?grip(e.d,r):'')
  return e.d<0&&(W.hand||W.hadHand)?MIR(bag):bag // в этой руке своя вещь — сумка переходит в другую
 }
@@ -144,7 +144,7 @@ function art24(r,ctx){
  if(r.slot==='shoes')return layer(key,'f',ctx)
  if(r.slot==='bag')return layer(key,'g')+(e.d?grip(e.d):'')
  if(r.slot==='hacc')return '<g transform="translate(0 '+lift(key,ctx)+')">'+layer(key,'b')+'</g>'
- return (e.p?.k?P(e.p.k,SKIN,'none',0):'')+(e.c&&!ctx.back?layer(key,'c'):'')+layer(key,'b')   // c — грудь и живот с картинки: видны только спереди и только на этом образе
+ return (e.p?.k?P(e.p.k,SKIN,'none',0):'')+(e.c&&!ctx.back?layer(key,'c'):'')+layer(key,'b')+(e.t&&ctx.back?layer(key,'t'):'')   // c — грудь и живот с картинки: видны только спереди и только на этом образе
    // k — кожа, открытая на картинке не там, где у родной Клавы (запястье в кармане, живот)
 }
 function hair24(r){
@@ -248,6 +248,12 @@ function catalog(BY,HAIR,DATA){
    const [x,y,w]=[212,-292,360] // место короны на голове
    uv24.cemp1=['emp',0,0,560,703,560,703,x,y,w,w*703/560]
    prize(Empire.CROWN_ID,'cemp1','Корона Императрицы','head','head',{tier:5,emp:1})
+   for(const e of (window.EMPIRE_LOOKS||{}).list||[]){
+    const k=String(e.no).padStart(3,'0'),key='q'+k
+    lay20[key]=e.lay;e.lay.p=e
+    if(e.card)card20[key]=e.card
+    prize('ye'+k,key,e.n,'look','dress',{tier:5,emp:e.no,ny:false,hidden:false,price:e.p,cur:e.c==='h'?'likes':'glitter',covers:['top','bottom','legs','coat','shoes','bag','hand','neck'],clip:e.clip,parts:e.head?[e.head]:[],broad:broad(e.lay),bg:'em'+k,...(e.fist?{fist:e.fist}:{}),...(e.hb?{hb:e.hb}:{}),...(e.fist2?{fist2:e.fist2}:{}),...(e.ft?{ft:e.ft}:{}),...(e.br?{br:e.br}:{}),...(e.tp?{tp:e.tp}:{}),...(e.t?{img:{parts:{},foot:e.t[0]}}:{})})
+   }
   }
  Object.assign(BY,all)
 }
@@ -419,8 +425,8 @@ function equip(s,r){
 }
 const old=KlavaScenes.svg
 // свои фоны образов «Аукциона»: не продаются, приходят вместе с образом (auc — в списке фонов видны только хозяйке)
-const aucBg=Object.fromEntries([['au',window.AUCTION_LOOKS],['ag',window.KLAVA_GIFTS]].flatMap(([p,L])=>((L||{}).list||[]).map((e,n)=>[p+String(n+1).padStart(3,'0'),e])).filter(x=>x[1].bg))
-KlavaScenes.LIST.push(...scenes,...Object.entries(aucBg).map(([id,e])=>({id,name:e.n,desc:id[1]==='g'?'Фон подарка от Клавы':'Фон образа с аукциона',price:1,auc:true})))
+const aucBg=Object.fromEntries([['au',window.AUCTION_LOOKS],['ag',window.KLAVA_GIFTS],['em',window.EMPIRE_LOOKS]].flatMap(([p,L])=>((L||{}).list||[]).map((e,n)=>[p+String(e.no||n+1).padStart(3,'0'),e])).filter(x=>x[1].bg))
+KlavaScenes.LIST.push(...scenes,...Object.entries(aucBg).map(([id,e])=>({id,name:e.n,desc:id[0]==='e'?'Фон образа «30+ · IMPERIAL»':id[1]==='g'?'Фон подарка от Клавы':'Фон образа с аукциона',price:1,auc:true})))
 KlavaScenes.svg=(key,opt)=>{
  if(aucBg[key])return '<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><image href="'+aucBg[key].bg+'" preserveAspectRatio="none" x="-1" y="-1" width="302" height="402"/></svg>'
  const i=scenes.findIndex(x=>x.id===key)
@@ -435,5 +441,5 @@ const remains=()=>{
  const minutes=Math.ceil((Date.UTC(2026,11,20,21)+(week()+1)*604800000-Date.now())/60000)
  return Math.floor(minutes/1440)+' д. '+Math.floor(minutes%1440/60)+' ч. '+minutes%60+' мин.'
 }
-return {empire,part,glove,fingers,unbag,hold,wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
+return {empire,part,glove,fingers,unbag,hold,over:r=>layer(r?.key24,'m'),ahead:r=>layer(r?.key24,'t'),wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
 })()

@@ -3595,8 +3595,8 @@
     const enough = have >= o.cost;
     const pic = (x) => typeof x === "string" ? x : A.klavaSVG(x);
     modal(`<div class="pv"><div class="pv-t">${o.title}</div>
-      <div class="pv-k"><div class="pv-c"><div class="pv-l">Сейчас</div>${pic(o.before)}</div><div class="pv-a">→</div>
-        <div class="pv-c after"><div class="pv-l">После покупки</div>${pic(o.after)}</div></div>
+      ${o.show ? `<div class="pv-one">${KS.svg(o.show, { still: true })}<div>${pic(o.after)}</div></div>` : `<div class="pv-k"><div class="pv-c"><div class="pv-l">Сейчас</div>${pic(o.before)}</div><div class="pv-a">→</div>
+        <div class="pv-c after"><div class="pv-l">После покупки</div>${pic(o.after)}</div></div>`}
       <ul class="pv-list">${o.lines.filter(Boolean).map((l) => `<li>${l}</li>`).join("")}</ul>
       <div class="pv-price">Цена: <b>${fmt(o.cost)} ${sym}</b> ${L ? "" : `<span>(${rub(o.cost)})</span>`}<br>
         ${enough ? `У тебя ${fmt(have)} ${sym} → останется <b>${fmt(have - o.cost)} ${sym}</b>` : `У тебя ${fmt(have)} ${sym} — не хватает <b>${fmt(o.cost - have)} ${sym}</b>`}</div>
