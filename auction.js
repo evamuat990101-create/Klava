@@ -1,6 +1,7 @@
 // auction.js — «Аукцион» (30.12.2026): образы автора, каждый в одном экземпляре на всю игру. Кто первый купил, тот и хозяйка: второй раз образ купить нельзя.
 // Цена твёрдая, в 💎 или ❤️ (auction-looks.js). Списывает её игра, а кому достался образ, решает бот (/auction в worker.js): одна строка на образ.
 // Оплатила, а образ успели купить раньше — всё возвращается. Ответ потерялся — игра спросит ещё раз тем же номером, второй раз не спишет.
+// Подарить образ (с 31.12.2026): платит дарящая, дальше — обычный подарок (gifts.js). Умеет ли это бот, он говорит сам (g в ответе); без этого кнопки нет.
 // S.auc = { q — оплаченные покупки, о которых бот ещё не ответил: { u — номер, i — образ, p — сколько списано, c — чем: gl или h, t }, x — номера покупок, с которыми всё решено, m — мои образы }
 (function () {
   "use strict";
@@ -58,7 +59,7 @@
   }
   function take(r) {
     if (!isObj(r) || !Array.isArray(r.s)) return false;
-    x = { n: num(r.n, 999) || 21, s: Object.fromEntries(r.s.filter((q) => Array.isArray(q) && is(q[0])).map((q) => [q[0], String(q[1] || "")])) };
+    x = { n: num(r.n, 999) || 21, g: r.g === 1, s: Object.fromEntries(r.s.filter((q) => Array.isArray(q) && is(q[0])).map((q) => [q[0], String(q[1] || "")])) };
     if (Array.isArray(r.my) && r.my.length) {   // мои образы помнит бот: на новом телефоне или после сбоя они вернутся сами
       const m = mine(), l = r.my.filter((i) => is(i) && BY[i]), more = l.filter((i) => !m.m.includes(i)), back = l.filter(give);
       if (more.length) m.m = m.m.concat(more); if (more.length || back.length) { api.save(); if (back.length && !busy) { api.saveNow(); api.redraw(); api.toast(`🔨 ${back.length > 1 ? "Твои образы с аукциона" : `«${nm(back[0])}»`} в гардеробе`, 3500); } }
@@ -108,6 +109,13 @@
   const load = (i, ms) => (here(i) ? Promise.resolve(true) : Promise.race([Promise.all(files(i).filter((u) => !got.has(u)).map(one)).then((r) => r.every(Boolean)), new Promise((ok) => setTimeout(() => ok(false), ms))]));
   const cover = (e) => { const f = "position:absolute;left:0;top:0;width:100%;height:100%;"; return `<img src="auc/a${e.k}.webp" alt="" style="${f}object-fit:cover;filter:blur(14px) brightness(.8);transform:scale(1.15)"><img src="auc/a${e.k}.webp" alt="" style="${f}object-fit:contain"><small style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);white-space:nowrap;padding:6px 12px;border-radius:999px;background:rgba(42,30,44,.86);color:#fff;font-weight:700;font-size:12.5px;line-height:1.1">Примеряю на твою Клаву…</small>`; };
 
+  // ---------- подарки ----------
+  const GF = () => (window.KlavaGifts && KlavaGifts.lotMenu ? KlavaGifts : null), gifts = () => !!(api && x && x.g && GF() && GF().ready() && left());
+  const giftTo = () => { const t = gifts() ? GF().mode() : null; return t && !t.w ? t : null; };
+  // образ, который подарили: он уже мой — вместе с короной и фоном (game.js, applyGift)
+  const got_ = (i) => { if (!BY[i]) return; give(i); const m = mine(); if (!m.m.includes(i)) m.m.push(i); };
+  const lot = (i) => (BY[i] ? { p: BY[i].p, c: BY[i].c === "h" ? "h" : "gl", n: BY[i].n, free: !!x && !sold(i) && !waits(i), on: gifts() } : null);
+
   // ---------- окна ----------
   const winOn = () => !!document.getElementById("auWin");
   const tag = (e) => (owned(e.i) ? `<em class="me">Твой</em>` : waits(e.i) ? `<em class="wt">Ждём бота</em>` : sold(e.i) ? `<em class="no">Продано</em>` : e.w > 1 ? `<em class="nw">✨ Новый</em>` : `<em>1 экземпляр</em>`);
@@ -122,11 +130,11 @@
     const l = order(), h = `<div class="au-m">У тебя ${api.fmt(api.S().glitter)} 💎 и ${api.fmt(api.S().likes)} ❤️</div><div class="au-g">${l.map(card).join("")}</div>
       <ol class="sn-r"><li>Каждый образ существует <b>в одном экземпляре на всю игру</b>. Кто первый купил, тот и хозяйка. Второй раз его не купить никому.</li>
       <li>В образ входит всё, что на картинке: наряд, обувь, сумка, украшения и свой фон. Обувь, сумку и украшения можно менять на свои.</li>
-      <li>Имя хозяйки видят все. Скрылась из топа — вместо имени будет «секрет».</li><li>Купленный образ лежит в гардеробе, в разделе «Аукцион». Он остаётся навсегда.</li><li>💎 и ❤️ за образ не возвращаются. Передарить или обменять его нельзя.</li></ol>`;
+      <li>Имя хозяйки видят все. Скрылась из топа — вместо имени будет «секрет».</li><li>Купленный образ лежит в гардеробе, в разделе «Аукцион». Он остаётся навсегда.</li><li>💎 и ❤️ за образ не возвращаются. Купленный себе образ передарить или обменять нельзя.</li>${x.g ? "<li>Образ можно сразу купить в подарок: подруге по ссылке или игроку из топа. Хозяйкой станет та, кто откроет подарок.</li>" : ""}</ol>`;
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
   }
   function win() {
-    api.modal(`<div class="sn-m" id="auWin"><div class="au-h"><div class="big-t">🔨 АУКЦИОН</div><div class="sub">Каждый образ — один на всю игру.<br>Кто первый купил, тот и хозяйка</div></div>
+    api.modal(`<div class="sn-m" id="auWin"><div class="au-h"><div class="big-t">🔨 АУКЦИОН</div><div class="sub">${giftTo() ? `🎁 Выбираешь подарок${giftTo().k ? `. Кому: <b>${esc(giftTo().n)}</b>` : " подруге"}` : "Каждый образ — один на всю игру.<br>Купи себе или подари"}</div></div>
       <div id="auBody"><div class="sn-ok">${api.online() ? "Загружаю…" : "Нет связи с ботом. Открой игру через бота"}</div></div><button class="btn link" data-act="close">Закрыть</button></div>`, "full");
     draw(); if (api.online() && Date.now() - at > 5000) see().then((ok) => { const el = document.getElementById("auBody"); if (!ok && el && !x) el.innerHTML = `<div class="sn-ok">Бот не отвечает. Загляни чуть позже</div>`; });
   }
@@ -136,8 +144,9 @@
     const act = owned(i) ? `<div class="sn-ok">Этот образ твой, такого больше ни у кого нет</div><button class="btn big gl" data-act="auWear" data-v="${i}">Надеть</button>`
       : waits(i) ? `<div class="sn-ok">Образ оплачен. Ждём ответ бота, это займёт минуту</div>`
       : s ? `<div class="sn-ok">Образ продан. Его хозяйка — <b>${esc(x.s[i] || "секрет")}</b></div>`
+      : giftTo() ? `<button class="btn big gl pulse" data-act="gfLot" data-v="${i}">🎁 Подарить за ${money(e.p, e.c)}</button><div class="fine">Кому: ${giftTo().k ? esc(giftTo().n) : "подруге по ссылке"}</div>`
       : more > 0 ? `<div class="sn-ok">У тебя ${money(have(e.c), e.c)}, не хватает <b>${money(more, e.c)}</b></div>${e.c === "h" ? `<div class="fine">❤️ зарабатываются в «Играх», в «Цветочном» и в «Салоне Клавы»</div>` : `<button class="btn big gl pulse" data-act="needGl" data-v="${more}">Пополнить алмазы</button>`}`
-      : `<button class="btn big gl pulse" data-act="auAsk" data-v="${i}">Купить за ${money(e.p, e.c)}</button>`;
+      : `<button class="btn big gl pulse" data-act="auAsk" data-v="${i}">Купить себе за ${money(e.p, e.c)}</button>${gifts() ? `<button class="btn big tl-gift" data-act="gfLot" data-v="${i}">🎁 Подарить</button>` : ""}`;
     const stage = () => `<div class="sn-bg">${r && r.bg ? api.sceneSVG(r.bg) : ""}</div>${api.klava(i)}`, wait = !here(i);
     api.modal(`<div class="sn-m" id="auLookW" data-i="${i}"><div class="sn-p au-p">${wait ? cover(e) : stage()}</div>
       <div class="sn-nm">«${esc(e.n)}»</div><div class="au-pr">${money(e.p, e.c)}</div><div class="sub">Один на всю игру. ${e.a.length ? `В образе: ${["наряд"].concat(e.a).join(", ")}.` : ""}</div>${act}
@@ -189,5 +198,5 @@
     }
     return true;
   }
-  window.KlavaAuction = { init: (o) => { api = o; }, fix, merge, tick, act, bar, paint, ribbon, is, LIST, shelf, shelfOn, prog: (s) => (isObj(s) && Array.isArray(s.m) ? s.m.length : 0) };
+  window.KlavaAuction = { lot, gifts, got: got_, again: () => { at = 0; if (api && api.online()) see(); }, init: (o) => { api = o; }, fix, merge, tick, act, bar, paint, ribbon, is, LIST, shelf, shelfOn, prog: (s) => (isObj(s) && Array.isArray(s.m) ? s.m.length : 0) };
 })();

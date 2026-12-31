@@ -683,19 +683,20 @@
     return h ? `${h} ч ${m} мин` : m ? `${m} мин` : "меньше минуты";
   }
 
-  const starTitle = (n) => n >= 20 ? "Богиня Сияния" : n >= 10 ? "Звезда Мальдив" : n >= 5 ? "Звезда Москвы" : n >= 1 ? "Звезда района" : "";
+  const EMP = window.Empire || { on: () => false, TITLE: "", gift() { } };   // ★30 «Императрица Вселенной» (empire.js)
+  const starTitle = (n) => EMP.on(n) ? EMP.TITLE : n >= 20 ? "Богиня Сияния" : n >= 10 ? "Звезда Мальдив" : n >= 5 ? "Звезда Москвы" : n >= 1 ? "Звезда района" : "";
   // ступени «Сияния» (★), как на образце №11: корона и рамка имени в топе. ★1–4 — розовое, ★5–9 — золотое,
   // ★10 и выше — божественное (корона с крыльями). Пороги — как у титулов starTitle (5 и 10)
   const GLOW_TIERS = [null,
     { id: "pink", name: "Розовое сияние" },
     { id: "gold", name: "Золотое сияние" },
-    { id: "purple", name: "Божественное сияние" },{id:"diamond", name:"Божественная роскошь"}];
-  const glowTier = (s) => { s = Math.floor(+s || 0); return s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0; };
+    { id: "purple", name: "Божественное сияние" },{id:"diamond", name:"Божественная роскошь"}, { id: "empress", name: EMP.NAME }];
+  const glowTier = (s) => { s = Math.floor(+s || 0); return EMP.on(s) ? 5 : s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0; };
   // Что можно ПОКУПАТЬ в «Сиянии»: первая коллекция «1–5» открыта всем с 20% вау, без ★ (с 25.12.2026), дальше — по ★.
   // Корона, титул, свечение и место в топе — по-прежнему только за ★ (glowTier)
   const GLOW_WOW = 20;
   const glowOpen = (st) => Math.max(glowTier(st.stars), wowOf(st) >= GLOW_WOW ? 1 : 0);
-  const tierNeed = (t) => (t === 1 ? GLOW_WOW + "% вау" : "★" + [0, 1, 5, 10, 20][t]);
+  const tierNeed = (t) => (t === 1 ? GLOW_WOW + "% вау" : "★" + [0, 1, 5, 10, 20, 30][t]);
 
   // ---------------- отрисовка Клавы ----------------
   // параметры рисунка для любого состояния: настоящего (S) или примерки перед покупкой
@@ -966,7 +967,9 @@
     $("stars").textContent = S.stars;
     const t = starTitle(S.stars);
     $("titleBadge").hidden = !t && !S.course;
-    $("titleBadge").textContent = [t ? "★ " + t : "", S.course ? "🎬 Автор" : ""].filter(Boolean).join(" · ");
+    const emp = EMP.on(S.stars), tb = $("titleBadge"); tb.classList.toggle("emp", emp); $("klava").classList.toggle("emp", emp); $("starsPill").classList.toggle("emp", emp);
+    if (emp) { if (tb.dataset.emp !== "" + !!S.course) { tb.dataset.emp = "" + !!S.course; tb.innerHTML = EMP.badge() + (S.course ? "<small>🎬 АВТОР</small>" : ""); } }
+    else { delete tb.dataset.emp; tb.textContent = [t ? "★ " + t : "", S.course ? "🎬 Автор" : ""].filter(Boolean).join(" · "); }
   }
 
   // ---------------- работы у Зои (все процедуры параллельно) ----------------
@@ -1991,6 +1994,18 @@
       <button class="btn link" data-act="close">Потом</button></div>`, "full");
     SND.sfx(star ? "tada" : "magic"); if (star || open) confetti(60);
   }
+  // ---------------- ★30: коронация (один раз; у кого ★30 уже есть — при входе) ----------------
+  function crownModal() {
+    S.mig.emp30 = 1; EMP.gift(S); save(); autoAt = Date.now();
+    const T = copyS(); T.items.push(EMP.CROWN_ID); applyWear(T, EMP.CROWN_ID, true);
+    modal(EMP.crowning(A.klavaSVG(optsOf(T, { mood: "happy", live: true }))), "crowning");
+    for (const im of $("modal").querySelectorAll("image")) if ((im.getAttribute("href") || "").includes(EMP.CROWN)) im.classList.add("cr-drop");
+    haptic("success"); SND.sfx("fanfare"); setTimeout(() => { if ($("modal").classList.contains("crowning")) { confetti(90); SND.sfx("tada"); } }, 1350);
+  }
+  function crownTick() {
+    if (frozen || !KI || !S.mig || S.mig.emp30 || !EMP.on(S.stars) || !EMP.crowning || (TG && !synced) || !loginInfo().claimed || !calm()) return;
+    crownModal();
+  }
   function newsTick() {   // после награды за вход, когда экран свободен
     if (frozen || !KI || !S.mig || S.mig.glowOpen || (TG && !synced) || !loginInfo().claimed || !calm()) return;
     if (wow() >= GLOW_WOW || S.mig.starBack) { S.mig.glowOpen = S.mig.news25 = 1; save(); autoAt = Date.now(); newsModal(); return; }
@@ -2329,12 +2344,12 @@
       if (+me.l) h += `<div class="card"><b>💖 Твою Клаву лайкнули: ${fmt(+me.l)}</b><div class="sub">Лайки ставят игроки, которые смотрят топ.</div></div>`;
       h += `<div class="card"><div class="row"><div class="pn"><b>В топе видно твоё имя и твою Клаву</b><div class="sub">Имя и первую букву фамилии из Телеграма. Клаву — картинкой, как аватарку.</div></div><button class="btn mini" data-act="topHide" data-v="1">Скрыть меня</button></div></div>`;
     }
-    return BATTLE_CARD+h;
+    return (GFT && GFT.topBanner ? GFT.topBanner() : "")+BATTLE_CARD+h;
   }
   const topPlace = (i) => (i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1);
   // ★-игрок: корона его ступени (вырезана из образца №11) с местом на значке (1–3 — медаль),
   // имя — в рамке-«пилюле» с украшением на конце (сердечко · золотое сердечко · крыло). Имя целиком, без «…» — fitNames
-  const topCrown = (i, t, cls, row) => `<span class="${cls}">${t.id==="diamond"?Maison.crown("",row.me?S.m20stone:row.stone):`<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}${i===0?'<b class="m20lead">ТОП 1</b>':`<i class="${i < 3 ? "md" : ""}">${topPlace(i)}</i>`}</span>`;
+  const topCrown = (i, t, cls, row) => `<span class="${cls}">${t.id==="empress"?EMP.img():t.id==="diamond"?Maison.crown("",row.me?S.m20stone:row.stone):`<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}${i===0?'<b class="m20lead">ТОП 1</b>':`<i class="${i < 3 ? "md" : ""}">${topPlace(i)}</i>`}</span>`;
   const topFrame = (name, you) => `<span class="tg-nf"><span class="tg-nm">${esc(name)}</span>${you ? `<em class="tg-you">ты</em>` : ""}</span>`;
   // строка топа; demo — демо-топ в ?test (в строках без ★ — номер, как раньше; имя «Ты» уже своё). Без ★ — точно как раньше
   function topRow(r, i, demo) {
@@ -2342,7 +2357,7 @@
     const act = r.k ? ` data-act="topLook" data-v="${esc(r.k)}"` : "";
     const tail = `${+r.l ? `<span class="lk">💖${fmt(+r.l)}</span>` : ""}<span class="w">${scoreText(r.s, r.w)}</span>${r.k ? `<span class="go">›</span>` : ""}`;
     if (!t) return `<${tag} class="top ${r.me ? "me" : ""}"${act}><span class="n">${demo ? i + 1 : topPlace(i)}</span><span class="who">${esc(r.n)}${r.me && !demo ? " · ты" : ""}</span>${tail}</${tag}>`;
-    return `<${tag} class="top tg tg-${t.id} ${r.me ? "me" : ""}"${act}>${topCrown(i, t, "n tg-cr",r)}<span class="who tg-nw">${topFrame(r.n, r.me && !demo)}</span>${tail}</${tag}>`;
+    return `<${tag} class="top tg tg-${t.id} ${r.me ? "me" : ""}"${act}>${topCrown(i, t, "n tg-cr",r)}<span class="who tg-nw">${topFrame(r.n, r.me && !demo)}${t.id === "empress" ? `<span class="tg-ttl emp-gold">${EMP.TITLE}</span>` : ""}</span>${tail}</${tag}>`;
   }
   // имя в рамке — целиком: кегль 14 → 11 px (в окне игрока 19 → 15), не влезло — в две строки поровну; многоточия нет.
   // Измерения и правки — пачками по всему списку (сброс → замер → кегль → перенос → выравнивание строк)
@@ -2425,7 +2440,7 @@
   let lookFull = false;
   try { lookFull = localStorage.getItem("klava_look_full") === "1"; } catch (e) { }
   function lookPic(st) {
-    try { return `<div class="tl-stage${st.stars>=20?" m20stage":""}${lookFull ? " full" : ""}">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { mood: "normal", live: true, full: lookFull }))}</div>`
+    try { return `<div class="tl-stage${EMP.on(st.stars)?" m30stage":st.stars>=20?" m20stage":""}${lookFull ? " full" : ""}">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { mood: "normal", live: true, full: lookFull }))}</div>`
       + `<button class="tl-zoom" data-act="lookZoom">${lookFull ? "🔍 Крупно" : "👗 Во весь рост"}</button></div>`; }
     catch (e) { console.warn("look", e); return lookNote("Не получилось нарисовать эту Клаву 🙈"); }
   }
@@ -2500,12 +2515,15 @@
     const t = GLOW_TIERS[glowTier(sc)];   // ★-игрок: большая корона, имя в рамке и название ступени
     const rank = list.slice(0,i).filter(x=>sameLeague(x,r.s)).length;
     if(sc>=20&&!r.me){const head=lookCache.get(r.k)?.look?.wear?.head; if(/^ym20queen[0-4]$/.test(head))r.stone=Number(head.slice(-1))}
-    const head = t
+    const emp = !!t && t.id === "empress";
+    const head = emp
+      ? `<div class="te-top"><img src="${EMP.WINGS}" alt="" draggable="false">${rank === 0 ? '<b class="m20lead">ТОП 1</b>' : `<i>${topPlace(rank)}</i>`}</div><div class="tl-h tg tg-empress"><span class="tg-nw">${topFrame(r.n, r.me)}</span></div><div class="te-ttl"><span class="emp-gold">${EMP.TITLE}</span></div>`
+      : t
       ? `<div class="tl-h tg tg-${t.id}">${topCrown(rank, t, "tl-cr",r)}<span class="tg-nw">${topFrame(r.n, r.me)}</span></div>`
       : `<div class="tl-h"><span class="tl-n">${topPlace(rank)}</span><b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>`;
-    const html = `<div class="tl">
+    const html = `<div class="tl${emp ? " tl-emp" : ""}">
       ${head}${SAN ? SAN.ribbon(r.me ? S.wear : (c.look || {}).wear) : ""}${AUC ? AUC.ribbon(r.me ? S.wear : (c.look || {}).wear) : ""}
-      <div class="tl-sub">${sc ? `★${sc} · ${starTitle(sc)}` : `вау ${+r.w || 0}%`}${t ? ` <span class="tl-tier tg-${t.id}">${t.name}</span>` : ""}</div>
+      <div class="tl-sub">${emp ? `★${sc} · ${t.name}` : sc ? `★${sc} · ${starTitle(sc)}` : `вау ${+r.w || 0}%`}${t && !emp ? ` <span class="tl-tier tg-${t.id}">${t.name}</span>` : ""}</div>
       <div class="tl-wrap">${pic}${arr}</div>
       <div class="tl-foot">${foot}</div>
       <button class="btn link" data-act="close">Закрыть</button></div>`;
@@ -2618,7 +2636,7 @@
     markDaily();   // «Бонусы»: награда за вход и розыгрыш — сразу, не ждать полсекунды
   }
   function redraw() {
-    Maison.gift(S);
+    Maison.gift(S); EMP.gift(S);
     save();
     for (const f of [drawKlava, drawHud, drawSalon, drawPanel, drawChips, markWardrobe, drawCareBadge, () => { if (KH && KH.isOpen()) KH.refresh(); }, () => { if (WR && WR.isOpen()) WR.refresh(); }, () => { if (C2 && C2.isOpen()) C2.refresh(); }, () => { if (KC && KC.isOpen()) KC.refresh(); }, () => { if (KF && KF.isOpen()) KF.refresh(); }]) { try { f(); } catch (e) { console.error(e); } }
   }
@@ -2816,9 +2834,9 @@
     } else if (g.k === "i" && GFT) {   // подарок от другого игрока (/present): вещь «Сияния» или 💎, оплаченные звёздами
       const lim = (x, top) => Math.max(0, Math.min(top, Math.floor(Number(x) || 0))), r = g.i === "gl" ? null : window.KlavaGlow && KlavaGlow.byId(g.i);
       if (g.i !== "gl" && !r) { toast("Закрой игру и открой снова, тогда подарок появится"); return; }
-      got = { id: g.r, i: g.i, n: String(g.n || "Подруга").slice(0, 40), had: !!r && S.items.includes(r.id), gl: lim(g.g, 1e5), h: lim(g.h, 1e6) };
+      got = { id: g.r, i: g.i, n: String(g.n || "Подруга").slice(0, 40), had: !!r && S.items.includes(r.id) && !(AUC && AUC.is(r.id)), gl: lim(g.g, 1e5), h: lim(g.h, 1e6) };
       if (got.had) got.h += r.price * 50;   // такая вещь уже есть — вместо неё ❤️
-      else if (r) { for (const x of [r.id, r.bonus24].concat(r.santa || r.kg ? r.parts || [] : [])) if (x && !S.items.includes(x)) S.items.push(x); if (r.kg && r.bg && !S.ownedScenes.includes(r.bg)) S.ownedScenes.push(r.bg); }   // образ «Тайного Санты» — вместе со своей короной
+      else if (r) { for (const x of [r.id, r.bonus24].concat(r.santa || r.kg ? r.parts || [] : [])) if (x && !S.items.includes(x)) S.items.push(x); if (r.kg && r.bg && !S.ownedScenes.includes(r.bg)) S.ownedScenes.push(r.bg); if (AUC && AUC.got && AUC.is(r.id)) AUC.got(r.id); }   // образ «Тайного Санты» — вместе со своей короной
       S.glitter += got.gl; S.likes += got.h;
     } else return;
     if (!S.claimed.includes(id)) S.claimed.push(id);
@@ -3986,8 +4004,8 @@
       case "star": {
         const T = copyS(); T.stars++;
         previewBuy({ title: "★ СИЯНИЕ", before: optsOf(S), after: optsOf(T, { mood: "sparkle" }), cost: starCost(),
-          lines: [`<b>★ ${S.stars} → ${T.stars}</b>`, `Титул: <b>${starTitle(T.stars)}</b>`, "Свечение вокруг Клавы ярче, рамка в топе"],
-          run: () => { if (spend(starCost())) { S.stars++; topAt=0; hit(false); setMood("sparkle", 2500); zhora("Сияешь!"); toast("★ " + S.stars + " · " + starTitle(S.stars)); redraw(); } } });
+          lines: [`<b>★ ${S.stars} → ${T.stars}</b>`, `Титул: <b>${starTitle(T.stars)}</b>`, EMP.on(T.stars) && !EMP.on(S.stars) ? "👑 Корона Императрицы, золотой нимб и чёрно-золотая строка в топе" : "Свечение вокруг Клавы ярче, рамка в топе"],
+          run: () => { if (spend(starCost())) { S.stars++; topAt=0; hit(false); setMood("sparkle", 2500); zhora("Сияешь!"); if (EMP.on(S.stars) && !S.mig.emp30) setTimeout(crownModal, 700); else toast("★ " + S.stars + " · " + starTitle(S.stars)); redraw(); } } });
         break;
       }
       case "confirmBuy": {
@@ -4179,6 +4197,7 @@
       case "duelGo": duelGo(); break;
       case "duelDress": closeModal(); goTab("wardrobe"); toast("Наряжай Клаву! Потом нажми ⚔️ слева на сцене", 4000); break;
       case "close": closeModal(); checkMilestones(); duelNext(); break;
+      case "crownOn": applyWear(S, EMP.CROWN_ID, true); save(); closeModal(); redraw(); confetti(); haptic("success"); SND.sfx("magic"); setMood("sparkle", 2500); break;
       default:   // кнопки магазина «✨ Сияние» (glow.js): data-act="gl…", которых нет выше
         if (/^gl/.test(a) && window.KlavaGlowShop && KlavaGlowShop.act) { try { KlavaGlowShop.act(a, v, el); } catch (e) { console.error(e); } }
     }
@@ -4229,7 +4248,7 @@
     careTick();
     rentTick();
     startTick();
-    newsTick();
+    crownTick(); newsTick();
     kitTick();
     if (GFT) try { GFT.tick(); } catch (e) { console.error(e); }
     if (SAN) try { SAN.tick(); } catch (e) { console.error(e); }
@@ -4328,6 +4347,7 @@
   }, sharedApi));
   if (GFT) GFT.init(Object.assign({
     srv: srvCall, online: () => !!srvOn(), apply: applyGift, claimed: (id) => S.claimed.includes("i:" + id), daily: () => loginInfo().claimed, next: duelNext, askWrite, pushSave: () => { save(); srvPush(); },
+    spendLikes, goTop: () => { goTab("top"); $("panel").scrollTop = 0; }, topRefresh: () => { if (tab === "top") drawPanel(); },
     tier: () => glowOpen(S), owned: (i) => S.items.includes(i), toast, goGlow: () => { goTab("glow"); $("panel").scrollTop = 0; }, glowRefresh: () => { if (tab === "glow") drawPanel(); },
     refresh: () => { drawChips(); markDaily(); if (tab === "earn" && etab === "bonus" && $("modal").hidden) drawPanel(); },
     pic: (i, look) => {   // Клава (моя или чужая) в этой вещи; лицо и украшения — крупно

@@ -243,8 +243,15 @@ function catalog(BY,HAIR,DATA){
   }
   prize((own?'xg':'xa')+k,key,e.n,e.crown?'legend':'look','dress',more)
  }
+  // ★30 «Императрица Вселенной» (empire.js): корона в подарок и коллекция «30+ · IMPERIAL». Данные образов — empire-looks.js, порядок не менять, новые — в конец
+  if(window.Empire){
+   const [x,y,w]=[212,-292,360] // место короны на голове
+   uv24.cemp1=['emp',0,0,560,703,560,703,x,y,w,w*703/560]
+   prize(Empire.CROWN_ID,'cemp1','Корона Императрицы','head','head',{tier:5,emp:1})
+  }
  Object.assign(BY,all)
 }
+const empire=()=>rows.filter(r=>r.tier===5&&!r.hidden)
 const ink='#412938',white='#fffaf4'
 let serial=0
 const shade=(c,p)=>KlavaArt.shade(c,p)
@@ -428,5 +435,5 @@ const remains=()=>{
  const minutes=Math.ceil((Date.UTC(2026,11,20,21)+(week()+1)*604800000-Date.now())/60000)
  return Math.floor(minutes/1440)+' д. '+Math.floor(minutes%1440/60)+' ч. '+minutes%60+' мин.'
 }
-return {part,glove,fingers,unbag,hold,wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
+return {empire,part,glove,fingers,unbag,hold,wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
 })()

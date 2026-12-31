@@ -1964,7 +1964,8 @@
     const HX = o.noHair ? NO_HAIR : hx(o.hairStyle);   // причёска из бьюти-процедур (noHair — подложка вида со спины, без волос)
     const long = HX ? !!HX.long : ["long", "waves", "serial"].includes(o.hairStyle), serial = o.hairStyle === "serial", imgHair = serial || !!(HX && HX.img);
     const g = [];
-    if (o.aura > 0) {
+    if (o.aura >= 30 && window.Empire) g.push(Empire.halo(o.live));   // ★30: нимб Императрицы
+    else if (o.aura > 0) {
       g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
     }
     // кепка, берет и шляпка закрывают макушку: пучок под ними не рисуем
@@ -2236,7 +2237,8 @@
     const HX = hx(o.hairStyle);
     const long = HX ? !!HX.long : ["long", "waves", "serial"].includes(o.hairStyle);
     const g = [];
-    if (o.aura > 0) g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
+    if (o.aura >= 30 && window.Empire) g.push(Empire.halo(o.live));
+    else if (o.aura > 0) g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
     const W = o.wear || {}, IT = window.KlavaItems;
     // вещи-картинки «Сияния» со спины — своя картинка bk (glow.js); она уже нарисована «как видно сзади» — не отражаем
     const GL = IT && window.KlavaGlow, gc = GL ? { dome: GL.dome(o) } : null;

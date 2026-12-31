@@ -1,0 +1,90 @@
+/* ★30 «Императрица Вселенной»: титул, рамка в топе, окно игрока, раздел «30+» (empire.js) */
+.tg-empress{--a:#fff4c4;--b:#d9952c;--g:rgba(255,176,48,.75);--o:#5a2c0c;--gold:linear-gradient(180deg,#fffbe2 0%,#ffe08a 30%,#f3b33d 52%,#c67a1c 60%,#ffd873 82%,#fff3c0 100%)}
+.emp-gold{text-shadow:none!important;background:linear-gradient(100deg,#ffe9a6 0%,#ffc64d 22%,#fffbe8 38%,#ffcf5c 52%,#e79a2a 68%,#fff0b8 84%,#ffc64d 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:empText 5s linear infinite}
+@keyframes empText{to{background-position:-220% 0}}
+@keyframes empShine{0%,58%{transform:translateX(-130%) skewX(-22deg)}88%,100%{transform:translateX(560%) skewX(-22deg)}}
+@keyframes empStars{from{background-position:0 0,0 0}to{background-position:120px 0,-90px 0}}
+@keyframes empTw{0%,100%{opacity:.25;transform:scale(.55) rotate(0)}50%{opacity:1;transform:scale(1.12) rotate(45deg)}}
+@keyframes empSpin{to{transform:rotate(360deg)}}
+/* --- строка в топе: ненамного выше обычной --- */
+.top.tg-empress{position:relative;isolation:isolate;overflow:hidden;margin:4px 0;padding:5px 7px 5px 5px;gap:8px;border:0;border-radius:12px;background:#1d0d2b;box-shadow:inset 0 0 0 1.4px #e9b44e}
+.top.tg-empress:active{background:#1d0d2b;border-radius:12px;filter:brightness(1.12)}
+.top.tg-empress::before{content:"";position:absolute;z-index:-2;inset:1px;border-radius:11px;background:radial-gradient(1.1px 1.1px at 24px 9px,#fff,transparent),radial-gradient(1px 1px at 88px 30px,#ffe6a8,transparent),radial-gradient(1.1px 1.1px at 137px 12px,#ffd0f0,transparent),radial-gradient(120% 170% at 12% 0%,#5c2873 0,transparent 60%),linear-gradient(100deg,#1f0f2f,#2b1440 55%,#1a0b27);background-size:150px 40px,150px 40px,150px 40px,auto,auto}
+.top.tg-empress::after{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:0;width:16%;background:linear-gradient(90deg,transparent,rgba(255,244,200,.34),transparent);animation:empShine 6s ease-in-out infinite}
+.top.tg-empress .tg-cr{flex:0 0 31px;width:31px;height:32px;margin:0 -11px 0 0}
+.top.tg-empress .tg-cr img{height:35px;bottom:-1px;left:0;filter:drop-shadow(0 0 1px rgba(255,240,190,.8)) drop-shadow(0 0 3px rgba(255,190,80,.6))}
+.top.tg-empress .tg-cr i.md{left:-3px;bottom:-4px}
+.top.tg-empress .tg-cr .m20lead{bottom:-4px;left:-1px;z-index:2;font-size:7.5px;line-height:10px;border-width:1.3px;box-shadow:none}
+.top.tg-empress .tg-nf{--pl:15px;border-radius:8px}
+.tg-empress .tg-nf::before{border:1.3px solid #5a2c0c;background:var(--gold);box-shadow:inset 0 1px 0 #fffdf0,inset 0 -1px 0 rgba(255,244,200,.9),0 0 0 1.2px #ffe59a}
+.tg-empress .tg-nf::after{content:"";background:none;width:9px;height:9px;right:-5px;margin-top:-4.5px;border-radius:2px;transform:rotate(45deg);background:linear-gradient(135deg,#ffd9f1 0 24%,#ff4fb0 25% 58%,#8c1fd6 100%);box-shadow:0 0 0 1.2px #ffe59a,0 0 0 2px #6b3d12;filter:none}
+.tg-empress .tg-nf .tg-nm{color:#3c1408;font:900 13px/1.2 "Mont","Fira",sans-serif;letter-spacing:.1px;text-shadow:0 1px 0 rgba(255,252,226,.85)}
+.tg-empress .tg-nf .tg-you{background:#5b1040;border-color:#ffe59a}
+.tg-ttl{display:block;width:max-content;margin:4px 0 0 13px;font:900 7.8px/1 "Mont",sans-serif;letter-spacing:.55px;text-transform:uppercase;white-space:nowrap}
+.top.tg-empress .w{color:#ffd76f}
+.top.tg-empress .lk{color:#ffa9d8}.top.tg-empress .go{color:#ffd76f}
+.league .row+.sub+.tg-empress{margin-top:8px}
+/* --- плашка титула на главном экране --- */
+.title-badge.emp{bottom:7px;padding:5px 16px 5px 40px;overflow:visible;background:linear-gradient(180deg,#38194f,#160a22 62%,#2a1140);box-shadow:0 0 0 1.8px #ffd870,0 0 0 3.4px #6b3d12,0 0 0 4.6px #ffe9ab,0 3px 14px rgba(255,170,50,.75);font:900 13px/1.25 "Mont",sans-serif;letter-spacing:.15px}
+.title-badge.emp img{position:absolute;left:-7px;bottom:-5px;height:49px;width:auto;filter:drop-shadow(0 0 6px rgba(255,200,90,.95))}
+.title-badge.emp small{display:block;font:900 8.5px/1.1 "Mont",sans-serif;letter-spacing:1.6px;color:#ffb9e2;text-align:center}
+.title-badge.emp::after{content:"✦";position:absolute;right:-6px;top:-8px;font-size:17px;color:#fff6cf;text-shadow:0 0 7px #ffb93d;animation:empTw 2.2s ease-in-out infinite}
+#starsPill.emp{background:linear-gradient(180deg,#4a2168,#1c0c2b);box-shadow:inset 0 0 0 1.6px #ffd36e,0 0 9px rgba(255,180,60,.55);color:#ffe08a}
+/* --- нимб за Клавой --- */
+.emp-rays,.emp-ring{transform-origin:392px 350px}
+.live-halo .emp-rays{animation:empSpin 70s linear infinite}.live-halo .emp-ring{animation:empSpin 110s linear infinite reverse}
+.live-halo .emp-tw{animation:empTw 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+/* --- окно игрока --- */
+.te-top{position:relative;margin:-4px 0 2px;height:112px}
+.te-top::before{content:"";position:absolute;left:50%;top:50%;width:230px;height:230px;margin:-115px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,201,84,.5) 0 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 66%);mask:radial-gradient(circle,#000 18%,transparent 66%);animation:empSpin 38s linear infinite}
+.te-top img{position:relative;height:118px;width:auto;filter:drop-shadow(0 4px 9px rgba(120,50,10,.5))}
+.te-top .m20lead,.te-top>i{position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);z-index:2;font:900 12px/16px Mont;font-style:normal}
+.te-top>i{font-size:22px;line-height:24px}
+.tl-emp .tl-h{display:block}.tl-emp .tl-h .tg-nw{display:flex;justify-content:center}.tl-emp .tl-h .tg-nf{min-width:170px;min-height:32px;--pl:20px;padding-right:20px;border-radius:11px}
+.tl-emp .tl-h .tg-nf .tg-nm{font-size:19px}.tl-emp .tl-h .tg-nf::after{right:-10px;width:17px;height:17px;margin-top:-8.5px;border-radius:3px;box-shadow:0 0 0 1.6px #ffe59a,0 0 0 2.8px #6b3d12,0 0 8px #ff5cc0}.tl-emp .tl-h .tg-nf::before{border-width:1.6px;box-shadow:inset 0 1px 0 #fffdf0,inset 0 -1px 0 rgba(255,244,200,.9),0 0 0 1.6px #ffe59a,0 0 0 2.8px #6b3d12,0 0 12px rgba(255,190,80,.75)}
+.te-ttl{display:inline-block;margin-top:9px;padding:5px 16px 6px;border-radius:11px;background:linear-gradient(180deg,#38194f,#160a22 60%,#2a1140);box-shadow:0 0 0 1.6px #ffd870,0 0 0 3px #6b3d12;font:900 14px/1.15 "Mont",sans-serif;letter-spacing:.4px}
+.tl-emp .tl-sub{color:#a4570c}
+.tl-emp .tl-stage{border-color:#5a2c0c;box-shadow:0 0 0 2.4px #ffd870,0 0 0 4px #6b3d12,0 0 22px rgba(255,178,58,.8)}
+.tl-emp .tl-wrap{margin-top:14px}.tl-emp .te-ttl+*{margin-top:8px}
+.m30stage .tl-kl>svg{filter:drop-shadow(0 0 5px #fff6d0) drop-shadow(0 0 14px #ffc24a)}
+/* --- магазин: шапка, кнопка уровня, раздел --- */
+.gl-head.t5{position:relative;overflow:hidden;border-color:#5a2c0c;background:radial-gradient(130% 170% at 14% 0,#7a3595 0,transparent 58%),linear-gradient(110deg,#1b0c2a,#2f1547 55%,#170918);box-shadow:inset 0 0 0 2px #ffd36e,0 3px 12px rgba(190,110,20,.45)}
+.gl-head.t5::after{content:"";position:absolute;top:0;bottom:0;left:0;width:18%;background:linear-gradient(90deg,transparent,rgba(255,244,200,.38),transparent);animation:empShine 5s ease-in-out infinite;pointer-events:none}
+.gl-head.t5 .gl-crown{width:58px;filter:drop-shadow(0 0 7px rgba(255,190,80,.9))}
+.gl-head.t5 .gl-ht b{color:#ffe08a;text-shadow:0 1px 0 #3c1408,0 0 10px rgba(255,190,70,.6)}.gl-head.t5 .gl-ht small{color:#f3d9ff}
+.gl-tp.tp5{grid-column:1/-1;position:relative;overflow:hidden;min-height:52px;border-color:#5a2c0c;background:radial-gradient(110% 170% at 50% 0,#6d2f86 0,transparent 62%),linear-gradient(100deg,#1b0c2a,#2f1547 50%,#170918);box-shadow:inset 0 0 0 1.8px #ffd36e}
+.gl-tp.tp5::after{content:"";position:absolute;top:0;bottom:0;left:0;width:16%;background:linear-gradient(90deg,transparent,rgba(255,244,200,.42),transparent);animation:empShine 5.4s ease-in-out infinite}
+.gl-tp.tp5 span{flex-direction:row;align-items:center;gap:10px}.gl-tp.tp5 .gl-crown{width:40px;filter:drop-shadow(0 0 5px rgba(255,190,80,.9))}
+.gl-tp.tp5 b{font-size:16px;letter-spacing:.8px}.gl-tp.tp5 em{color:#ffd9f1!important;font-size:11px}
+.gl-tp.tp5.on{box-shadow:inset 0 0 0 1.8px #ffd36e,0 0 0 2.4px #ffb52e,0 0 14px rgba(255,170,40,.8)}
+.emp-hero{position:relative;overflow:hidden;text-align:center;border-radius:20px;padding:13px 12px 14px;margin:0 0 9px;color:#fbeaff;font-size:13px;line-height:1.35;background:radial-gradient(80% 90% at 50% 0,#7c3a99 0,transparent 70%),radial-gradient(90% 90% at 100% 110%,#8e1e63 0,transparent 60%),linear-gradient(160deg,#221033,#130819);box-shadow:inset 0 0 0 2px #ffd36e,inset 0 0 0 3.6px #6b3d12,0 4px 14px rgba(150,80,20,.4)}
+.emp-hero img{height:92px;margin:-2px 0 2px;filter:drop-shadow(0 0 12px rgba(255,196,90,.8))}
+.emp-hero strong{display:block;font:900 21px/1.1 Mont;letter-spacing:3px;margin-bottom:5px}
+.emp-hero button{margin:9px 3px 0;font:700 12.5px Fira;border:1px solid #ffd36e;color:#fff3cf;border-radius:14px;padding:7px 13px;background:#4a2168}
+.gl-shop.t5 .gl-card{border-color:#c9943f;background:#fffaf0}.gl-shop.t5 .gl-card.try{border-color:#ff4fb0;box-shadow:0 0 0 2px #ff4fb0}
+.gl-shop.t5 .gl-th{background:radial-gradient(80% 60% at 50% 22%,#75358f 0,transparent 75%),linear-gradient(170deg,#321649,#170918)}
+.gl-shop.t5 .gl-secs .on{background:#2a123f;color:#ffe08a}
+.gl-bar.t5{border-color:#c9943f}
+/* --- коронация --- */
+.modal.crowning .sheet{background:radial-gradient(90% 46% at 50% 24%,#8a43a8 0,transparent 70%),radial-gradient(90% 60% at 50% 110%,#8e1e63 0,transparent 62%),linear-gradient(180deg,#26123a,#12071a);box-shadow:inset 0 0 0 2.4px #ffd36e,inset 0 0 0 4.4px #6b3d12,0 0 40px rgba(255,170,50,.55);border-color:#5a2c0c;color:#fbeaff}
+.cr-m{text-align:center;position:relative}.cr-m .big-t{font:900 25px/1.05 Mont;letter-spacing:2.6px;margin:2px 0 4px}
+.cr-st{position:relative;height:min(38dvh,300px);margin:4px 0 8px;clip-path:inset(-900px -300px 1px -300px)}.cr-st::before{content:"";position:absolute;left:50%;top:44%;width:420px;height:420px;margin:-210px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,206,96,.55) 0 4deg,transparent 4deg 12deg);-webkit-mask:radial-gradient(circle,#000 10%,transparent 62%);mask:radial-gradient(circle,#000 10%,transparent 62%);animation:empSpin 44s linear infinite}
+.cr-st svg{position:relative;height:100%;width:auto;overflow:visible}
+.cr-st::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:64px;background:linear-gradient(180deg,transparent,#1b0c28 88%)}.cr-you{font:900 20px/1.2 Mont;margin:0 0 6px}.cr-you span{white-space:nowrap}.cr-m .sub{color:#e9cff7;font-size:13.5px;line-height:1.4;text-wrap:balance}.cr-you small{display:block;font:700 14px/1.25 Fira,sans-serif;color:#fbeaff}
+.cr-g{display:flex;gap:7px;margin:10px 0 12px}.cr-g div{flex:1;border-radius:14px;padding:8px 4px 7px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1.3px rgba(255,211,110,.75);font-size:11.5px;line-height:1.2;color:#fff1cc}.cr-g i{display:block;font-style:normal;font-size:24px;line-height:32px;height:34px}.cr-g i img{height:34px}
+.crowning .btn.big{background:linear-gradient(180deg,#fff0b0,#ffcb52 45%,#e79a2a);color:#3c1408;border-color:#5a2c0c;box-shadow:0 4px 0 #7a4312,0 0 20px rgba(255,180,60,.6)}
+@keyframes crDrop{0%{transform:translateY(-760px) scale(1.5) rotate(-14deg);opacity:0}55%{opacity:1}72%{transform:translateY(16px) scale(1) rotate(0)}84%{transform:translateY(-10px)}100%{transform:none}}
+.crowning .cr-drop{animation:crDrop 1.5s cubic-bezier(.3,.7,.3,1) .35s both;transform-box:fill-box;transform-origin:50% 100%}
+@media(max-width:359px){.te-top{height:88px}.te-top img{height:94px}.tl-emp .tl-h .tg-nf .tg-nm{font-size:17px}.te-ttl{font-size:12.5px;padding:4px 12px 5px}.cr-m .big-t{font-size:21px;letter-spacing:1.6px}.cr-you{font-size:17px}.tg-ttl{font-size:7.2px;letter-spacing:.2px;margin-left:12px}.top.tg-empress{gap:6px;padding-right:5px}.top.tg-empress .tg-nf{padding-right:11px;--pl:13px}.title-badge.emp{font-size:11.5px;padding-left:36px}.title-badge.emp img{height:44px}.cr-g{gap:5px}.cr-g div{font-size:10.5px}}
+@media(max-height:640px){.te-top{height:80px}.te-top img{height:86px}.cr-st{height:min(34dvh,220px)}}
+@media(prefers-reduced-motion:reduce){.emp-gold,.top.tg-empress::after,.gl-head.t5::after,.gl-tp.tp5::after,.title-badge.emp::after,.te-top::before,.cr-st::before,.live-halo *,.crowning .cr-drop{animation:none!important}}
+/* нимб шире кадра рисунка: на главном экране, в окне игрока и на коронации его не режем (сцена сама обрезает по рамке) */
+.klava.emp svg,.m30stage .tl-kl>svg{overflow:visible}
+/* --- подарки с аукциона и свои слова к подарку --- */
+.gf-cards .own{border-style:dashed;border-color:var(--pink2)}.gf-cards .own.on{border-style:solid}
+.gf-own{position:relative;margin:6px 0 2px}.gf-own[hidden]{display:none}
+.gf-own textarea{display:block;width:100%;box-sizing:border-box;resize:none;border:2px solid var(--pink2);border-radius:14px;padding:9px 40px 9px 12px;background:#fff;color:var(--ink);font:600 16px/1.3 "Fira",sans-serif;outline:0;-webkit-user-select:text;user-select:text}
+.gf-own textarea:focus{border-color:var(--pink);box-shadow:0 0 0 3px #FFE7F2}
+.gf-own small{position:absolute;right:11px;bottom:8px;font-size:11.5px;font-weight:700;color:var(--ink2);pointer-events:none}
+.gf-card{overflow-wrap:anywhere}
+.gl-gift .gl-auc{width:auto;border-radius:999px;padding:0 11px;font-size:12.5px;font-weight:700;white-space:nowrap;margin-left:auto}.gl-gift.gf-top{position:sticky;top:0;z-index:5}
