@@ -1,9 +1,10 @@
-// «История Клавы»: десять коротких серий с выбором. Новая открывается на каждых 10% вау, одна в игровые сутки бесплатно,
+// «История Клавы»: десять коротких серий с выбором. Первая открыта сразу, следующая — на каждых 10% вау, одна в игровые сутки бесплатно,
 // следующая сразу — за 💎. Клава на экране — та, которую сделал игрок, герои — какими он их сделал в «Героях».
 // S.story = { ep: { номер серии: выбор 1 или 2 }, day: игровые сутки последней, alt: { номер: 1 — посмотрела и другой вариант } }
 (function () {
   "use strict";
   const NEXT = 15, ALT = 5, N = 10, GIFT = (n) => 100 + 50 * (n - 1);   // ❤️ за серию; за последнюю ещё билет
+  const need = (n) => (n - 1) * 10;   // с какого «вау» открывается серия: первая — сразу (с января 2027; раньше с 10%), дальше — каждые 10%
   // Реплика: [кто, текст, настроение Клавы]. Вместо реплики можно поставить функцию от прежних выборов p: она вернёт реплику или null
   const EP = [
     { t: "Золотые буквы", bg: "room", who: "misha", l: [
@@ -165,7 +166,7 @@
   // что со следующей: free — можно сейчас, pay — уже смотрела сегодня (за 💎), wow — не хватает вау, end — все
   function next() {
     const n = seenN() + 1; if (n > N) return { n: N + 1, st: "end" };
-    if (api.wow() < n * 10) return { n, st: "wow" };
+    if (api.wow() < need(n)) return { n, st: "wow" };
     return { n, st: (api.S().story || {}).day === api.day() ? "pay" : "free" };
   }
   const ready = () => !!api && next().st === "free";
@@ -173,7 +174,7 @@
   // ---------------- карточка и кружок ----------------
   function card() {   // во вкладке «Игры»
     const x = next(), e = EP[x.n - 1], line = x.st === "end" ? "Все десять серий пройдены. Можно пересмотреть и узнать, что было бы иначе"
-      : x.st === "wow" ? `Серия ${x.n} откроется на ${x.n * 10}% вау, сейчас ${api.wow()}%` : x.st === "pay" ? `Серия ${x.n} «${e.t}» — завтра. Или прямо сейчас за ${NEXT} 💎` : `Серия ${x.n} «${e.t}» ждёт. Как поступит Клава, решаешь ты`;
+      : x.st === "wow" ? `Серия ${x.n} откроется на ${need(x.n)}% вау, сейчас ${api.wow()}%` : x.st === "pay" ? `Серия ${x.n} «${e.t}» — завтра. Или прямо сейчас за ${NEXT} 💎` : `Серия ${x.n} «${e.t}» ждёт. Как поступит Клава, решаешь ты`;
     return `<div class="gcard wide gw-st" data-act="story">${x.st === "free" ? `<span class="gw-new">${x.n === 1 ? "NEW" : "НОВАЯ СЕРИЯ"}</span>` : ""}
       <div class="gw-art"><i>📖</i></div>
       <div class="gw-t"><b>История Клавы</b><div class="sub">${line}</div>
@@ -186,7 +187,7 @@
     const x = next(), h = api.S().story || { ep: {} };
     const rows = EP.map((e, i) => { const n = i + 1, c = (h.ep || {})[n], cur = n === x.n;
       const right = c ? `<button class="btn mini" data-act="storyRe" data-v="${n}">Ещё раз</button>` : cur && x.st === "free" ? `<button class="btn mini ready" data-act="storyGo">▶ Смотреть</button>`
-        : cur && x.st === "pay" ? `<button class="btn mini gl" data-act="storyPay">Сейчас · ${NEXT} 💎</button>` : `<span class="tag">${api.wow() >= n * 10 ? "по очереди" : `🔒 ${n * 10}% вау`}</span>`;
+        : cur && x.st === "pay" ? `<button class="btn mini gl" data-act="storyPay">Сейчас · ${NEXT} 💎</button>` : `<span class="tag">${api.wow() >= need(n) ? "по очереди" : `🔒 ${need(n)}% вау`}</span>`;
       return `<div class="sy-r ${c ? "ok" : cur && x.st !== "wow" ? "cur" : "no"}"><em>${n}</em><span><b>${c || cur ? e.t : "?"}</b>${c ? `<small>Твой выбор: ${esc(e.a[c - 1].t)}</small>` : cur && x.st === "pay" ? "<small>бесплатно — завтра</small>" : ""}</span>${right}</div>`; }).join("");
     api.modal(`<div class="sy-lm"><div class="big-t">ИСТОРИЯ КЛАВЫ</div><div class="sub">Каждые 10% вау — новая серия. Одна в день бесплатно, а как поступит Клава, решаешь ты</div>${rows}
       ${x.st === "end" ? `<div class="sub">Продолжение истории — в главе 2 «Салон Клавы» 💈</div>` : ""}<button class="btn link" data-act="close">Закрыть</button></div>`);
@@ -250,7 +251,7 @@
     const v = P.v, tot = v ? v[0] + v[1] : 0, pc = tot >= 20 ? Math.round(v[P.c - 1] / tot * 100) : -1, b = $("syBox"); b.className = "sy-box ask in";
     const nx = P.alt ? "" : x.st === "end" ? (n === N ? "<small>Это была последняя серия. Дальше — глава 2 «Салон Клавы» 💈</small>" : "")
       : x.st === "pay" ? `<button class="btn big gl" data-act="storyPay">Следующая серия сейчас · ${NEXT} 💎</button><small>Бесплатно — завтра после 04:00 МСК</small>`
-      : x.st === "wow" ? `<small>Серия ${x.n} откроется на ${x.n * 10}% вау. Сейчас ${api.wow()}%</small>` : `<button class="btn big" data-act="storyGo">▶ Следующая серия</button>`;
+      : x.st === "wow" ? `<small>Серия ${x.n} откроется на ${need(x.n)}% вау. Сейчас ${api.wow()}%</small>` : `<button class="btn big" data-act="storyGo">▶ Следующая серия</button>`;
     b.innerHTML = `${P.alt ? "<p>Вот как всё могло бы быть!</p>" : `<p>${P.got ? `Серия пройдена: +${GIFT(n)} ❤️${n === N ? " и 🎫" : ""}` : "Серия закончилась"}</p>`}
       ${pc >= 0 && !P.alt ? `<div class="sy-v"><i style="width:${pc}%"></i><span>Так же решили ${pc}% игроков</span></div>` : ""}${nx}
       ${!P.alt && P.c && !h.alt[n] ? `<button class="btn big dark" data-act="storyAlt" data-v="${n}">👀 «${esc(a[2 - P.c].t)}»: что было бы? · ${ALT} 💎</button>` : ""}
@@ -260,8 +261,11 @@
   function close(quiet) {
     const el = $("story"); if (el) el.remove();
     if (!P) return; P = null; document.body.classList.remove("gs-on"); back(false);
-    if (!quiet) { api.sfx("whoosh"); api.redraw(); }
+    if (!quiet) { api.sfx("whoosh"); api.redraw(); if (after) { const f = after; after = null; f(); } }
   }
+  // новенькая: первая серия сама, при первом входе. then — что сделать, когда серию досмотрят или закроют
+  let after = null;
+  function first(then) { const x = next(); if (x.st !== "free" || x.n !== 1) return false; after = then; play(1); return true; }
   const onBack = () => close();
   function back(on) { const tg = api.tg && api.tg(); if (!tg) return; try { if (on) { tg.BackButton.onClick(onBack); tg.BackButton.show(); } else { tg.BackButton.offClick(onBack); tg.BackButton.hide(); } } catch (e) { } }
   function payNext() {
@@ -292,5 +296,5 @@
     }
   }
   document.addEventListener("click", (e) => { if (P && (P.mode === "play" || P.mode === "tail") && e.target.closest("#story") && !e.target.closest("[data-act]")) step(); });
-  window.KlavaStories = { init: (x) => { api = x; }, fix, prog, merge, ready, next: () => next(), act, card, chip, isOpen, close: () => close(), EP, NEXT, ALT, GIFT };
+  window.KlavaStories = { first, init: (x) => { api = x; }, fix, prog, merge, ready, next: () => next(), act, card, chip, isOpen, close: () => close(), EP, NEXT, ALT, GIFT };
 })();

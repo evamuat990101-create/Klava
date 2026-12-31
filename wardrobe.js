@@ -26,12 +26,13 @@
   // только во вкладке) и «Сияние» (вещи из магазина «✨ Сияние», номера на «y»: они есть и в своих разделах, со значком ✨)
   // «Аукцион» — образы в одном экземпляре (xa001…, auction.js), раздел есть только у хозяек.
   // «Санта» — образы «Тайного Санты» (xs001…): отдельный раздел, чтобы не искать их среди платьев; есть он только у тех, кому они достались
-  const CATS = [["all", "✨", "Всё"], ["kg", "👑", "От Клавы"], ["auc", "🔨", "Аукцион"], ["santa", "🎅", "Санта"], ["outfits", "🧥", "Наряды"], ["glow", "✨", "Сияние"], ["top", "👚", "Верх"], ["bottom", "👖", "Низ"],
+  const CATS = [["all", "✨", "Всё"], ["kg", "👑", "От Клавы"], ["auc", "🔨", "Аукцион"], ["trip", "✈️", "Отпуск"], ["santa", "🎅", "Санта"], ["outfits", "🧥", "Наряды"], ["glow", "✨", "Сияние"], ["top", "👚", "Верх"], ["bottom", "👖", "Низ"],
     ["dress", "👗", "Платья"], ["coat", "🧥", "Верхняя одежда"], ["legs", "🧦", "Чулки и носки"], ["shoes", "👠", "Обувь"], ["bag", "👜", "Сумки"],
     ["head", "🎩", "Голова"], ["hacc", "🎀", "Для волос"], ["ears", "💎", "Серьги"], ["neck", "📿", "Шея"], ["eyes", "🕶️", "Очки"], ["hand", "🧸", "В руках"]];
   const isGlow = (id) => typeof id === "string" && id[0] === "y";
   const isAuc = (id) => /^xa\d{3}$/.test(String(id));
   const isKg = (id) => /^xg\d{3}$/.test(String(id));   // подарки от Клавы (31.12): раздел есть только у тех, кому они достались
+  const isTrip = (id) => /^xt\d{3}$/.test(String(id));   // из поездок Клавы (trip.js): раздел есть у тех, кто ездил
   const isSanta = (id) => /^xs\d{3}$/.test(String(id));
   const santaQ = (id) => (((window.SANTA_LOOKS || {}).list || [])[+String(id).slice(2) - 1] || {}).q || 0;   // уровень образа и его короны: 2 — максимальный
   // «Собрано N из 300» — только вещи из сундуков: без вещей из готовых образов (p…) и из «Сияния» (y…)
@@ -45,11 +46,11 @@
     return l.map((it) => (/^x[sc]\d{3}$/.test(it.id) ? by[k++][0] : it));
   }
   function countOf(list) {   // сколько вещей в каждом разделе
-    const n = { all: list.length, glow: 0, santa: 0, auc: 0, kg: 0 };
-    for (const it of list) { n[it.slot] = (n[it.slot] || 0) + 1; if (isGlow(it.id)) n.glow++; if (isSanta(it.id)) n.santa++; if (isAuc(it.id)) n.auc++; if (isKg(it.id)) n.kg++; }
+    const n = { all: list.length, glow: 0, santa: 0, auc: 0, kg: 0, trip: 0 };
+    for (const it of list) { n[it.slot] = (n[it.slot] || 0) + 1; if (isGlow(it.id)) n.glow++; if (isSanta(it.id)) n.santa++; if (isAuc(it.id)) n.auc++; if (isKg(it.id)) n.kg++; if (isTrip(it.id)) n.trip++; }
     return n;
   }
-  const inCat = (it, c) => c === "all" || (c === "glow" ? isGlow(it.id) : c === "santa" ? isSanta(it.id) : c === "auc" ? isAuc(it.id) : c === "kg" ? isKg(it.id) : it.slot === c);
+  const inCat = (it, c) => c === "all" || (c === "glow" ? isGlow(it.id) : c === "santa" ? isSanta(it.id) : c === "auc" ? isAuc(it.id) : c === "kg" ? isKg(it.id) : c === "trip" ? isTrip(it.id) : it.slot === c);
   // «Ещё 1 вещь ждёт / 3 вещи ждут / 260 вещей ждут в сундуках»
   const moreText = (n) => `Ещё ${n} ${n % 10 === 1 && n % 100 !== 11 ? "вещь ждёт" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "вещи ждут" : "вещей ждут"} в сундуках`;
   // рамка плитки: серебро, золото, бриллиант, вещь из образа; у «Сияния» — по уровню (1 розовый, 2 золотой, 3 сиреневый)
@@ -59,7 +60,7 @@
   function tileHTML(it, on, attr, pic, hide) {
     const y = isGlow(it.id);
     return `<button class="wr-it ${tierCls(it)}${on ? " on" : ""}" data-c="${it.slot}"${y ? " data-y=\"1\"" : ""}${isSanta(it.id) ? " data-sn=\"1\"" : ""}${isAuc(it.id) ? " data-au=\"1\"" : ""}${isKg(it.id) ? " data-kg=\"1\"" : ""} ${attr} data-v="${it.id}"${hide ? " hidden" : ""}>`
-      + `<i class="wr-th${pic ? " ok" : ""}" data-th="i:${it.id}">${pic || ""}</i>${y ? `<em class="wr-yb">✨</em>` : isAuc(it.id) ? `<em class="wr-yb">🔨</em>` : isKg(it.id) ? `<em class="wr-yb">👑</em>` : ""}<span>${it.name}</span></button>`;
+      + `<i class="wr-th${pic ? " ok" : ""}" data-th="i:${it.id}">${pic || ""}</i>${y ? `<em class="wr-yb">✨</em>` : isAuc(it.id) ? `<em class="wr-yb">🔨</em>` : isKg(it.id) ? `<em class="wr-yb">👑</em>` : isTrip(it.id) ? `<em class="wr-yb">✈️</em>` : ""}<span>${it.name}</span></button>`;
   }
   // «🎲 Случайный»: платье или верх с низом, остальное — как повезёт. Готовый образ из «Сияния» (covers) сам закрывает
   // верх, низ и ещё что-то — на эти места ничего не добавляем
@@ -186,6 +187,7 @@
         if (solo) { api.wearGot(v); close(); break; }   // из вкладки «Гардероб»: надеть и показать вещь там
         api.wear(v, true); cat = KI.byId(v).slot; setMode("closet"); break;
       case "again": closeOv(); openChest(v); break;
+      case "chestTk": closeOv(); if (tks()) openChest("g", "t"); break;
       case "ovClose": closeOv(); break;
       case "look": api.buyLook(v); break;
       case "wearLook": api.wearLook(v); SND.sfx("magic"); api.haptic("success"); drawLooks(); break;
@@ -201,15 +203,16 @@
       h += `<div class="wr-ch wr-${t}"><div class="wr-ch-art">${chestSVG(t, false)}</div>
         <div class="wr-ch-txt"><b>${T.name}</b><div class="sub">${T.desc}</div>
           <div class="wr-prog"><i style="width:${got}%"></i><span>${got} / 100</span></div>
-          ${l ? `<button class="btn ${T.cur === "glitter" ? "gl" : "ready"} wr-open" data-w="chest" data-v="${t}">Открыть · ${price(t)}</button>`
+          ${l ? `<button class="btn ${T.cur === "glitter" ? "gl" : "ready"} wr-open" data-w="chest" data-v="${t}">Открыть · ${price(t)}</button>${t === "g" && tks() ? `<button class="btn mini wr-tk" data-w="chestTk" data-v="g">или за 1 🎫 (есть: ${tks()})</button>` : ""}`
             : `<div class="wr-done">✓ Собрано всё!</div>`}</div></div>`;
     }
     $("wrBody").innerHTML = h + `</div>`;
   }
-  function openChest(t) {
+  const tks = () => (api.tickets ? Math.max(0, Math.floor(Number(api.tickets()) || 0)) : 0);
+  function openChest(t, by) {   // by "t" — за билет
     if (busy) return;
     if (!left(t)) { api.toast("Этот сундук уже собран целиком ✨"); return; }
-    const id = api.openChest(t);   // спишет ❤️/💎 и выдаст вещь; не хватило — сам покажет, где взять
+    const id = api.openChest(t, by);   // спишет ❤️/💎 и выдаст вещь; не хватило — сам покажет, где взять
     updatePills();
     if (!id) return;
     busy = true; lastGot = id;
@@ -276,6 +279,6 @@
     $("wrBody").innerHTML = h + `</div></div>`;
   }
 
-  window.KlavaWardrobe = { open, close, refresh, chestSVG, init: (a) => { api = a; }, isOpen: () => !!scr && !scr.hidden,
+  window.KlavaWardrobe = { open, close, refresh, ticket: () => { if (scr && !scr.hidden && tks()) openChest("g", "t"); }, chestSVG, init: (a) => { api = a; }, isOpen: () => !!scr && !scr.hidden,
     ui: { CATS, isGlow, chestGot, mineOf, countOf, inCat, moreText, tileHTML, randomPick, lookCard, lookOn } };
 })();

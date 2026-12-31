@@ -15,6 +15,7 @@
   const KF = window.KlavaFlowers;   // «Цветочный»: 3D-остров с Клавиной цветочной лавкой (flowers.js, three.js грузится при первом входе)
   const GFT = window.KlavaGifts;    // подарки: вещь подруге или игроку из топа и «Хочу в подарок» (gifts.js, с 26.12.2026)
   const HOL = window.KlavaSeason;   // «Каникулы Клавы»: дела дня и награды сезона (season.js, с 31.12.2026)
+  const TRP = window.KlavaTrip;     // «Касса билетов» и «Отпуск Клавы» (trip.js, с января 2027)
   const CHT = window.KlavaChat;     // чат внутри игры (chat.js, с января 2027)
   const AUC = window.KlavaAuction;  // «Аукцион»: образы в одном экземпляре, кто первый купил — того и образ (auction.js, с 30.12.2026)
   const SAN = window.KlavaSanta;    // «Тайный Санта»: билеты по 100 💎, образы в одном экземпляре (santa.js, 28.12.2026–1.01.2027)
@@ -36,7 +37,7 @@
     TG = w; TG.ready(); TG.expand();
     try { TG.setHeaderColor("#FFF0F6"); TG.setBackgroundColor("#FFF0F6"); } catch (e) { }
     // сначала сверяем копии сохранения (телефон, облако, бот), потом подарки и награда за вход — уже на верном прогрессе
-    syncStart().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); if (!giftStart() && !duelStart()) dailyIfNeeded(); rafStart(); });
+    syncStart().then(() => { applyGift(); checkInvite(TG.initDataUnsafe && TG.initDataUnsafe.start_param); hit(true); if (!giftStart() && !duelStart() && !firstStory()) dailyIfNeeded(); rafStart(); });
     try { TG.onEvent("deactivated", flushAll); } catch (e) { }   // игру свернули в Телеграме — отправить сохранение
     if (adOn()) { drawPanel(); setTimeout(() => adLoad().catch(() => { }), 3000); }   // скрипт рекламы — заранее, чтобы ролик открывался быстрее
   }
@@ -414,7 +415,7 @@
     const sum = (o) => (o && typeof o === "object" ? Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0) : 0);
     return [Number(st.restoreN) || 0, sum(st.lv), Number(st.stars) || 0,
       n(st.ownedOutfits) + n(st.ownedAcc) + n(st.ownedColors) + n(st.ownedScenes) + n(st.ownedZhora) + n(st.items) + n(st.ownedBeauty)
-        + Object.keys(st.courses && typeof st.courses === "object" ? st.courses : {}).length + (HOL ? HOL.prog(st.hol) : 0) + (STO ? STO.prog(st.story) : 0) + (SAN ? SAN.prog(st.santa) : 0) + (AUC ? AUC.prog(st.auc) : 0),
+        + Object.keys(st.courses && typeof st.courses === "object" ? st.courses : {}).length + (HOL ? HOL.prog(st.hol) : 0) + (STO ? STO.prog(st.story) : 0) + (SAN ? SAN.prog(st.santa) : 0) + (AUC ? AUC.prog(st.auc) : 0) + (TRP ? TRP.prog(st.trip) : 0),
       n(st.pays), n(st.claimed), n(st.refFriends), sum(st.ch2 && st.ch2.lv), KC ? KC.prog(st.chars) : 0, KF ? KF.prog(st.fl, st.quay) : 0];
   }
   // какая копия лучше: 1 — a, -1 — b, 0 — одинаковые. Копия, которую восстановил автор (/restore), главнее всех,
@@ -465,7 +466,7 @@
     if (st.home) st.home.photos = st.home.photos.filter(isObj);
     if (st.fl != null && !isObj(st.fl)) delete st.fl;
     if (st.quay != null && !isObj(st.quay)) delete st.quay;   // набережная «Цветочного» (с 25.12)
-    for (const [k, M] of [["hol", HOL], ["story", STO], ["pres", GFT], ["santa", SAN], ["auc", AUC]]) if (st[k] !== undefined) { const h = M ? M.fix(st[k]) : isObj(st[k]) ? st[k] : undefined; if (h) st[k] = h; else delete st[k]; }   // каникулы и история (с 25.12)
+    for (const [k, M] of [["hol", HOL], ["story", STO], ["pres", GFT], ["santa", SAN], ["auc", AUC], ["trip", TRP]]) if (st[k] !== undefined) { const h = M ? M.fix(st[k]) : isObj(st[k]) ? st[k] : undefined; if (h) st[k] = h; else delete st[k]; }   // каникулы и история (с 25.12)
     st.mig = isObj(st.mig) ? st.mig : {};   // разовые отметки обновлений: { upd1216: 1, … } — новые отметки только сюда
   }
   // старые сохранения: купальник убран из игры (вернуть блёстки), кепка переехала в аксессуары
@@ -962,7 +963,7 @@
     $("wowPct").textContent = w + "%";
     $("wowBar").style.width = w + "%";
     $("stageName").textContent = stageName(w);
-    $("ticketPill").hidden = !S.tickets;
+    $("ticketPill").hidden = !S.tickets && !(TRP && isObj(S.trip) && S.trip.n);   // ездила в отпуск — касса всегда под рукой
     $("tickets").textContent = S.tickets || 0;
     $("starsPill").hidden = S.stars === 0;
     $("stars").textContent = S.stars;
@@ -1510,6 +1511,7 @@
     if (etab === "courses") return h + panelAbout();
     return h + (HOL ? HOL.card() : "") + kitCard() + `<div class="card"><div class="row" data-act="daily"><div class="pn"><b>🎁 Награда за вход</b><div class="sub" id="dailySub"></div></div>
         <button class="btn" id="dailyBtn" data-act="daily">Забрать</button></div></div>
+      ${TRP ? TRP.card() : ""}
       ${GFT ? GFT.card() : ""}
       ${refCard()}
       ${duelCard()}
@@ -1897,7 +1899,7 @@
       ? `<div class="next">Следующая награда через <b>${untilReset()}</b><br>в 04:00 по Москве</div><button class="btn big" data-act="close">Отлично</button>`
       : `<button class="btn big" data-act="claim">Забрать ${LOGIN[li.cycleDay - 1]} ❤️${li.cycleDay === 7 ? " + 🎫" + (crownLeft() ? " + 👑" : "") : ""}</button>`;
     modal(`<div class="daily"><div class="big-t">НАГРАДА ЗА ВХОД</div>${head}${crownStrip(li)}<div class="days">${cells}</div>${btn}
-      <div class="fine">🎫 Билет на Мальдивы — один бесплатный уровень любой процедуры, готово сразу.<br>Пропустишь день — серия начнётся сначала.</div>
+      <div class="fine">🎫 Билет — отпуск Клавы, процедура без очереди, золотой сундук или дорогой образ на день.<br>Пропустишь день — серия начнётся сначала.</div>
       ${TEST ? `<button class="btn link" data-act="dayTest">⏩ Тест: перевести часы на +1 день</button>` : ""}</div>`);
   }
 
@@ -2092,6 +2094,7 @@
     if (duelNew) c.push(`<button class="st-chip hot" data-act="duelMine">⚔️ Ответ подруги!</button>`);
     if (GFT && GFT.count()) c.unshift(GFT.chip());
     if (kitOn()) c.push(`<button class="st-chip kit" data-act="kit">💝 Набор · ${kitTime()}</button>`);
+    if (TRP) { const x = TRP.chip(); if (TRP.dot()) c.unshift(x); else c.push(x); }
     if (HOL) c.push(HOL.chip());
     if (STO) c.push(STO.chip());
     const h = c.filter(Boolean).slice(0, 3).join("");
@@ -2099,6 +2102,13 @@
   }
 
   function dailyIfNeeded() { if (!frozen && !loginInfo().claimed && $("modal").hidden) dailyModal(); }   // старая версия «заморожена» — награду не предлагаем
+  // Новенькая, которая ещё ничего не делала, сначала смотрит первую серию «Истории»: кто такая Клава и зачем ей меняться.
+  // Досмотрела или закрыла — награда за вход, как раньше. Один раз: S.mig.story1
+  function firstStory() {
+    if (frozen || !STO || !isNewPlayer || S.mig.story1 || totalLv() > 0 || Object.keys(S.jobs).length || (S.login && S.login.lastDay !== null) || !$("modal").hidden || inGame()) return false;
+    S.mig.story1 = 1; save();
+    return STO.first(() => setTimeout(dailyIfNeeded, 450));
+  }
   function claimLogin() {
     const li = loginInfo();
     if (li.claimed) return dailyModal();
@@ -2106,7 +2116,7 @@
     const amt = LOGIN[li.cycleDay - 1];
     S.likes += amt; SND.sfx("coins");
     let got = `+${amt} ❤️`;
-    if (li.cycleDay === 7) { S.tickets = (S.tickets || 0) + 1; got += " и 🎫 билет на Мальдивы"; zhora("Мальдивы! Мальдивы!"); }
+    if (li.cycleDay === 7) { S.tickets = (S.tickets || 0) + 1; got += " и 🎫 билет: Клаве пора в отпуск"; zhora("Мальдивы! Мальдивы!"); }
     const crown = li.streakToday >= 7 && crownLeft();
     if (crown) S.items.push(DAY7);
     redraw();
@@ -2990,6 +3000,7 @@
     // каникулы и история: дела, награды и серии — вместе; за то, чего здесь не было, — и ❤️, 💎, 🎫
     if (HOL) got.n += HOL.merge(dst, src, give);
     if (STO) got.n += STO.merge(dst, src, give);
+    if (TRP) got.n += TRP.merge(dst, src, give);   // отпуск: чемоданы и поездка в пути
     if (GFT) GFT.merge(dst, src);
     if (SAN) SAN.merge(dst, src);
     if (AUC) AUC.merge(dst, src);
@@ -3290,10 +3301,11 @@
     const L = KI.LOOKS.find((x) => x.id === lid), T = { items: L.items, wear: {}, pick: JSON.parse(JSON.stringify(S.pick)), ownedOutfits: S.ownedOutfits, lv: S.lv };
     applyLook(T, L); return wearOf(T.wear);
   }
-  function openChest(t) {
+  function openChest(t, by) {   // by "t" — золотой сундук за билет 🎫 (касса)
     const T = KI.TIER[t], left = KI.CHESTS[t].filter((id) => !S.items.includes(id));
     if (!left.length) return null;
-    if (T.cur === "likes" ? !spendLikes(T.price) : !spend(T.price)) return null;
+    if (by === "t") { if (t !== "g" || !(S.tickets > 0)) return null; S.tickets--; }
+    else if (T.cur === "likes" ? !spendLikes(T.price) : !spend(T.price)) return null;
     const id = left[Math.floor(Math.random() * left.length)];
     S.items.push(id); S.chestN[t] = (S.chestN[t] || 0) + 1;
     save(); syncNow();   // потратили валюту — сохраняем сразу во все копии
@@ -3366,12 +3378,14 @@
         <li>Навсегда — с ★20 за ${fmt(r.price)} 💎</li></ul>
       <div class="pv-price">Цена: <b>${fmt(RENT_GL)} 💎</b> <span>(${rub(RENT_GL)})</span><br>
         ${enough ? `У тебя ${fmt(have)} 💎 → останется <b>${fmt(have - RENT_GL)} 💎</b>` : `У тебя ${fmt(have)} 💎 — не хватает <b>${fmt(RENT_GL - have)} 💎</b>`}</div>
-      ${enough ? `<button class="btn big gl" data-act="rentGl" data-v="${id}">Надеть на день за ${RENT_GL} 💎</button>`
-        : `<button class="btn big gl" data-act="needGl" data-v="${RENT_GL - have}">Пополнить алмазы</button>`}
+      ${S.tickets > 0 ? `<button class="btn big pulse" data-act="rentTk" data-v="${id}">Надеть на день за 1 🎫</button>` : ""}
+      ${enough ? `<button class="btn big ${S.tickets > 0 ? "dark" : "gl"}" data-act="rentGl" data-v="${id}">Надеть на день за ${RENT_GL} 💎</button>`
+        : S.tickets > 0 ? "" : `<button class="btn big gl" data-act="needGl" data-v="${RENT_GL - have}">Пополнить алмазы</button>`}
       <button class="btn link" data-act="close">Не сейчас</button></div>`, "full");
   }
-  function rentTake(id) {
-    const r = KI && KI.byId(id); if (frozen || !rentable(r) || !spend(RENT_GL)) return;
+  function rentTake(id, by) {   // by "t" — за билет 🎫
+    const r = KI && KI.byId(id); if (frozen || !rentable(r)) return;
+    if (by === "t") { if (!(S.tickets > 0)) return; S.tickets--; } else if (!spend(RENT_GL)) return;
     const cur = rentOn(S), was = cur && isObj(cur.was) && rentWorn() ? cur.was : rentMine();   // берёт второй подряд — вернётся то, что было до первого
     S.wear = rentMine();
     S.rent = { id, until: clock() + RENT_MS, was };
@@ -3969,6 +3983,7 @@
     if (a.slice(0, 2) === "gl" && window.KlavaGlowShop && KlavaGlowShop.act(a, v, el)) return;   // «✨ Сияние» (glow.js)
     if ((a === "chat" || /^ct[A-Z]/.test(a)) && CHT && CHT.act(a, v)) return;   // чат (chat.js)
     if (/^gf[A-Z]/.test(a) && GFT && GFT.act(a, v)) return;            // подарки (gifts.js)
+    if ((a === "tickets" || a === "trip" || /^tr[A-Z]/.test(a)) && TRP && TRP.act(a, v)) return;   // касса и отпуск (trip.js)
     if ((a === "auc" || /^au[A-Z]/.test(a)) && AUC && AUC.act(a, v)) return;   // «Аукцион» (auction.js)
     if ((a === "santa" || /^sn[A-Z]/.test(a)) && SAN && SAN.act(a, v)) return;   // «Тайный Санта» (santa.js)
     if (a.slice(0, 3) === "hol" && HOL && HOL.act(a, v)) return;       // «Каникулы Клавы» (season.js)
@@ -4171,6 +4186,7 @@
       case "kitWear": closeModal(); if (S.items.includes(KIT.item)) { applyWear(S, KIT.item, true); save(); wtab = "things"; goTab("wardrobe"); redraw(); setMood("sparkle", 2500); } break;
       case "rent": rentModal(v); break;
       case "rentGl": rentTake(v); break;
+      case "rentTk": rentTake(v, "t"); break;
       case "rentWear": rentWear(!!v); break;
       case "claim": claimLogin(); break;
       case "dayTest": S.timeShift = (S.timeShift || 0) + DAY; save(); redraw(); dailyModal(); break;
@@ -4264,6 +4280,7 @@
     if (CHT) try { CHT.tick(); } catch (e) { console.error(e); }
     if (SAN) try { SAN.tick(); } catch (e) { console.error(e); }
     if (AUC) try { AUC.tick(); } catch (e) { console.error(e); }
+    if (TRP) try { TRP.tick(); } catch (e) { console.error(e); }
     if (HOL) try { HOL.tick(); } catch (e) { console.error(e); }
     try { ch2Tick(); if (tab === "proc") updateCh2Card(); } catch (e) { console.error(e); }
     const ph = rafPhase();
@@ -4279,7 +4296,7 @@
   function rafNew() { return (rafPhase() === "open" && !rafLs("seen")) || rafPrizeLeft().length > 0; }   // приём идёт, а «Курсы» не открывала, или приз ждёт
   function markDaily() {
     const b = document.querySelector('.tabs button[data-tab="earn"]');
-    if (b) b.classList.toggle("dot", !loginInfo().claimed || rafNew() || duelNew > 0 || (!!HOL && HOL.dot()) || (!!GFT && GFT.count() > 0));
+    if (b) b.classList.toggle("dot", !loginInfo().claimed || rafNew() || duelNew > 0 || (!!HOL && HOL.dot()) || (!!GFT && GFT.count() > 0) || (!!TRP && TRP.dot()));
     document.querySelectorAll('[data-act="etab"]').forEach((x) => x.classList.toggle("dot", etabDot(x.dataset.v)));
     const g = document.querySelector('.tabs button[data-tab="glow"]');   // новая витрина дня
     if (g) g.classList.toggle("dot", glowNew() || (tab !== "glow" && !!window.KlavaGlowShop && KlavaGlowShop.dealNew()));
@@ -4297,7 +4314,7 @@
   });
   if (WR) WR.init({
     S: () => S, toast, haptic, confetti, tg: () => TG,
-    opts: (extra) => optsOf(S, extra), openChest, wear: wearItem, undress, buyLook, wearLook, lookWear, saveLook: () => saveMyLook("wr"),
+    opts: (extra) => optsOf(S, extra), openChest, tickets: () => S.tickets, wear: wearItem, undress, buyLook, wearLook, lookWear, saveLook: () => saveMyLook("wr"),
     // «👗 Надеть» после сундука, открытого кнопкой «🎁 Сундуки»: вещь — на Клаву, во вкладке — её раздел и плитка
     wearGot: (id) => { applyWear(S, id, true); save(); const it = KI.byId(id); tab = "wardrobe"; wtab = "things"; wcat = it ? it.slot : "all"; wrShow = id; setMood("sparkle", 1500); },
     onClose: () => { SND.sfx("whoosh", { vol: 0.4 }); redraw(); if (KF && KF.isOpen()) KF.resume(); },   // гардероб открывали из «Цветочного» — вернуться туда
@@ -4369,6 +4386,23 @@
     share: (text, code) => { const url = `${BOT_APP}?startapp=${code}`; if (TG && TG.openTelegramLink) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + url); },
     wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); wtab = "things"; if (/^xg/.test(id)) { archiveView = false; wcat = "kg"; syncNow(); } goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
   }, sharedApi));
+  const goldLeft = () => (KI ? KI.CHESTS.g.filter((id) => !S.items.includes(id)).length : 0);
+  if (TRP) TRP.init(Object.assign({
+    now: clock, toast, online: () => !!srvOn(), srv: srvCall, zhora: (t) => zhora(t),
+    refresh: () => { drawChips(); markDaily(); if (tab === "earn" && etab === "bonus" && $("modal").hidden) drawPanel(); },
+    thumb: (id) => KI.thumbHTML(id), item: (id) => (KI.byId(id) || {}).name || "",
+    klava: (ids, view) => { const T = copyS(); for (const id of ids) if (KI.byId(id)) { if (!T.items.includes(id)) T.items.push(id); applyWear(T, id, true); } return A.klavaSVG(optsOf(T, Object.assign({ full: true, mood: "happy" }, view ? { view } : {}))); },
+    // открытка: какой была Клава, когда вернулась. Снимок — как в «Моих образах»; с рисунками кистью он бывает большим, тогда на открытке нынешняя Клава
+    snap: (ids) => { const T = copyS(); for (const id of ids) if (KI.byId(id)) { if (!T.items.includes(id)) T.items.push(id); applyWear(T, id, true); } const L = curLook(T); return JSON.stringify(L).length < 6000 ? L : null; },
+    pic: (L, view) => (isObj(L) ? mlPic(L, Object.assign({ mood: "happy" }, view ? { view } : {})) : ""),
+    nextTicket: () => { const li = loginInfo(); return li.claimed && li.cycleDay === 7 ? 7 : 7 - li.cycleDay; },   // через сколько дней следующий билет; 0 — сегодня
+    zoya: () => Math.max(0, ...PROCS.filter((p) => S.lv[p.id] < 10 && !S.jobs[p.id]).map((p) => STARS[S.lv[p.id]])),
+    goZoya: () => { const p = PROCS.filter((x) => S.lv[x.id] < 10 && !S.jobs[x.id]).sort((a, b) => S.lv[b.id] - S.lv[a.id])[0]; if (p) S.open = p.id; closeModal(); goTab("proc"); toast("Нажми «🎫 Билет» у нужной процедуры"); },
+    chests: goldLeft, chest: () => { if (!WR || !goldLeft() || !(S.tickets > 0)) return; closeModal(); S.wrSeen = true; WR.open("chests", { solo: true }); WR.ticket(); },
+    rentIds: () => (window.Maison ? Object.values(Maison.all).filter(rentable).sort((a, b) => b.price - a.price || (a.id < b.id ? -1 : 1)).slice(0, 24).map((r) => r.id) : []), rent: rentModal,
+    wear: (id) => { closeModal(); if (!hasItem(S, id)) return; applyWear(S, id, true); save(); syncNow(); archiveView = false; wtab = "things"; wcat = "trip"; goTab("wardrobe"); redraw(); setMood("sparkle", 2000); SND.sfx("magic"); },
+    share: (text) => { if (TG) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + refLink()); },
+  }, sharedApi));
   if (CHT) CHT.init(Object.assign({
     srv: srvCall, online: () => !!srvOn(), toast, fit: fitNames, look: lookFromChat, row: (k) => lookList.find((x) => x.k === k) || null,
     tier: (s) => { const t = GLOW_TIERS[glowTier(s)]; return t ? { id: t.id, title: starTitle(s) } : null; }, frame: (n) => topFrame(n, false),
@@ -4418,7 +4452,7 @@
   if (KH && KH.asleep("z")) $("zhoraBubble").classList.add("off");   // Жора спит — молчит
   else zhora(KH && KH.zhSay() ? undefined : hungry() ? "Есть хочу! Есть хочу!" : wow() >= 50 ? undefined : "Клава — чучело!");
   // в Телеграме награду за вход покажем после сверки сохранений (initTG), иначе — сразу
-  setTimeout(() => { if (!TG) dailyIfNeeded(); }, 1500);
+  setTimeout(() => { if (!TG && !firstStory()) dailyIfNeeded(); }, 1500);
   // заметки после обновления — по одной, когда тост свободен
   if (migrateNote) toastWhenFree(migrateNote.split("\n"), 900);
   if (frozen) freeze();   // сохранение в телефоне от более новой версии игры — попросить открыть игру заново
