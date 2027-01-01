@@ -14,7 +14,7 @@
   const SND = window.KlavaSound || { sfx() { }, voice() { return 0; }, pick() { }, seq() { }, loop() { }, setMuted() { }, isMuted: () => true };
   const SAL = window.KlavaSalon;
   const KH = window.KlavaHome;   // «Дом»: уход за Клавой и Жорой — шкалы, сон, мимика (home.js, обновление 16.12)
-  const GAMES_V = 6;   // 6 — «Ожерелье Клавы»; номер набора «Игр»: вырос — на вкладке «Игры» точка «новое» (5 — 1.01.2027: четыре новые мини-игры; 3 — 16.12: туда переехали «Цветочный» и «Герои»)
+  const GAMES_V = 7;   // 7 — восемь новых игр (2.01.2027); 6 — «Ожерелье Клавы»; номер набора «Игр»: вырос — на вкладке «Игры» точка «новое» (5 — 1.01.2027: четыре новые мини-игры; 3 — 16.12: туда переехали «Цветочный» и «Герои»)
   const KC = window.KlavaChars;   // «Персонажи»: герои сериала, ступени «лучше / хуже» и их сундуки (chars.js)
   const KF = window.KlavaFlowers;   // «Цветочный»: 3D-остров с Клавиной цветочной лавкой (flowers.js, three.js грузится при первом входе)
   const GFT = window.KlavaGifts;    // подарки: вещь подруге или игроку из топа и «Хочу в подарок» (gifts.js, с 26.12.2026)
@@ -4441,6 +4441,7 @@
   const gameHaptic = (k) => { haptic(k); SND.sfx(k === "error" ? "boing" : k === "success" ? "sparkle" : "pop", { vol: 0.45, rate: 0.9 + Math.random() * 0.3 }); };
   KG.init({ toast, haptic: gameHaptic, confetti, tg: () => TG, onEnd: gameEnd, onClose: gameClosed,
     neck: { get: () => neckOf(S), put: neckPut },
+    gp: { get: (id) => (S.gp && typeof S.gp === "object" ? S.gp[id] : null), put: (id, v) => { if (!S.gp || typeof S.gp !== "object" || Array.isArray(S.gp)) S.gp = {}; S.gp[id] = Object.assign({}, S.gp[id], v); save(); } },   // уровень, на котором остановилась в новых играх
     ad: { on: () => adOn() && adsLeft() > 0, gl: AD_REWARD, watch: watchAd, stop: () => { if (adStop) adStop(); }, warm: () => { if (adOn()) adLoad().catch(() => { }); } },   // «×2 ❤️ и 💎 за рекламу» на итоге игры
     opts: (extra) => optsOf(S, extra), zhora: () => A.zhoraSVG(S.zhoraWear), sfx: (n, o) => SND.sfx(n, o) });
   if (C2) C2.init({
