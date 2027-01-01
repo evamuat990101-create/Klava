@@ -335,7 +335,7 @@ function art30(r,ctx={}){
   return '<g transform="translate(392 '+f2(t)+') scale('+f2(k)+') translate(-392 10)">'+g+'</g>'
  }
  if(s==='ears')return pair30(e,g)
- if(s==='shoes')return twin(B.footL('heel')+(e.gap?P(e.gap,ctx.foot||SKIN,'none',0):''))+pair30(e,g)
+ if(s==='shoes')return twin(B.footL('heel')+(ctx.foot?P('M289.5 2690H347.5V2714H289.5Z',ctx.foot,'none',0):'')+(e.gap?P(e.gap,ctx.foot||SKIN,'none',0):''))+pair30(e,g)
  return g
 }
 // на голове: сдвиг и размер вещи под эту причёску — [сдвиг, масштаб]

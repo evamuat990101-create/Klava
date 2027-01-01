@@ -275,11 +275,13 @@
     { id: "gl100", stars: 100, gl: 100 }, { id: "gl500", stars: 500, gl: 500 },
     { id: "gl1100", stars: 1000, gl: 1100 }, { id: "gl5750", stars: 5000, gl: 5750 },
   ];
-  // Подарок к каждой покупке: +25% блёсток и по 10 ❤️ за каждую купленную 💎, но не больше 10 000 ❤️.
+  // Подарок к каждой покупке: блёстки (rateOf) и по 10 ❤️ за каждую купленную 💎, но не больше 10 000 ❤️.
   // Тот же расчёт в bot/worker.js: бот пишет игроку, сколько пришло, и кладёт подарок в кнопку «Не пришло? Забрать».
   const KIT = { stars: 50, gl: 200, h: 1500, item: "yny3" };   // «Набор новенькой» (пакет start у бота, с 25.12): 💎, ❤️ и образ «Первый бал»
-  const BONUS = { gl: 0.25, h: 10, hMax: 10000 };
-  const bonusOf = (p,rate=BONUS.gl) => ({ gl: Math.round(p.gl * rate), h: rate===2?30*p.gl:Math.min(BONUS.hMax,p.gl*BONUS.h), co:rate===2?3*p.gl:0 });
+  const BONUS = { gl: 0.25, h: 10, hMax: 10000, h5: 50000 };
+  // со 2.01.2027: чем больше пакет, тем больше 💎 в подарок. Тот же расчёт — bonusRate в worker.js
+  const rateOf = (p) => p.gl >= 5000 ? 1 : p.gl >= 1000 ? 0.75 : p.gl >= 500 ? 0.5 : BONUS.gl;
+  const bonusOf = (p,rate=rateOf(p)) => ({ gl: Math.round(p.gl * rate), h: rate===2?30*p.gl:rate===1?BONUS.h5:Math.min(BONUS.hMax,p.gl*BONUS.h), co:rate===2?3*p.gl:0 });
   const bonusLine = (b) => [b.gl ? `+${fmt(b.gl)} 💎` : "", b.h ? `+${fmt(b.h)} ❤️` : "",b.co?`+${fmt(b.co)} 🪙`:""].filter(Boolean).join(" и ");
   // демо-топ (?test): по игроку каждой ступени «Сияния» — видно все три короны (★12 божественная, ★7 золотая, ★3 розовая)
   const DEMO_TOP = [
@@ -2302,10 +2304,10 @@
   }
   const banner=()=>promo()?'<div class="gift-note">🎁 Тройные алмазы · подарки в каждом пакете</div>':'';
   function packDetails(p,active){
-    const b=bonusOf(p,active?2:BONUS.gl);
+    const b=bonusOf(p,active?2:rateOf(p));
     return `<div style="text-align:left;width:100%;font-size:14px;line-height:1.45;font-weight:600">
      <div style="display:flex;justify-content:space-between;align-items:center"><strong style="font-size:17px;color:#41223b">${fmt(p.gl)} 💎</strong><strong style="background:#4a2549;padding:4px 10px;border-radius:12px;color:white">${fmt(p.stars)} ⭐</strong></div>
-     <div style="color:#9b1958">+ ${fmt(b.gl)} 💎 в подарок</div>
+     <div style="color:#9b1958">+ ${fmt(b.gl)} 💎 в подарок${active?"":` <b style="background:#ffe08a;border-radius:8px;padding:1px 7px;color:#6c235c">+${Math.round(rateOf(p)*100)}%</b>`}</div>
      <div>+ ${fmt(b.h)} ❤️ лайков в подарок</div>
      ${b.co?`<div>+ ${fmt(b.co)} 🪙 для «Цветочного»</div>`:""}
      <div style="border-top:1px dashed #ca93b8;margin-top:4px;padding-top:4px;color:#6c235c;font-weight:900">Итого ${fmt(p.gl+b.gl)} 💎</div></div>`;
@@ -2775,7 +2777,7 @@
     winterQuote=promo();
     modal(`<div class="shop"><div class="big-t">💎 АЛМАЗЫ</div>
       ${need ? `<div class="sub">Не хватает ${need} 💎</div>` : `<div class="sub">Покупаются за звёзды Telegram</div>`}
-      ${banner()||'<div class="gift-note">🎁 К каждой покупке — подарок от Клавы</div>'}
+      ${banner()||'<div class="gift-note">🎁 Чем больше пакет, тем больше подарок</div>'}
       ${kitOn() ? `<button class="pack kit" data-act="kit"><i>${KI.thumbHTML(KIT.item)}</i><span><b>Набор новенькой</b><small>${KIT.gl} 💎, ${fmt(KIT.h)} ❤️ и образ<br>ещё ${kitTime()}, один раз</small></span><strong>${KIT.stars} ⭐</strong></button>` : ""}
       ${PACKS.map((p,i)=>`<button class="pack" style="height:auto;display:block;padding:9px 12px" data-act="pack" data-v="${i}">${packDetails(p,winterQuote)}</button>`).join("")}
       <div class="fine">${LIVE ? `Оплата звёздами Telegram. Покупая, ты соглашаешься с <u data-act="terms">правилами</u>.` : "Прототип: оплата не настоящая, звёзды не списываются."}</div>
@@ -2833,9 +2835,9 @@
     st.fl.coins=Math.max(0,Math.floor(Number(st.fl.coins)||0))+n;
   }
   function grant(p, demo) {
-    const b = bonusOf(p,demo&&promo()?2:BONUS.gl);flowerBonus(S,b.co);
+    const b = bonusOf(p,demo&&promo()?2:rateOf(p));flowerBonus(S,b.co);
     S.glitter += p.gl + b.gl; S.likes += b.h; S.spent.stars += p.stars;
-    if (!demo) { S.pays.push({ p: p.id, t: Date.now(), r: null, b: 1 }); S.pays = S.pays.slice(-100); }
+    if (!demo) { S.pays.push({ p: p.id, t: Date.now(), r: null, b: 1, bg: b.gl, bh: b.h }); S.pays = S.pays.slice(-100); }
     save(); syncNow();
     SND.sfx("kaching"); SND.voice("k_yay", 0.35); haptic("success"); confetti(40); toast(`+${fmt(p.gl)} 💎`); redraw();
     setTimeout(() => giftModal(b), 900);
@@ -2889,6 +2891,9 @@
       if (twin && hasB && !twin.b) {   // блёстки пришли, а подарок нет (покупали или жали кнопку в старой версии игры) — отдаём подарок
         twin.r = g.r; twin.b = 1; twin.bg=b.gl;twin.bh=b.h;twin.bc=b.co;flowerBonus(S,b.co); S.glitter += b.gl; S.likes += b.h;
         SND.sfx("tada"); confetti(50); toast(`🎁 Подарок за покупку: ${bonusLine(b)}`);
+      } else if (twin && twin.b && twin.bg == null && g.p !== "start" && b.gl > Math.round(g.g * BONUS.gl) && b.gl <= g.g) {
+        const more = { gl: b.gl - Math.round(g.g * BONUS.gl), h: Math.max(0, b.h - Math.min(BONUS.hMax, g.g * BONUS.h)) }; twin.r = g.r; twin.bg = b.gl; twin.bh = b.h; S.glitter += more.gl; S.likes += more.h;
+        SND.sfx("tada"); confetti(50); toast(`🎁 Подарок за покупку: ${bonusLine(more)}`);
       } else if (twin || S.claimed.includes(id)) { if (twin) twin.r = g.r; toast("Эта покупка уже в игре ✅"); }
       else {
         const pack=PACKS.find(p=>p.id===g.p)||(g.p==="gl525"?{stars:500}:g.p==="start"?KIT:null);
@@ -3101,7 +3106,7 @@
       const twin = x.r != null
         ? pays.find((y) => isObj(y) && y.r === x.r) || pays.find((y) => isObj(y) && y.r == null && near(y))
         : pays.find((y) => isObj(y) && (y.r == null ? y.p === x.p && (Number(y.t) || 0) === t : near(y)));
-      const b = x.p === "start" ? { gl: 0, h: KIT.h } : bonusOf(P[x.p]); if(x.bg===P[x.p].gl*2){
+      const b = x.p === "start" ? { gl: 0, h: KIT.h } : bonusOf(P[x.p], BONUS.gl); if (x.p !== "start" && Number(x.bg) > 0 && x.bg <= P[x.p].gl) { b.gl = x.bg; if (Number(x.bh) > 0 && x.bh <= 1e5) b.h = x.bh; } if(x.bg===P[x.p].gl*2){
         b.gl=x.bg;
         if(x.bh===3*b.h||x.bh===30*P[x.p].gl)b.h=x.bh;
         if(x.bc===3*P[x.p].gl&&x.b&&!copiedFlower&&!twin?.b)flowerBonus(dst,x.bc);
