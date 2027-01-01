@@ -15,7 +15,7 @@
 #app .wow-l b{font-size:14px}
 #app .title-badge{top:calc(var(--hud) + 74px);bottom:auto;z-index:3}#app .title-badge:not(.emp){font-size:11.5px;padding:3px 10px}#app .title-badge.emp{top:calc(var(--hud) + 79px)}
 #app .stage.full .title-badge{display:block}#app .title-badge[hidden]{display:none!important}
-#app .title-badge.emp{background:none}
+#app .title-badge.emp{background:linear-gradient(180deg,rgba(56,25,79,.62),rgba(22,10,34,.72))}
 #app .zhora-wrap{left:4px;bottom:calc(var(--nav) + 82px);width:74px}
 #app .zhora{width:58px}#app .bubble{bottom:66px}
 .ui-snd{position:absolute;z-index:4;right:10px;top:calc(var(--hud) + 40px);width:34px;height:34px;padding:0;border:2.5px solid var(--dark);border-radius:50%;background:#fff;display:grid;place-items:center;font-size:16px;box-shadow:0 2px 0 var(--dark)}

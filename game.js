@@ -1166,11 +1166,28 @@
   const bUnlocks = (id) => BTABS.filter((t) => BEAUTY[t[3][0]].proc === id).map((t) => t[2].toLowerCase()).join(", ");
   function beautyTile(a, x) {
     const B = BEAUTY[a], own = bOwn(a, x), on = S.pick[B.key] === x.id, lock = !own && !bOpen(a);
-    const pic = A.klavaSVG(optsOf(S, Object.assign({ view: B.view, mood: "normal" }, B.bare ? bareOpts() : {}, B.look, B.opt(x))));
     const tag = on ? `<i class="bt-p on">✓ выбрано</i>` : own ? `<i class="bt-p">${x.price ? "твоё" : "бесплатно"}</i>`
       : lock ? `<i class="bt-p lk">🔒 ур. 10</i>`
       : `<i class="bt-p ${x.cur === "likes" ? "" : "gl"}">${fmt(x.price)} ${x.cur === "likes" ? "❤️" : "💎"}</i>`;
-    return `<button class="bt ${on ? "on" : ""} ${x.vip ? "vip" : ""} ${lock ? "lock" : ""} v-${a}" data-act="bty" data-v="${a}:${x.id}">${x.vip ? `<em>ВАУ</em>` : x.glow ? `<em class="glw">✨ СИЯНИЕ</em>` : ""}<div class="bt-pic">${pic}</div><b>${x.name}</b>${tag}</button>`;
+    return `<button class="bt ${on ? "on" : ""} ${x.vip ? "vip" : ""} ${lock ? "lock" : ""} v-${a}" data-act="bty" data-v="${a}:${x.id}">${x.vip ? `<em>ВАУ</em>` : x.glow ? `<em class="glw">✨ СИЯНИЕ</em>` : ""}<div class="bt-pic" data-bt="${a}:${x.id}" style="aspect-ratio:${B.view.split(" ").slice(2).join("/")}"></div><b>${x.name}</b>${tag}</button>`;
+  }
+  // Картинки «Лица» и «Причёсок» рисуем, когда карточку видно или вот-вот будет видно, а уехавшие далеко убираем (2.01.2027):
+  // 29 причёсок сразу занимали почти гигабайт памяти телефона и рисовались пару секунд
+  let btIO = null;
+  function btFill(el) {
+    if (el.firstChild) return;
+    const k = el.dataset.bt, i = k.indexOf(":"), B = BEAUTY[k.slice(0, i)], x = B && B.list.find((q) => String(q.id) === k.slice(i + 1)); if (!x) return;
+    try { el.innerHTML = A.klavaSVG(optsOf(S, Object.assign({ view: B.view, tile: 1, mood: "normal" }, B.bare ? bareOpts() : {}, B.look, B.opt(x)))); } catch (e) { console.error("beauty pic", k, e); }
+  }
+  function btLazy() {
+    if (btIO) { btIO.disconnect(); btIO = null; }
+    const P = $("panel"), els = [...P.querySelectorAll(".bt-pic[data-bt]")]; if (!els.length) return;
+    if (!("IntersectionObserver" in window)) { els.forEach(btFill); return; }
+    const box = P.getBoundingClientRect();   // что видно сейчас — сразу, чтобы карточки не мигали пустыми
+    els.filter((el) => { const r = el.getBoundingClientRect(); return r.top < box.bottom + 40 && r.bottom > box.top - 40; }).forEach(btFill);
+    const keep = !(window.CSS && CSS.supports && CSS.supports("aspect-ratio", "1"));   // старый телефон не держит высоту пустой карточки — там картинки не убираем
+    btIO = new IntersectionObserver((ents) => { for (const e of ents) { if (e.isIntersecting) btFill(e.target); else if (!keep && e.target.firstChild) e.target.textContent = ""; } }, { root: P, rootMargin: "320px 0px 320px 0px" });
+    els.forEach((el) => btIO.observe(el));
   }
   // причёски Сияния — только купленные (купить — во вкладке «✨ Сияние»)
   const beautyGrid = (a) => `<div class="bt-grid g-${a}">${BEAUTY[a].list.filter((x) => !x.glow || bOwn(a, x)).map((x) => beautyTile(a, x)).join("")}</div>`;
@@ -2689,6 +2706,7 @@
     $("panel").innerHTML = html; UI.after(tab);
     if (tab === "top") { try { fitNames($("panel")); } catch (e) { console.error(e); } }   // имена в рамках ★-игроков — целиком
     mlLazy();   // картинки «Моих образов» — когда плитка видна
+    btLazy();   // «Лицо» и «Причёски» — тоже
     if (tab === "wardrobe") wrAfter();   // картинки плиток «Моих вещей» и «Образов» — из памяти или когда плитку видно
     if (klavaTab !== tab) drawKlava();   // сменили вкладку — Клава заново: в полный рост или снова по пояс
     if (tab === "earn") { updateEarn(); if (HOL && etab === "bonus") HOL.seen(); }

@@ -270,7 +270,7 @@
     const f = $("slCv"); if (!f) return;
     const o = api.opts({ mood: m || "normal", view: faceView(), glasses: "lenses" });
     if (o.wear) delete o.wear.eyes;
-    f.innerHTML = A.klavaSVG(o);
+    f.innerHTML = A.klavaSVG(o); if (A.fxFit) A.fxFit(svgEl());
   }
   const svgEl = () => { const c = $("slCv"); return c && c.querySelector("svg"); };
   function setTool(v) {
@@ -416,7 +416,7 @@
     zm.x = fit(zm.x, vw, FV.x); zm.y = fit(zm.y, vh, FV.y);
     return `${f1(zm.x - vw / 2)} ${f1(zm.y - vh / 2)} ${f1(vw)} ${f1(vh)}`;
   }
-  function applyView() { const svg = svgEl(); if (svg) svg.setAttribute("viewBox", faceView()); drawZoomCtl(); }
+  function applyView() { const svg = svgEl(); if (svg) { svg.setAttribute("viewBox", faceView()); if (A.fxFit) A.fxFit(svg); } drawZoomCtl(); }
   // приблизить в z раз так, чтобы точка рисунка u осталась под точкой экрана s
   function zoomAt(z, u, s) {
     const cv = $("slCv"); if (!cv) return;

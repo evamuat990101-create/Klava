@@ -586,9 +586,8 @@
     // за плечами поверх силуэта — те же пряди, отражённые и чуть темнее: у узкой фигуры между рукой и прядью
     // виден силуэт, и без прядей он читался тёмным пятном
     const t = hairTint(hc), dk = "hd" + (++gid);
-    def += `<filter id="${dk}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="0.8"/><feFuncG type="linear" slope="0.8"/><feFuncB type="linear" slope="0.8"/></feComponentTransfer></filter>`;
-    const mir = `<g transform="translate(784 0) scale(-1 1)">${t ? t.def : ""}<image href="${SERIAL.href}" ${serialRect()}${t ? ` filter="url(#${t.id})"` : ""}/></g>`;
-    return `<g data-hair="1">${def}<image href="${SERIAL.back}" ${serialRect()}${f}/><g filter="url(#${dk})">${mir}</g></g>`;
+    def += `<filter id="${dk}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">${t ? t.fx : ""}<feComponentTransfer><feFuncR type="linear" slope="0.8"/><feFuncG type="linear" slope="0.8"/><feFuncB type="linear" slope="0.8"/></feComponentTransfer></filter>`;
+    return `<g data-hair="1">${def}<image href="${SERIAL.back}" ${serialRect()}${f}/><g transform="translate(784 0) scale(-1 1)"><image href="${SERIAL.href}" ${serialRect()} filter="url(#${dk})"/></g></g>`;
   }
   // свой цвет волос: картинка перекрашивается по яркости (тени и блики остаются), свой ягодный — без фильтра
   function hairTint(hc) {
@@ -596,7 +595,8 @@
     const n = parseInt(hc.slice(1), 16), T = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255], c = 1.25, L = SERIAL.lum;
     const row = (t) => `${(0.2126 * t * c / L).toFixed(4)} ${(0.7152 * t * c / L).toFixed(4)} ${(0.0722 * t * c / L).toFixed(4)} 0 ${(t * (1 - c)).toFixed(4)}`;
     const id = "ht" + (++gid);
-    return { id, def: `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="matrix" values="${T.map(row).join(" ")} 0 0 0 1 0"/></filter>` };
+    const fx = `<feColorMatrix type="matrix" values="${T.map(row).join(" ")} 0 0 0 1 0"/>`;
+    return { id, fx, def: `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">${fx}</filter>` };
   }
   // На картинке волос из сериала нарисован контур щёк и подбородка лица из сериала (как у своего овала).
   // При другой форме лица этот контур стираем, а щёки и подбородок нового лица показываем поверх прядей —
@@ -1980,7 +1980,7 @@
     // вещи-картинки «✨ Сияния» (glow.js) — каждая часть на своём слое; gc.dome — макушка причёски (для шапок и бантов)
     const GL = o.wear && window.KlavaItems && window.KlavaGlow, gc = GL ? { dome: GL.dome(o), under: !!o.backBody } : null;
     if (GL) g.push(GL.backs(o.wear, gc));   // крылья — за волосами
-    const hatD = GL && o.wear.head && window.Maison && Maison.brim ? Maison.brim(o.wear.head, gc.dome) : "", underHat = (s) => { if (!hatD || !s) return s; const id = "uh" + (++gid); return `<clipPath id="${id}"><path d="${hatD}"/></clipPath><g clip-path="url(#${id})">${s}</g>`; };   // шляпы 30+: волосы над полями не видны
+    const hatD = GL && o.wear && o.wear.head && window.Maison && Maison.brim ? Maison.brim(o.wear.head, gc.dome) : "", underHat = (s) => { if (!hatD || !s) return s; const id = "uh" + (++gid); return `<clipPath id="${id}"><path d="${hatD}"/></clipPath><g clip-path="url(#${id})">${s}</g>`; };   // шляпы 30+: волосы над полями не видны
     if (HX) { if (HX.back) g.push(underHat(glowCut(HX, HX.back(HX.glow ? [baseHair,hc] : hc, hd, hl, topHid)))); }
     else if (!long) g.push(underHat(hairShortBack(hc, hd)));
     else if (serial) g.push(underHat(serialBack(hc)));
@@ -1991,6 +1991,8 @@
     // тело и одежда (body.js). Вещи из сундуков (o.wear) — поверх нарядов; ниже пояса видно только в полный рост (o.full)
     const W = o.wear || {}, IT = window.KlavaItems, full = !!o.full;
     // раздельный образ, у которого сменили одну половину: H — какая от него осталась, "top" или "bottom" (вторая — своя вещь)
+    // жакет «Сияния 20»: тело и одежда под ним — только в вороте, по его силуэту и ниже края
+    const jk = GL && W.coat && window.Maison && Maison.jacket ? Maison.jacket(W.coat) : null, inJ = (s) => { if (!jk || !s) return s; const id = "jk" + (++gid); return `<clipPath id="${id}"><path d="${jk.c}"/></clipPath><g clip-path="url(#${id})">${s}</g>`; };
     const H = GL && GL.halfOf ? GL.halfOf(W) : "", lookBot = H === "bottom", whole = H ? "" : wholeLook(W.dress);
     const cloth = IT && (lookBot ? W.top : W.dress || W.top);
     const isDress = cloth ? !!W.dress && !H : KB.DRESS_OUTFITS.includes(o.outfit);
@@ -2001,7 +2003,7 @@
     if (full) g.push(E(392, KB.FLOOR + 4, 300, 26, OL, "none", 0, 'opacity="0.12"'));
     // образ «Тайного Санты» нарисован вместе с колготками и рукавами: кожу показываем только там, где она открыта (шея, руки) — clip из santa-looks.js
     const bare = (s) => { const c = W.dress && W.dress.clip; if (!c || !s) return s; const id = "bc" + (++gid); return `<clipPath id="${id}"><path d="${c}"/></clipPath><g clip-path="url(#${id})">${s}</g>`; };
-    g.push(bare(KB.skin(!!o.backBody, full)));   // в полный рост низ ног продолжает ступня из обуви; backBody — подложка вида со спины
+    g.push(inJ(bare(KB.skin(!!o.backBody, full))) + (jk && jk.n ? P(jk.n, "none", OL, 9) : ""));   // в полный рост низ ног продолжает ступня из обуви; backBody — подложка вида со спины
     if (GL && full) g.push(W.legs ? GL.art(W.legs, gc) : GL.extra(W, "legs", gc));   // чулки и носки — по коже, под обувью и низом (по пояс их не видно — и картинку не грузим)
     // обувь поверх клёша: ступня с верхней линией (иначе кожа сливается с тканью)
     const cover = !!(bot && IT.ankle && IT.ankle(bot) && !IT.under(bot));
@@ -2037,11 +2039,11 @@
     const shod = full && !!W.shoes, noSet = !!bot || lookBot;
     if (lookBot) g.push(GL.half(W.dress, "bottom", { full, under: !!o.backBody, shod }));
     const lowF = cloth ? clothArt({ full, part: "low", noSet, under: !!o.backBody, shod }) : KB.outfit(o.outfit, o.outfitColor, "low");
-    g.push(fitBelow(whole ? uc(lowF) : lowF));
+    g.push(inJ(fitBelow(whole ? uc(lowF) : lowF)));
     if (shoesUp) g.push(shoes);
     if (GL && W.coat && !coatLate) g.push(GL.art(W.coat, { part: "low" }));
-    g.push(bare(KB.armsSkin()));
-    g.push(fitBelow(uc(cloth ? clothArt({ full, part: "up", under: !!o.backBody, noSet, nk: !!W.neck }) : KB.outfit(o.outfit, o.outfitColor, "up"))));
+    g.push(inJ(bare(KB.armsSkin())));
+    g.push(inJ(fitBelow(uc(cloth ? clothArt({ full, part: "up", under: !!o.backBody, noSet, nk: !!W.neck }) : KB.outfit(o.outfit, o.outfitColor, "up")))));
     const neckIn = !!(GL && W.coat && !W.neck && !o.neck && W.dress && W.dress.key24);   // украшение образа — под курткой, вместе с его воротником
     if (neckIn) g.push(GL.extra(W, "neck", gc));
     if (coatLate) g.push(GL.art(W.coat, { part: "low" }));
@@ -2153,7 +2155,7 @@
     if(wand24)g.push(fist?itemInFist(W,wand24):wand24+handOver(W));
     if (GL && full && !o.backBody && W.pet) g.push(GL.art(W.pet, gc));   // питомец сидит рядом, перед подолом
     const live = o.live ? ` class="kl-live${!slow && Math.random() < 0.3 ? " kl-2" : ""}${slow ? " kl-slow" : ""}" style="${W.wings||W.pet||W.dress?.key24&&(W.dress.royal||W.dress.broad)?"overflow:visible;":""}--bl:${(3.6 + Math.random() * 2.4).toFixed(2)}s;--bd:-${(Math.random() * 3).toFixed(2)}s"` : "";
-    return picMark(retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}${!live&&(W.wings||W.pet||W.dress?.key24&&(W.dress.royal||W.dress.broad))?' style="overflow:visible"':""}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone), o.view || (full ? VIEW_FULL : VIEW));
+    return picMark(fxTrim(retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}${!live&&(W.wings||W.pet||W.dress?.key24&&(W.dress.royal||W.dress.broad))?' style="overflow:visible"':""}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone), o), o.view || (full ? VIEW_FULL : VIEW));
   }
   const VIEW = "-110 -170 1004 1490";
   // ---------- картинки нарядов, причёсок и корон ----------
@@ -2182,6 +2184,46 @@
   // картинка пришла не с первой попытки — рисунок, который её не дождался, берёт её заново
   function picsFix(svg) {
     if (PIC.re.size) for (const im of svg.querySelectorAll("image")) { const u = im.getAttribute("href"); if (PIC.re.has(u) && PIC.ok.has(u)) { im.removeAttribute("href"); im.setAttribute("href", u); } }
+  }
+  // Окраска волос и маски — только там, где их видно. Телефон держит каждую окрашенную картинку в памяти целиком и в нескольких копиях:
+  // в «Лице» это 11 карточек с глазами по 200 МБ на причёску, и айфон закрывал раздел (исправлено 2.01.2027).
+  // Рамка = кусок листа, который вырезает clip-path, а на крупном плане ещё и вид карточки с запасом: o.tile — плитка ровно по виду,
+  // в окнах примерки рисунок бывает шире вида. Живую Клаву и рост по виду не режем: её волосы видны и за краем рисунка
+  const fxNum = (t, k) => { const m = new RegExp(`\\s${k}="(-?[\\d.]+)"`).exec(t); return m ? +m[1] : NaN; };
+  const fxBox = (t) => { const x = fxNum(t, "x"), y = fxNum(t, "y"); return [x, y, x + fxNum(t, "width"), y + fxNum(t, "height")]; };
+  const fxCut = (a, b) => (b ? [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])] : a);
+  const fxFrame = (b) => { const x = Math.floor(b[0]), y = Math.floor(b[1]); return { x, y, width: Math.max(1, Math.ceil(b[2]) - x), height: Math.max(1, Math.ceil(b[3]) - y) }; };
+  // вид с запасом kx, ky (доли ширины и высоты) — симметрично оси лица: часть волос нарисована отражением
+  const fxSee = (x, y, w, h, kx, ky) => { const x0 = x - w * kx, x1 = x + w * (1 + kx); return [Math.min(x0, 784 - x1), y - h * ky, Math.max(x1, 784 - x0), y + h * (1 + ky)]; };
+  function fxTrim(s, o) {
+    if (!s.includes("<filter") && !s.includes("<mask")) return s;
+    const box = fxBox, cut = fxCut, attr = (b) => Object.entries(fxFrame(b)).map(([k, v]) => `${k}="${v}"`).join(" ");
+    let V = null;
+    if (o.view && !o.live) {
+      const [x, y, w, h] = o.view.split(/[\s,]+/).map(Number);
+      if (w <= 870) V = fxSee(x, y, w, h, o.tile ? 0.04 : 0.6, o.tile ? 0.04 : 0.25);
+    }
+    const all = (b) => (V ? ` data-b="${b.map((v) => Math.round(v)).join(" ")}"` : "");   // рамка до обрезки по виду — для fxFit
+    const clip = {}, use = {};
+    for (const m of s.matchAll(/<clipPath id="([^"]+)">(<rect [^>]*\/>)<\/clipPath>/g)) clip[m[1]] = box(m[2]);
+    for (const [t] of s.matchAll(/<image\b[^>]*>/g)) {
+      const f = /\sfilter="url\(#([^)]+)\)"/.exec(t); if (!f) continue;
+      const c = /\sclip-path="url\(#([^)]+)\)"/.exec(t), b = cut(box(t), c && clip[c[1]]), p = use[f[1]];
+      use[f[1]] = p ? [Math.min(p[0], b[0]), Math.min(p[1], b[1]), Math.max(p[2], b[2]), Math.max(p[3], b[3])] : b;
+    }
+    s = s.replace(/(<filter id="([^"]+)"[^>]*?) x="0" y="0" width="1" height="1">/g, (was, head, id) => (use[id] && use[id].every(Number.isFinite) ? `${head} filterUnits="userSpaceOnUse"${all(use[id])} ${attr(cut(use[id], V))}>` : was));
+    return V ? s.replace(/(<mask id="[^"]+" maskUnits="userSpaceOnUse") (x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+")>/g, (was, head, q) => `${head}${all(box(" " + q))} ${attr(cut(box(" " + q), V))}>`) : s;
+  }
+  // готовый рисунок приблизили или подвинули («Макияж» в салоне): рамки — под то, что видно теперь
+  function fxFit(svg) {
+    const L = svg ? svg.querySelectorAll("[data-b]") : [], m = L.length && svg.getScreenCTM(), r = m && svg.getBoundingClientRect(); if (!r || !r.width || !m.a) return;
+    const at = [(r.left - m.e) / m.a, (r.top - m.f) / m.d, r.width / m.a, r.height / m.d], need = fxSee(...at, 0, 0), want = fxSee(...at, 0.3, 0.3);
+    const S = (b) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
+    for (const e of L) {
+      const b = e.dataset.b.split(" ").map(Number), g = (k) => +e.getAttribute(k), now = [g("x"), g("y"), g("x") + g("width"), g("y") + g("height")], n = fxCut(b, need), w = fxCut(b, want);
+      if (now[0] <= n[0] && now[1] <= n[1] && now[2] >= n[2] && now[3] >= n[3] && S(now) < 4 * Math.max(1, S(w))) continue;
+      const f = fxFrame(w); for (const k in f) e.setAttribute(k, f[k]);
+    }
   }
   function picMark(s, view) {
     if (typeof Image === "undefined" || typeof document === "undefined") return s;
@@ -2256,7 +2298,8 @@
     // вещи-картинки «Сияния» со спины — своя картинка bk (glow.js); она уже нарисована «как видно сзади» — не отражаем
     const GL = IT && window.KlavaGlow, gc = GL ? { dome: GL.dome(o) } : null;
     const fist = GL && W.dress && W.dress.fist, fid = "bk" + (++gid);
-    g.push(fist ? `<clipPath id="${fid}"><path d="${W.dress.clip}"/></clipPath><g clip-path="url(#${fid})">${KB.skin(true)}</g>` : KB.skin(true));   // со спины: без ключиц, пупка и коленок; у образа со своими руками — только шея и ноги
+    const jk = GL && W.coat && window.Maison && Maison.jacket ? Maison.jacket(W.coat) : null, inJ = (s) => { if (!jk || !s) return s; const id = "jk" + (++gid); return `<clipPath id="${id}"><path d="${jk.c}"/></clipPath><g clip-path="url(#${id})">${s}</g>`; };
+    g.push(fist ? `<clipPath id="${fid}"><path d="${W.dress.clip}"/></clipPath><g clip-path="url(#${fid})">${KB.skin(true)}</g>` : inJ(KB.skin(true)) + (jk && jk.n ? P(jk.n, "none", OL, 9) : ""));   // со спины: без ключиц, пупка и коленок; у образа со своими руками — только шея и ноги
     const H = GL && GL.halfOf ? GL.halfOf(W) : "", lookBot = H === "bottom", whole = H ? "" : wholeLook(W.dress);   // как спереди: от раздельного образа осталась половина
     const cloth = IT && (lookBot ? W.top : W.dress || W.top);
     const isDress = cloth ? !!W.dress && !H : KB.DRESS_OUTFITS.includes(o.outfit), bot = !isDress && !lookBot && IT && W.bottom;
@@ -2267,9 +2310,9 @@
     // как спереди: под курткой «Сияния» верх из сундука рисуется целиком до неё (у вещи «Сияния» — куртка между спиной и рукавами)
     const uc = GL && W.coat ? (s, low) => underCoat(s, low, whole) : (s) => s, bk = (part) => H === "top" ? GL.half(W.dress, "top", { part, ...bkc }) : IT.art(cloth, { part, ...bkc, noSet: !!bot || lookBot });   // под курткой — без торчащих рукавов
     const lowB = cloth ? (isDress && !whole ? bk("low") : uc(bk("low"), true)) : "";   // спина верха «Сияния» нарисована вместе с рукавами
-    g.push(cloth && cloth.t === "y" && !cloth.maison ? lowB + coat[0] + KB.armsSkin() + uc(bk("up")) + coat[1]
-      : cloth ? lowB + (fist ? "" : KB.armsSkin()) + uc(bk("up")) + coat[0] + coat[1]
-      : torsoBack(o.outfit, o.outfitColor) + coat[0] + coat[1]);
+    g.push(cloth && cloth.t === "y" && !cloth.maison ? inJ(lowB) + coat[0] + inJ(KB.armsSkin() + uc(bk("up"))) + coat[1]
+      : cloth ? inJ(lowB + (fist ? "" : KB.armsSkin()) + uc(bk("up"))) + coat[0] + coat[1]
+      : inJ(torsoBack(o.outfit, o.outfitColor)) + coat[0] + coat[1]);
     g.push(bagBack(W, IT, o.paper));   // сумка: ремень через спину, под волосами
     if (GL && !W.bag && W.dress && W.dress.key24) g.push(GL.extra(W, "bag", { ...gc, back: true, paper: !!o.paper }));   // сумка образа ★20 — отдельный слой
     if (o.overBody) g.push(o.overBody);   // со спины: пояс и бант фартука (под волосами)
@@ -2313,13 +2356,13 @@
     if (o.hairStyle === "nest" && !hides) g.push(MIRROR(nest(hc, hd)));
     if (GL) g.push((GL.backsBk ? GL.backsBk(W, gc) : MIRROR(GL.backs(W, gc))) + (W.hacc ? GL.art(W.hacc, Object.assign({ back: true, paper: !!o.paper }, gc)) : ""));   // крылья и банты — сзади видно поверх волос
     if (GL && W.dress && W.dress.img && W.dress.img.parts && W.dress.img.parts.headbk && !W.head) g.push(GL.extra(W, "head", {under:true,dome:gc.dome}));
-    if (W.head && IT) { g.push(GL && W.head.t === "y" ? GL.art(W.head, Object.assign({ back: true, paper: !!o.paper }, gc)) : MIRROR(IT.art(W.head, { nest: o.hairStyle === "nest", back: true, fit: headFit(o, W.head.kind) }))); return retone(`<svg viewBox="${o.view || VIEW}" xmlns="http://www.w3.org/2000/svg">${AURA_DEFS}${g.join("")}</svg>`, o.skinTone); }
+    if (W.head && IT) { g.push(GL && W.head.t === "y" ? GL.art(W.head, Object.assign({ back: true, paper: !!o.paper }, gc)) : MIRROR(IT.art(W.head, { nest: o.hairStyle === "nest", back: true, fit: headFit(o, W.head.kind) }))); return fxTrim(retone(`<svg viewBox="${o.view || VIEW}" xmlns="http://www.w3.org/2000/svg">${AURA_DEFS}${g.join("")}</svg>`, o.skinTone), o); }
     if (o.head === "cap") g.push(fitG(P("M 130,330 C 120,60 664,60 654,330 Q 392,300 130,330 Z", "#2B2230", OL, 9)
       + P("M 392,112 L 392,300 M 260,140 Q 300,220 296,316 M 524,140 Q 484,220 488,316", "none", "#3B3242", 6)
       + P("M 336,322 Q 392,252 448,322 Q 392,310 336,322 Z", hc, OL, 6) + P("M 340,316 L 444,316", "none", "#E8B931", 7)
       + C(392, 108, 10, "#3B3242", OL, 5), headFit(o, "dcap")));
     else if (o.head) g.push(fitG(MIRROR(headwear(o.head, o.hairStyle === "nest")), headFit(o, o.head)));
-    return retone(`<svg viewBox="${o.view || VIEW}" xmlns="http://www.w3.org/2000/svg">${AURA_DEFS}${g.join("")}</svg>`, o.skinTone);
+    return fxTrim(retone(`<svg viewBox="${o.view || VIEW}" xmlns="http://www.w3.org/2000/svg">${AURA_DEFS}${g.join("")}</svg>`, o.skinTone), o);
   }
 
   // ---------------- Жора ----------------
@@ -2407,6 +2450,8 @@
     const m = /^assets\/hairfix7\/s([\d_]+)\.webp$/.exec(href);
     return DYE_ART[href] || (m ? [`assets/hairfix7/t${m[1]}.webp`, DYE_ACC.includes(m[1]) ? `s20/ha${m[1]}.webp` : ""] : [href, ""]);
   }
+  // каким станет ровный серый тон v (0…255) под этой краской — то же, что посчитала бы окраска
+  const dyeTone = (st, v) => { const t = v / 255 * (st.length - 1), i = Math.min(st.length - 2, Math.floor(t)); return mixHex(st[i], st[i + 1], t - i); };
   function dyeGlow(svg, hc) {
     if (!svg) return svg;
     const id = "dye" + (++gid), stops = photoStops(okHex(hc));
@@ -2415,7 +2460,7 @@
     return f + svg.replace(/<image\b[^>]*>/, (im) => {
       const href = (/href="([^"]+)"/.exec(im) || [])[1] || "", [base, acc] = dyeArt(href);
       return im.replace(href, base).replace("<image", `<image filter="url(#${id})"`) + (acc ? im.replace(href, acc) : "");
-    }).replace(/<ellipse\b/g, `<ellipse filter="url(#${id})"`);
+    }).replace(/<ellipse\b[^>]*>/g, (el) => el.includes(' fill="#4d4d4d"') ? el.replace(' fill="#4d4d4d"', ` data-dye="77" fill="${dyeTone(stops, 77)}"`) : el.replace("<ellipse", `<ellipse filter="url(#${id})"`));
   }
   // Затылок для причёсок-картинок без своего вида со спины: гладкие пряди салона в цвет волос с мягким краем
   function backCap(hc, cy, rx, ry) {
@@ -2436,10 +2481,11 @@
       const table=stops.map(c=>((parseInt(c.slice(1),16)>>(16-8*i)&255)/255).toFixed(4)).join(" ");
       filter.querySelector("feFunc"+ch).setAttribute("tableValues",table);
     }
+    for(const e of el.querySelectorAll("[data-dye]"))e.setAttribute("fill",dyeTone(stops,+e.dataset.dye));
     group.innerHTML=shine({hairColor:color,hairStyle:group.dataset.glitter,hairTune:tuning});
     return true;
   }
-  window.KlavaArt = { pics: PIC, picsWait, picsFix, liveDye, dyeGlow, backCap, backFill, klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
+  window.KlavaArt = { fxFit, pics: PIC, picsWait, picsFix, liveDye, dyeGlow, backCap, backFill, klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
     // для вещей из сундуков (items.js): те же кисти и мерки тела
     h: { P, E, C, shade, sparkle, MIRROR: (x) => MIRROR(x), OL, SW, SKIN, SKIN_D, VIEW_FULL, gid: () => ++gid },
     SERIAL };
