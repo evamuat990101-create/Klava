@@ -1529,8 +1529,31 @@
   const adsToday = () => S.ads && S.ads.day === dayIdx(clock()) ? S.ads.n : 0;   // сколько роликов досмотрено сегодня
   const adsLeft = () => AD_PER_DAY ? AD_PER_DAY - adsToday() : Infinity;
   let adCtl = null, adSdk = null, adBusy = false, adWhy = "", adPay = null;
+  // Сервер AdsGram бывает молчит, а в их скрипте нет предела ожидания: показ висел бы без конца (1.01.2027). Поэтому запрос ролика (adv) обрываем через AD_TRY
+  // и зовём показ заново — у каждого повтора своя подпись. adStop — игрок ушла, ролик не нужен. Остальные их запросы — учёт просмотров и награды — не трогаем.
+  const AD_ASK = "https://api.adsgram.ai/adv?", AD_TRY = [6000, 6000, 8000];
+  let adStop = null, adTry = 0;
+  function adPatience() {
+    if (window.fetch.adp || !window.AbortController) return;
+    const real = window.fetch.bind(window), ask = (u, o) => {
+      if (!String((u && u.url) || u).startsWith(AD_ASK)) return real(u, o);
+      const c = new AbortController(), cut = (why) => { adWhy = why; c.abort(); }; adStop = () => cut("gone");
+      const tm = setTimeout(() => cut("slow"), AD_TRY[adTry] || 8000);   // после ответа не снимаем: замолчит на середине — тоже оборвём. Ответ уже пришёл целиком — обрыв ничего не меняет
+      return real(u, Object.assign({}, o, { signal: c.signal })).then((r) => { const j = r.json.bind(r); r.json = () => j().finally(() => clearTimeout(tm)); return r; }, (e) => { clearTimeout(tm); throw e; });
+    };
+    ask.adp = true; window.fetch = ask;
+  }
+  // показ с повторами: сервер молчит — пробуем ещё, всего три раза
+  function adShow(g) {
+    return adController().show().catch((e) => {
+      if (adWhy !== "slow" || adTry + 1 >= AD_TRY.length || (g && g.gone())) throw e;
+      adTry++; adWhy = ""; if (g && g.slow) g.slow();
+      return new Promise((ok) => setTimeout(ok, 500)).then(() => { if (g && g.gone()) throw new Error("gone"); return adShow(g); });
+    });
+  }
   // скрипт AdsGram грузим сами и не сразу: если он медленный или заблокирован, игра от этого не тормозит
   function adLoad() {
+    adPatience();
     if (window.Adsgram) return Promise.resolve();
     if (!adSdk) adSdk = new Promise((ok, no) => {
       const s = document.createElement("script");
@@ -1568,11 +1591,11 @@
       : `На сегодня всё. Новые ролики — в 04:00 по Москве`;
     return `<div class="card"><div class="row"><div class="pn"><b>🎬 Посмотри рекламу</b><div class="sub">${sub}</div></div>${btn}</div></div>`;
   }
-  // g — ролик на итоге мини-игры (1.01.2027): { h — сколько ❤️ добавить к 💎, gone() — игрок уже ушла с итога, ok(h, gl) — начислено, end(ok) — ролик закончился }
+  // g — ролик на итоге мини-игры (1.01.2027): { h — сколько ❤️ добавить к 💎, gone() — игрок уже ушла с итога, ok(h, gl) — начислено, slow() — ролик долго не отвечает, end(ok) — ролик закончился }
   function watchAd(g) {
     if (adBusy || !adOn()) return false;
     if (adsLeft() <= 0) { toast("На сегодня всё — новые ролики в 04:00 по Москве"); return false; }
-    adBusy = true; adWhy = ""; if (!g) drawPanel();
+    adBusy = true; adWhy = ""; adTry = 0; if (!g) drawPanel();
     const guard = setTimeout(() => { adBusy = false; if (g) g.end(false); else drawPanel(); }, 120000);   // на случай, если ролик так и не ответил
     // один ролик — один алмаз, даже если «досмотрел» придёт дважды (событие и ответ show)
     let paid = false;
@@ -1594,23 +1617,24 @@
       } catch (e) { console.error(e); }
     };
     adLoad()
-      .then(() => { if (g && g.gone()) throw new Error("gone"); return adController().show(); })
+      .then(() => { if (g && g.gone()) throw new Error("gone"); return adShow(g); })
       .then((r) => {
         if (r && r.done === false && !paid) throw r;
         pay();
       })
       .catch((r) => {
-        if (paid || (r && r.message === "gone")) return;   // награда уже пришла по событию — ошибку закрытия не показываем
-        const why = adWhy || (r && r.message === "sdk" ? "sdk" : "error");
+        if (paid || (r && r.message === "gone") || (g && g.gone())) return;   // награда уже пришла по событию — ошибку закрытия не показываем
+        const why = adWhy || (r && r.message === "sdk" ? "sdk" : /no ads/i.test(String((r && (r.description || r.message)) || "")) ? "none" : "error");
         toast({
           skip: `Ролик закрыт раньше времени — 💎 дают только за досмотренный до конца`,
           none: "Сейчас роликов нет — загляни чуть позже",
+          slow: `Реклама сейчас не отвечает, попробуй позже.${g && g.h ? " ❤️ за игру уже у тебя" : ""}`,
           nonstop: "Слишком много рекламы подряд — передохни пару минут",
           long: "Перезапусти игру, чтобы смотреть рекламу дальше",
           sdk: "Реклама не загрузилась — проверь интернет и попробуй ещё раз",
         }[why] || "Реклама не показалась — попробуй ещё раз позже");
       })
-      .finally(() => { clearTimeout(guard); adBusy = false; if (adPay === pay) adPay = null; if (g) g.end(paid); else redraw(); });
+      .finally(() => { clearTimeout(guard); adBusy = false; adStop = null; if (adPay === pay) adPay = null; if (g) g.end(paid); else redraw(); });
     return true;
   }
 
@@ -4309,7 +4333,7 @@
   // в играх каждое касание ещё и звучит
   const gameHaptic = (k) => { haptic(k); SND.sfx(k === "error" ? "boing" : k === "success" ? "sparkle" : "pop", { vol: 0.45, rate: 0.9 + Math.random() * 0.3 }); };
   KG.init({ toast, haptic: gameHaptic, confetti, tg: () => TG, onEnd: gameEnd, onClose: gameClosed,
-    ad: { on: () => adOn() && adsLeft() > 0, gl: AD_REWARD, watch: watchAd, warm: () => { if (adOn()) adLoad().catch(() => { }); } },   // «×2 ❤️ и 💎 за рекламу» на итоге игры
+    ad: { on: () => adOn() && adsLeft() > 0, gl: AD_REWARD, watch: watchAd, stop: () => { if (adStop) adStop(); }, warm: () => { if (adOn()) adLoad().catch(() => { }); } },   // «×2 ❤️ и 💎 за рекламу» на итоге игры
     opts: (extra) => optsOf(S, extra), zhora: () => A.zhoraSVG(S.zhoraWear), sfx: (n, o) => SND.sfx(n, o) });
   if (C2) C2.init({
     S: () => S, info: ch2Info, tick: ch2Tick, upgrade: ch2Upgrade, rush: ch2Rush, collect: ch2Collect,

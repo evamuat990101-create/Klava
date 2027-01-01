@@ -788,13 +788,13 @@
     s.appendChild(box);
     const n = el("gsGot"), count = (from, to) => { const t0 = performance.now(), step = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / 800)); n.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
     count(0, r.got);
-    let adAt = 0;   // когда нажали «посмотреть рекламу»: пока ролик загружается, с итога не уходим (но не дольше 12 секунд)
+    let adAt = 0;   // ролик загружается. Уйти можно в любой момент: тогда он больше не нужен, и запрос обрываем
     if (ad) {
       ad.warm(); const b = el("gsAd");
       b.addEventListener("click", () => {
         if (b.disabled) return;
-        b.disabled = true; adAt = Date.now(); b.innerHTML = "<b>Загружаю ролик…</b>";
-        const go = ad.watch({ h: r.got, gone: () => !box.isConnected,
+        b.disabled = true; adAt = 1; b.innerHTML = "<b>Загружаю ролик…</b>";
+        const go = ad.watch({ h: r.got, gone: () => !box.isConnected, slow: () => { if (box.isConnected) b.innerHTML = "<b>Загружаю ролик…</b><small>Реклама отвечает долго, пробую ещё раз</small>"; },
           ok: (h, gl) => {   // ролик досмотрен: ❤️ и 💎 уже в копилке
             lastGot += h;
             if (!box.isConnected) return api.toast(`+${h} ❤️ и +${gl} 💎 за рекламу`);
@@ -804,10 +804,10 @@
         if (!go) { adAt = 0; b.disabled = false; b.innerHTML = offer(r.got, ad.gl); }
       });
     }
-    const wait = () => adAt && Date.now() - adAt < 12000 && (api.toast("Ролик уже загружается…"), true);
+    const leave = () => { if (adAt) ad.stop(); };
     if (r.got >= g.max * 0.5 && api.confetti) api.confetti(36);
-    el("gsAgain").addEventListener("click", () => { if (!wait()) start(id); });
-    el("gsBack").addEventListener("click", () => { if (!wait()) close(); });
+    el("gsAgain").addEventListener("click", () => { leave(); start(id); });
+    el("gsBack").addEventListener("click", () => { leave(); close(); });
   }
   function back() {   // ✕ во время игры: выйти без лайков; после конца — просто вернуться
     if (running) { running(); running = null; close(); api.toast("Игра прервана — лайки за неё не начислены"); }
