@@ -199,13 +199,13 @@
   /*DATA-END*/
 
   // ---------------- данные ----------------
-  const EMP = window.Empire || null, TIERS = {5:{name:EMP?EMP.NAME:"",lab:"30+ · IMPERIAL",from:30},4:{name:"Божественная роскошь",lab:"20+ · LUXURY",from:20},
+  const EMP = window.Empire || null, BRIL = EMP && EMP.D || null, TIERS = {6:{name:BRIL?BRIL.NAME:"",lab:"40+ · DIAMOND",from:40},5:{name:EMP?EMP.NAME:"",lab:"30+ · IMPERIAL",from:30},4:{name:"Божественная роскошь",lab:"20+ · LUXURY",from:20},
     1: { name: "Розовое сияние", lab: "1–5", from: 1 },
     2: { name: "Золотое сияние", lab: "5–10", from: 5 },
     3: { name: "Божественное сияние", lab: "10–19", from: 10 },
   };
   // уровень Сияния по ★ (тот же, что у рамок в топе): ★1–4 розовое, ★5–9 золотое, ★10+ божественное
-  const tierOf = (s) => (s >= 30 && EMP ? 5 : s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0);
+  const tierOf = (s) => (s >= 40 && BRIL ? 6 : s >= 30 && EMP ? 5 : s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0);
   const SECS = [["legend","💫","Легенды"],["look", "👑", "Образы"], ["wings", "🦋", "Крылья"], ["pet", "🐾", "Питомцы"], ["dress", "👗", "Платья"], ["top", "👚", "Верх"], ["coat", "🧥", "Верхняя одежда"], ["bottom", "👖", "Низ"],
     ["legs", "🧦", "Чулки и носки"], ["shoes", "👠", "Обувь"], ["bag", "👜", "Сумки"], ["head", "🎩", "Головные уборы"], ["hacc", "🎀", "Для волос"],
     ["jewel", "💎", "Украшения"], ["eyes", "🕶️", "Очки"], ["hand", "🧸", "В руках"], ["hair", "💇‍♀️", "Волосы"]];
@@ -480,7 +480,7 @@ function positionGarment(s,id,name,ctx){
  if(!s)return s;
  let lift={ynt15:34,yedit12:43,yedit2:28,yedit14:29,yedit22:41}[id];
  if(lift)s='<g transform="translate(0 -'+lift+')">'+s+'</g>';
- if(neckline[id]&&['up','low','bk','bku'].includes(name)){
+ if(neckline[id]&&['up','low','bk','bku'].includes(name)&&!(name[0]!=='b'&&window.Maison&&Maison.jacket&&Maison.jacket(BY[id])?.f)){
   const [base,vee]=neckline[id],m=pattern.mid,a=m-pattern.neck-3,b=m+pattern.neck+3,edge=Math.min(823,base-24),d='M'+a+' '+edge+(vee?' L392 '+base+' L'+b+' '+edge:' C'+a+' '+(base+12)+' '+b+' '+(base+12)+' '+b+' '+edge);
   const key='throat'+(++GID);
   s='<clipPath id="'+key+'"><path d="M-900 400H'+a+'V'+edge+d.substring(('M'+a+' '+edge).length)+'V400H1700V3300H-900Z"/></clipPath><g clip-path="url(#'+key+')">'+s+'</g>';
@@ -512,7 +512,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
 
   const has = (id) => !!BY[id];
   const byId = (id) => BY[id];
-  const ofTier = (t) => t===5?[]:t===4?selection0(4):showcase.filter((r) => r.tier === t);
+  const ofTier = (t) => t>=5?[]:t===4?selection0(4):showcase.filter((r) => r.tier === t);
   const hairs = () => DATA.filter((r) => r.sec === "hair");
 
   // ---------------- рисование ----------------
@@ -1029,6 +1029,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     }
   }
   function crown(t, cls) {
+    if(t===6)return BRIL.img("gl-crown "+(cls||""));
     if(t===5)return EMP.img("gl-crown "+(cls||""));
     if(t===4)return Maison.crown("gl-crown "+(cls||""),ST().m20stone);
     if (crownOk[t]) return `<img class="gl-crown ${cls || ""}" src="${CROWN_IMG[t]}" alt="">`;
@@ -1050,17 +1051,18 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     if (!t) sub = `Коллекция «1–5» откроется на ${OPEN_WOW}% вау, сейчас у тебя ${api.wow()}%. А примерять можно уже сейчас`;
     else if (t === 1) sub = s || w100 ? "Покупай вещи «1–5». Золотое сияние — с ★5" : "Коллекция «1–5» открыта. На 100% вау появятся ★, с ними — остальные";
     else if (t === 2) sub = "Покупай вещи «1–5» и «5–10». Божественное — с ★10";
-    else sub=t===3?"Бутик LUXURY откроется на ★20":t===4?(EMP?"На ★30: титул «"+EMP.TITLE+"» и корона":"Все коллекции открыты"):"Открыто всё. Выше титула нет";
+    else sub=t===3?"Бутик LUXURY откроется на ★20":t===4?(EMP?"На ★30: титул «"+EMP.TITLE+"» и корона":"Все коллекции открыты"):t===5&&BRIL?"На ★40: титул «"+BRIL.TITLE+"» и бриллиантовая корона":"Открыто всё. Выше титула нет";
     return `<div class="gl-head t${t}"><div class="gl-hc">${crown(t)}</div><div class="gl-ht"><b>${t ? (s ? `★${s} · ` : "") + TIERS[t].name : "Сияние ещё не открыто"}</b><small>${sub}</small></div>${up}</div>`;
   }
   function tiersHTML() {
     const my = myTier();
-    return `<div class="gl-tiers" data-dock="top">${[1, 2, 3, 4, 5].slice(0, EMP ? 5 : 4).map((t) => `<button class="gl-tp tp${t}${tierSel === t && theme26!==-4 ? " on" : ""}${my < t ? " lk" : ""}" data-act="glTier" data-v="${t}">`
-      + `${crown(t, "sm")}<span><b class="${t === 5 ? "emp-gold" : ""}">${t < 4 ? "★" : ""}${TIERS[t].lab}</b>${my < t ? `<em>🔒 ${need(t)}</em>` : `<em class="ok">${my > t ? "открыто ✓" : "твой уровень"}</em>`}</span></button>`).join("")}</div>`;
+    return `<div class="gl-tiers" data-dock="top">${[1, 2, 3, 4, 5, 6].slice(0, BRIL ? 6 : EMP ? 5 : 4).map((t) => `<button class="gl-tp tp${t}${tierSel === t && theme26!==-4 ? " on" : ""}${my < t ? " lk" : ""}" data-act="glTier" data-v="${t}">`
+      + `${crown(t, "sm")}<span><b class="${t === 6 ? "bril-txt" : t === 5 ? "emp-gold" : ""}">${t < 4 ? "★" : ""}${TIERS[t].lab}</b>${my < t ? `<em>🔒 ${need(t)}</em>` : `<em class="ok">${my > t ? "открыто ✓" : "твой уровень"}</em>`}</span></button>`).join("")}</div>`;
   }
   // выбирают подарок — только то, что можно подарить (вещи за 💎, без причёсок)
   function selection(t){ const L=selection0(t); return api&&api.giftTo()?L.filter(api.giftable):L; }
   function selection0(t){
+    if(t===6)return Maison.diamond();
     if(t===5)return Maison.empire();
     if(t===4)return Maison.rows.filter(r=>r.tier===4&&!r.hidden&&Maison.available(r));
     const list=theme26===-2?classics.concat(prior):theme26===-3?shop:showcase;
@@ -1114,6 +1116,11 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     return '<div class="emp-hero">'+EMP.img()+'<strong class="emp-gold">IMPERIAL</strong>'+(n?(myTier()===5?'Коллекция Императрицы: образы, короны, крылья, питомцы, сумки, туфли и украшения':'Коллекция Императрицы откроется на ★30. Примерять можно уже сейчас'):(myTier()===5?'Твоя коллекция уже шьётся. Образы появятся здесь скоро':'На ★30: титул «'+EMP.TITLE+'», корона и своя коллекция'))+
       (ownedR(BY[EMP.CROWN_ID]||{})?'<br><button data-act="glCard" data-v="'+EMP.CROWN_ID+'">👑 Надеть корону</button>':'')+'</div>'+(n?chipsHTML()+gridHTML():'<div id="glGrid"></div>')
   }
+  function brilPanel(){   // «40+ · DIAMOND»
+    const n=Maison.diamond().length
+    return '<div class="emp-hero bril">'+BRIL.img()+'<strong class="bril-txt">DIAMOND</strong>'+(n?(myTier()===6?'Коллекция из бриллиантов и золота: только для ★40':'Коллекция из бриллиантов и золота откроется на ★40. Примерять можно уже сейчас'):(myTier()===6?'Твоя коллекция уже шьётся. Образы появятся здесь скоро':'На ★40: титул «'+BRIL.TITLE+'», бриллиантовая корона, сияние с подиумом и своя коллекция'))+
+      (ownedR(BY[BRIL.CROWN_ID]||{})?'<br><button data-act="glCard" data-v="'+BRIL.CROWN_ID+'">💎 Надеть корону</button>':'')+'</div>'+(api.giftTo()&&!selection(6).length?'<div class="hint" id="glGrid">Образы «40+» скоро можно будет дарить. Пока выбери подарок в других коллекциях.</div>':n?chipsHTML()+gridHTML():'<div id="glGrid"></div>')
+  }
   let lastWeek=Maison.week()
   setInterval(()=>{
     if(!on||tierSel!==4||curSec()!=='hand')return
@@ -1130,6 +1137,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     const old = document.querySelector(theme26>=0?"#panel .runway-chips":"#uiStrip .gl-secs"), sx = old && chipT === tierSel ? old.scrollLeft : 0;
     chipT = tierSel;
     Promise.resolve().then(() => showChip(sx));
+    if(tierSel===6)return `<div class="gl-shop t5 t6">${api.giftBanner()}${headHTML()}${dealHTML()}${tiersHTML()}${brilPanel()}</div>`;
     if(tierSel===5)return `<div class="gl-shop t5">${api.giftBanner()}${headHTML()}${dealHTML()}${tiersHTML()}${empirePanel()}</div>`;
     if(tierSel===4)return `<div class="gl-shop t4">${api.giftBanner()}${headHTML()}${dealHTML()}${tiersHTML()}${maisonPanel()}</div>`;
     return `<div class="gl-shop t${tierSel}">${api.giftBanner()}${headHTML()}${dealHTML()}${tiersHTML()}<div class="gl-row"><button class="gl-sc" data-act="glCard" data-v="lx${tierSel}x0x49">👑 ${BY['lx'+tierSel+'x0x49'].name} · ${ownedR(BY['lx'+tierSel+'x0x49'])?'моё':'500 💎'}</button><button class="gl-sc" data-act="glBg">🖼 Фоны</button></div>${capsuleHTML()}${theme26<0?chipsHTML():""}${gridHTML()}`

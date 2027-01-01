@@ -1970,7 +1970,7 @@
     const HX = o.noHair ? NO_HAIR : hx(o.hairStyle);   // причёска из бьюти-процедур (noHair — подложка вида со спины, без волос)
     const long = HX ? !!HX.long : ["long", "waves", "serial"].includes(o.hairStyle), serial = o.hairStyle === "serial", imgHair = serial || !!(HX && HX.img);
     const g = [];
-    if (o.aura >= 30 && window.Empire) g.push(Empire.halo(o.live));   // ★30: нимб Императрицы
+    if (o.aura >= 40 && window.Empire && Empire.D) g.push(Empire.D.halo(o.live, o.full)); else if (o.aura >= 30 && window.Empire) g.push(Empire.halo(o.live));   // ★40 — бриллиантовое солнце, ★30 — нимб Императрицы
     else if (o.aura > 0) {
       g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
     }
@@ -2041,13 +2041,14 @@
     const lowF = cloth ? clothArt({ full, part: "low", noSet, under: !!o.backBody, shod }) : KB.outfit(o.outfit, o.outfitColor, "low");
     g.push(inJ(fitBelow(whole ? uc(lowF) : lowF)));
     if (shoesUp) g.push(shoes);
-    if (GL && W.coat && !coatLate) g.push(GL.art(W.coat, { part: "low" }));
+    const ct = (p) => jk && jk.f ? Maison.neckCut(jk, GL.art(W.coat, { part: p }), p) : GL.art(W.coat, { part: p });
+    if (GL && W.coat && !coatLate) g.push(ct("low"));
     g.push(inJ(bare(KB.armsSkin())));
     g.push(inJ(fitBelow(uc(cloth ? clothArt({ full, part: "up", under: !!o.backBody, noSet, nk: !!W.neck }) : KB.outfit(o.outfit, o.outfitColor, "up")))));
     const neckIn = !!(GL && W.coat && !W.neck && !o.neck && W.dress && W.dress.key24);   // украшение образа — под курткой, вместе с его воротником
     if (neckIn) g.push(GL.extra(W, "neck", gc));
-    if (coatLate) g.push(GL.art(W.coat, { part: "low" }));
-    if (GL && W.coat) g.push(GL.art(W.coat, { part: "up" }));
+    if (coatLate) g.push(ct("low"));
+    if (GL && W.coat) g.push(ct("up"));
     const fist = GL && W.dress && W.dress.fist;   // образ со своими руками (с 31.12): своя сумка и вещь в руке ложатся в нарисованные пальцы
     if (W.bag && IT) g.push(fist ? W.dress.br ? bagAside(W, () => IT.art(W.bag, { full }), false, gc) : W.hand ? "" : bagInFist(W, () => IT.art(W.bag, { full })) : IT.art(W.bag, { full })); else if (GL && !W.hideLookBag) g.push(GL.extra(W, "bag", gc));
     const held = GL && full ? (W.hand ? GL.art(W.hand, gc) : GL.extra(W, "hand", gc)) : "";   // кисть ниже пояса: по пояс не видно
@@ -2292,7 +2293,7 @@
     const HX = hx(o.hairStyle);
     const long = HX ? !!HX.long : ["long", "waves", "serial"].includes(o.hairStyle);
     const g = [];
-    if (o.aura >= 30 && window.Empire) g.push(Empire.halo(o.live));
+    if (o.aura >= 40 && window.Empire && Empire.D) g.push(Empire.D.halo(o.live)); else if (o.aura >= 30 && window.Empire) g.push(Empire.halo(o.live));
     else if (o.aura > 0) g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
     const W = o.wear || {}, IT = window.KlavaItems;
     // вещи-картинки «Сияния» со спины — своя картинка bk (glow.js); она уже нарисована «как видно сзади» — не отражаем

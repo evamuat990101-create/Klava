@@ -96,3 +96,63 @@
 .pv-one > div { position: absolute; inset: 4px 0; } .pv-one > div svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 5px 7px rgba(20, 8, 24, .45)); }
 @media (max-height: 760px) { .pv-one { height: 270px; } }
 @media (max-height: 620px) { .pv-one { height: 205px; } }
+/* ★40: титул, рамка в топе, окно игрока, раздел «40+ · DIAMOND» (Empire.D в empire.js) */
+.bril-txt{text-shadow:none!important;background:linear-gradient(100deg,#fff 0%,#a9e4ff 13%,#fff 24%,#ffc4ec 37%,#fff6d0 49%,#ffd462 60%,#fff 71%,#cdbcff 84%,#fff 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:empText 6s linear infinite}
+@keyframes brilFrame{to{background-position:0 0,-300% 0}}
+@keyframes brilTw{0%,100%{opacity:.2;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
+.tg-bril{--a:#fff;--b:#8fcdf5;--g:rgba(190,232,255,.9);--o:#2b2150;--gold:linear-gradient(112deg,#fff 0%,#c9edff 12%,#fff 22%,#ffd3ef 34%,#fff8dc 46%,#ffd873 58%,#fff 69%,#d5c7ff 82%,#fff 100%)}
+/* --- строка в топе --- */
+.top.tg-bril{position:relative;isolation:isolate;overflow:hidden;margin:5px 0;padding:6px 7px 6px 4px;gap:8px;border:2px solid transparent;border-radius:14px;background:radial-gradient(130% 190% at 10% 0,#37509c 0,transparent 56%),linear-gradient(100deg,#0d1030,#231a52 52%,#0b0d28) padding-box,linear-gradient(90deg,#ffd462,#fff,#9fe0ff,#ffb9e6,#ffd462,#fff,#c9b6ff,#ffd462) border-box;background-size:auto,auto,300% 100%;box-shadow:0 0 0 1.2px #5a3410,0 0 12px rgba(160,215,255,.55);animation:brilFrame 9s linear infinite}
+.top.tg-bril:active{filter:brightness(1.12)}
+.top.tg-bril::before{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(1.3px 1.3px at 22px 9px,#fff,transparent),radial-gradient(1.1px 1.1px at 70px 34px,#bfeaff,transparent),radial-gradient(1.4px 1.4px at 118px 13px,#ffd0f0,transparent),radial-gradient(1.1px 1.1px at 150px 30px,#ffe6a8,transparent);background-size:164px 44px}
+.top.tg-bril::after{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:0;width:18%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:empShine 5s ease-in-out infinite}
+.top.tg-bril .tg-cr{flex:0 0 46px;width:46px;height:38px;margin:0 -9px 0 0}
+.top.tg-bril .tg-cr img{height:38px;bottom:0;left:-2px;filter:drop-shadow(0 0 2px rgba(255,255,255,.9)) drop-shadow(0 0 5px rgba(255,205,95,.8))}
+.top.tg-bril .tg-cr i.md{left:-2px;bottom:-4px}
+.top.tg-bril .tg-cr .m20lead{bottom:-5px;left:7px;z-index:2;font-size:7.5px;line-height:10px;border-width:1.3px;box-shadow:none}
+.top.tg-bril .tg-nf{--pl:15px;border-radius:9px}
+.tg-bril .tg-nf::before{border:1.4px solid #2b2150;background:repeating-linear-gradient(62deg,rgba(255,255,255,.55) 0 7px,rgba(255,255,255,0) 7px 15px),repeating-linear-gradient(-58deg,rgba(140,205,255,.20) 0 9px,rgba(255,190,232,.16) 9px 19px),var(--gold);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 #fff,0 0 0 1.5px #ffd873,0 0 9px rgba(190,232,255,.9)}
+.tg-bril .tg-nf::after{content:"";background:none;width:13px;height:13px;right:-7px;margin-top:-6.5px;border-radius:2.5px;transform:rotate(45deg);background:conic-gradient(#fff,#9fdcff,#fff,#ffc4ec,#fff,#c9b6ff,#fff,#ffe49a,#fff);box-shadow:0 0 0 1.5px #ffd873,0 0 0 2.5px #5a3410,0 0 8px #bfeaff;filter:none}
+.tg-bril .tg-nf .tg-nm{color:#1c1546;font:900 13.5px/1.2 "Mont","Fira",sans-serif;letter-spacing:.1px;text-shadow:0 1px 0 #fff}
+.tg-bril .tg-nf .tg-you{background:#1c1546;border-color:#ffd873}
+.tg-bril .tg-ttl{font-size:8.2px;letter-spacing:.7px}
+.top.tg-bril .w{color:#fff}.top.tg-bril .lk{color:#ffb9e4}.top.tg-bril .go{color:#bfeaff}
+.league .row+.sub+.tg-bril{margin-top:9px}
+/* --- плашка титула на главном экране --- */
+#app .title-badge.emp.bril{padding:6px 16px 6px 61px;background:linear-gradient(180deg,rgba(30,44,104,.80),rgba(12,13,40,.86));box-shadow:0 0 0 2px #ffd873,0 0 0 3.6px #5a3410,0 0 0 5.2px #fff,0 0 20px rgba(180,228,255,.95),0 3px 16px rgba(255,190,80,.6)}
+.title-badge.emp.bril img{left:-9px;bottom:-5px;height:49px;filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 9px rgba(255,205,95,.95))}
+.title-badge.emp.bril small{color:#bfeaff}
+.title-badge.emp.bril::after{content:"✦";right:-8px;top:-10px;font-size:20px;color:#fff;text-shadow:0 0 5px #fff,0 0 12px #8fd6ff}
+.title-badge.emp.bril::before{content:"✦";position:absolute;right:26px;bottom:-9px;font-size:13px;color:#fff;text-shadow:0 0 4px #fff,0 0 9px #ff9fdd;animation:empTw 2.8s ease-in-out .9s infinite}
+#starsPill.emp.bril{background:linear-gradient(180deg,#2a3b86,#0f1034);box-shadow:inset 0 0 0 1.6px #fff,0 0 0 1.4px #ffd873,0 0 11px rgba(170,225,255,.9);color:#fff}
+/* --- сияние за Клавой --- */
+.bd-orb{transform-origin:392px 350px}.live-halo .bd-orb{animation:empSpin 150s linear infinite}
+.m40stage .tl-kl>svg{filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 15px #a9e0ff)}
+/* --- окно игрока --- */
+.tl-bril .te-top{height:128px}.tl-bril .te-top img{height:138px;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 5px 12px rgba(60,80,170,.55))}
+.tl-bril .te-top::before{width:290px;height:290px;margin:-145px;background:repeating-conic-gradient(from 0deg,rgba(255,211,106,.75) 0 4deg,transparent 4deg 9deg,rgba(150,220,255,.7) 9deg 13deg,transparent 13deg 18deg,rgba(255,180,228,.65) 18deg 22deg,transparent 22deg 27deg)}
+.tl-bril .te-ttl{background:linear-gradient(180deg,#26357c,#0d0f33 62%,#1c2560);box-shadow:0 0 0 1.8px #ffd873,0 0 0 3.2px #5a3410,0 0 0 4.8px #fff,0 0 14px rgba(170,225,255,.9)}
+.tl-bril .tl-sub{color:#3a4fa8}
+.tl-emp .tl-h.tg-bril .tg-nf::after{right:-12px;width:20px;height:20px;margin-top:-10px;box-shadow:0 0 0 1.8px #ffd873,0 0 0 3px #5a3410,0 0 10px #bfeaff}
+.tl-emp .tl-h.tg-bril .tg-nf::before{border-width:1.7px;box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 #fff,0 0 0 1.8px #ffd873,0 0 0 3px #5a3410,0 0 15px rgba(170,225,255,.95)}
+.tl-bril .tl-stage{border-color:#2b2150;box-shadow:0 0 0 2.4px #ffd873,0 0 0 4px #5a3410,0 0 0 6px #fff,0 0 26px rgba(160,218,255,.95)}
+/* --- магазин --- */
+.gl-head.t6{position:relative;overflow:hidden;border-color:#2b2150;background:radial-gradient(130% 180% at 14% 0,#3f5cb4 0,transparent 58%),linear-gradient(110deg,#0d1030,#231a52 55%,#0b0d28);box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.6px #ffd873,0 3px 14px rgba(120,180,240,.5)}
+.gl-head.t6 .gl-crown{width:74px;filter:drop-shadow(0 0 6px #fff)}.gl-head.t6 .gl-ht b{color:#fff;text-shadow:0 0 10px rgba(150,215,255,.9)}.gl-head.t6 .gl-ht small{color:#d5ecff}
+.gl-tp.tp6{grid-column:1/-1;position:relative;overflow:hidden;min-height:60px;border:2px solid transparent;background:radial-gradient(110% 180% at 50% 0,#3f5cb4 0,transparent 62%) padding-box,linear-gradient(100deg,#0d1030,#231a52 50%,#0b0d28) padding-box,linear-gradient(90deg,#ffd462,#fff,#9fe0ff,#ffb9e6,#ffd462,#fff,#c9b6ff,#ffd462) border-box;background-size:auto,auto,300% 100%;box-shadow:0 0 0 1.2px #5a3410,0 0 12px rgba(160,215,255,.5)}
+.gl-tp.tp6::after{content:"";position:absolute;top:0;bottom:0;left:0;width:16%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:empShine 4.8s ease-in-out infinite}
+.gl-tp.tp6 span{flex-direction:row;align-items:center;gap:10px}.gl-tp.tp6 .gl-crown{width:58px;filter:drop-shadow(0 0 5px rgba(255,255,255,.95)) drop-shadow(0 0 8px rgba(255,205,95,.7))}
+.gl-tp.tp6 b{font-size:17px;letter-spacing:1px}.gl-tp.tp6 em{color:#d5ecff!important;font-size:11px}
+.gl-tp.tp6.on{box-shadow:0 0 0 1.2px #5a3410,0 0 0 3.2px #8fd6ff,0 0 16px rgba(150,215,255,.95)}
+.emp-hero.bril{background:radial-gradient(80% 90% at 50% 0,#4a69c8 0,transparent 70%),radial-gradient(90% 90% at 100% 110%,#7d3fae 0,transparent 60%),linear-gradient(160deg,#111642,#070819);box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.8px #ffd873,0 4px 16px rgba(90,140,220,.45);color:#eaf6ff}
+.emp-hero.bril img{display:block;width:min(100%,190px);height:auto;margin:0 auto 2px;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 16px rgba(160,218,255,.9))}.emp-hero.bril strong{font-size:22px;letter-spacing:2.4px;margin:3px 0 7px}
+.emp-hero.bril button{border-color:#fff;color:#fff;background:#26357c}
+.gl-shop.t6 .gl-card{border-color:#8fb9e6;background:#f8fcff}.gl-shop.t6 .gl-th{background:radial-gradient(80% 60% at 50% 22%,#4a69c8 0,transparent 75%),linear-gradient(170deg,#1b2560,#0b0d28)}.gl-shop.t6 .gl-secs .on{background:#1b2560;color:#fff}
+/* --- вознесение --- */
+.modal.crowning .sheet:has(.cr-m.bril){background:radial-gradient(90% 46% at 50% 24%,#5b7fe0 0,transparent 70%),radial-gradient(90% 60% at 50% 110%,#8a3fae 0,transparent 62%),linear-gradient(180deg,#141b4e,#070819);box-shadow:inset 0 0 0 2.4px #fff,inset 0 0 0 4.6px #ffd873,0 0 46px rgba(150,215,255,.75);border-color:#2b2150}
+.cr-m.bril .big-t{position:relative;z-index:2}.cr-m.bril .cr-st{margin-top:34px}.cr-m.bril .cr-st::before{width:520px;height:520px;margin:-260px;background:repeating-conic-gradient(from 0deg,rgba(255,211,106,.6) 0 3deg,transparent 3deg 8deg,rgba(150,220,255,.6) 8deg 11deg,transparent 11deg 16deg,rgba(255,180,228,.55) 16deg 19deg,transparent 19deg 24deg)}
+.cr-m.bril .cr-st::after{left:-44px;right:-44px;background:linear-gradient(180deg,transparent,#0e1238 88%)}.cr-m.bril .sub{color:#cfe6ff}.cr-m.bril .cr-g div{box-shadow:inset 0 0 0 1.3px rgba(190,232,255,.85);color:#eaf6ff}.cr-m.bril .cr-g i img{height:36px}
+.crowning .cr-m.bril .btn.big{background:linear-gradient(112deg,#fff,#c9edff 24%,#fff6cf 48%,#ffd462 72%,#fff);color:#1c1546;border-color:#2b2150;box-shadow:0 4px 0 #5a3410,0 0 22px rgba(160,218,255,.9)}
+@media(max-width:359px){#app .title-badge.emp.bril{padding-left:52px;font-size:11px}.title-badge.emp.bril img{height:46px}.tl-bril .te-top{height:100px}.tl-bril .te-top img{height:108px}}
+@media(max-height:640px){.tl-bril .te-top{height:92px}.tl-bril .te-top img{height:100px}}
+@media(prefers-reduced-motion:reduce){.bril-txt,.top.tg-bril,.top.tg-bril::after,.gl-tp.tp6::after,.title-badge.emp.bril::before{animation:none!important}}
