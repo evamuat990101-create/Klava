@@ -9,10 +9,10 @@
   const RATE = 3;   // очков за 1 ❤️
   const toHearts = (p) => Math.round(p / RATE);
   const LIST = [
-    { id: "zhora", icon: "🦜", name: "Жора, повтори!", desc: "Жора показывает цепочку — повтори её. С каждым разом длиннее!", maxP: 150, isNew: 1 },
-    { id: "run", icon: "🏃‍♀️", name: "Бегом на свадьбу", desc: "Клава опаздывает! Прыгай через носки Жоры и котов, лови букеты.", maxP: 180, isNew: 1 },
-    { id: "diff", icon: "🔍", name: "Найди отличия", desc: "Две Клавы в разных нарядах. Найди все отличия, пока идёт время.", maxP: 180, isNew: 1 },
-    { id: "words", icon: "📝", name: "Словечки", desc: "Собери слово из букв: косметика, свадьба, салон бабы Зои.", maxP: 180, isNew: 1 },
+    { id: "zhora", icon: "🦜", name: "Жора, повтори!", desc: "Жора показывает цепочку — повтори её. С каждым разом длиннее!", maxP: 150 },
+    { id: "run", icon: "🏃‍♀️", name: "Бегом на свадьбу", desc: "Клава опаздывает! Прыгай через носки Жоры и котов, лови букеты.", maxP: 180 },
+    { id: "diff", icon: "🔍", name: "Найди отличия", desc: "Две Клавы в разных нарядах. Найди все отличия, пока идёт время.", maxP: 180 },
+    { id: "words", icon: "📝", name: "Словечки", desc: "Собери слово из букв: косметика, свадьба, салон бабы Зои.", maxP: 180 },
     { id: "petal", icon: "🌷", name: "Смена в «Лепесток-24»", desc: "Лови заказы в цветочном киоске. Жору не трогай!", maxP: 180 },
     { id: "rain", icon: "🌸", name: "Цветочный дождь", desc: "Лови корзинкой цветы с неба. Носки Жоры и кетчуп — мимо!", maxP: 180 },
     { id: "gems", icon: "💠", name: "Кристаллики", desc: "Меняй соседние кристаллики местами: три в ряд — и они твои.", maxP: 200 },
@@ -509,7 +509,7 @@
     // где искать каждое отличие (в координатах рисунка Клавы), с запасом
     const REG = {
       head: [[60, -160, 724, 370]], eyes: [[110, 340, 674, 570]], ears: [[30, 430, 215, 730], [569, 430, 754, 730]],
-      neck: [[230, 770, 554, 1100]], top: [[60, 800, 724, 1100]], lips: [[280, 575, 504, 725]], nose: [[305, 455, 479, 615]],
+      neck: [[230, 770, 554, 1100]], top: [[60, 800, 724, 1100]], lips: [[280, 575, 504, 725]], nose: [[305, 492, 479, 625]],
       hair: [[-60, -60, 260, 1100], [524, -60, 844, 1100], [60, -60, 724, 240]],
     };
     // волосы — всё вокруг лица, но не само лицо
@@ -521,13 +521,23 @@
       const KI = window.KlavaItems, of = (s, skip) => KI.ALL.filter((it) => it.slot === s && !(skip || []).includes(it.kind));
       return (POOL = { top: of("top"), neck: of("neck"), ears: of("ears", ["studs"]), head: of("head", ["veil_hat"]), eyes: of("eyes") });
     };
-    const swap = (slot, cur) => pickOne(pool()[slot].filter((it) => !cur || it.kind !== cur.kind || it.c !== cur.c));
+    // Отличие обязано быть видно (1.01.2027: «пишет 4, а есть только 3»). Причёски «Сияния» не красятся обычным цветом, купленный нос закрывал старый,
+    // а серьги, цепочки и помады отличались оттенком, которого не разглядеть. Что с чем не спутать, измерено по точкам на рисунке.
+    const far = (a, b, d) => { const p = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : null), x = p(a), y = p(b); return !x || !y || Math.max(...x.map((v, i) => Math.abs(v - y[i]))) >= d; };
+    const paints = (st) => st !== "nest" && !(window.KlavaGlow && KlavaGlow.hairs().some((r) => r.hair === st));   // меняет ли причёска цвет
+    const BIG = ["hoops", "chandelier"];   // крупные серьги: мелкие и «есть — нет» разглядеть трудно
+    const swap = (slot, cur) => pickOne(pool()[slot].filter((it) => !cur || it.kind !== cur.kind));   // другая вещь, а не та же другого цвета
     const toggle = (slot) => (o) => { o.wear[slot] = o.wear[slot] && Math.random() < 0.45 ? undefined : swap(slot, o.wear[slot]); };
+    const SHAPE = ["neat", "snub", "straight", "roman", "soft", "doll", "heart", "fox", "star", "gem"];   // носы из «Макияжа» (noseShape), остальные — из процедур (nose)
+    const NOSE = { drop: "button pig neat snub soft fox star gem", button: "drop upturned pig neat snub straight roman doll heart fox star gem", upturned: "button pig fox",
+      pig: "drop button upturned neat snub straight roman soft doll heart fox star gem", neat: "drop button pig", snub: "drop button pig fox", straight: "button pig fox", roman: "button pig fox",
+      soft: "drop pig fox gem", doll: "button pig fox", heart: "button pig fox", fox: "drop button upturned pig snub straight roman soft doll heart", star: "drop button pig", gem: "drop button pig soft" };
     const MUT = {
-      top: (o) => { const c = o.wear.top && o.wear.top.c; o.wear.top = pickOne(pool().top.filter((it) => it.c !== c)); }, neck: toggle("neck"), ears: toggle("ears"), head: toggle("head"), eyes: toggle("eyes"),
-      lips: (o) => { o.makeup.lips = pickOne(LIPS.filter((c) => c !== o.makeup.lips)); },
-      nose: (o) => { o.nose = pickOne(["drop", "button", "upturned", "pig"].filter((n) => n !== o.nose)); },
-      hair: (o) => { o.hairColor = pickOne(HAIRC.filter((c) => c !== o.hairColor)); },
+      top: (o) => { const c = o.wear.top && o.wear.top.c; o.wear.top = pickOne(pool().top.filter((it) => it.c !== c)); }, neck: toggle("neck"), head: toggle("head"), eyes: toggle("eyes"),
+      ears: (o) => { const c = o.wear.ears, big = (i) => BIG.includes(i.kind); o.wear.ears = c && big(c) && Math.random() < 0.45 ? undefined : pickOne(pool().ears.filter((i) => (c ? i.kind !== c.kind && (big(i) || big(c)) : big(i)))); },
+      lips: (o) => { o.makeup.lips = pickOne(LIPS.filter((c) => far(c, o.makeup.lips, 50))); },
+      nose: (o) => { const n = pickOne((NOSE[o.noseShape || o.nose] || "pig").split(" ")); if (SHAPE.includes(n)) o.noseShape = n; else { o.nose = n; o.noseShape = undefined; } },
+      hair: (o) => { o.hairColor = pickOne(HAIRC.filter((c) => far(c, o.hairColor, 60))); },
     };
     function look(me) {
       const P = pool(), o = Object.assign({}, me, { mood: "normal", view: VIEW, aura: 0, head: null, ears: null, neck: null, wear: {}, makeup: Object.assign({}, me.makeup || {}) });
@@ -538,27 +548,29 @@
     const copy = (o) => Object.assign({}, o, { wear: Object.assign({}, o.wear), makeup: Object.assign({}, o.makeup) });
     // раунд: основа, её копия с n отличиями; «волосы» и «голова» вместе не бывают — их места на картинке перекрываются
     function round(me, n) {
-      const base = look(me), v = copy(base);
-      let types = shuffle(Object.keys(MUT));
-      if (me.hairStyle === "nest") types = types.filter((t) => t !== "hair");   // у «гнезда» цвет не меняется
-      const diffs = [];
-      for (const t of types) { if (diffs.length >= n) break; if ((t === "hair" && diffs.includes("head")) || (t === "head" && diffs.includes("hair"))) continue; diffs.push(t); }
-      diffs.forEach((t) => MUT[t](v));
+      const base = look(me), diffs = [], A = window.KlavaArt, sig = (o) => (A ? A.klavaSVG(o).replace(/(?:\bid="|url\(#|href="#)[\w-]+/g, "") : Math.random());
+      let v = copy(base), was = sig(v);
+      const types = shuffle(Object.keys(MUT)).filter((t) => t !== "hair" || paints(me.hairStyle));   // «гнездо» и причёски «Сияния» цвет не меняют
+      for (const t of types) {
+        if (diffs.length >= n) break; if ((t === "hair" && diffs.includes("head")) || (t === "head" && diffs.includes("hair"))) continue;
+        const u = copy(v); MUT[t](u); const now = sig(u); if (now === was) continue;   // на рисунке ничего не поменялось — берём другое отличие
+        v = u; was = now; diffs.push(t);
+      }
       return { base, v, diffs };
     }
     return { VIEW, REG, hit, MUT, look, copy, round };
   })();
   G.diff = (area, hud, end, api) => {
-    const A = window.KlavaArt, REG = DIFF.REG, TIME = 60000;
+    const A = window.KlavaArt, REG = DIFF.REG, TIME = 60000, HINT = 14000;
     const me = api.opts ? api.opts({ mood: "normal" }) : { hairStyle: "long", hairColor: "#FF8CC4", skinLv: 10, teethLv: 9, nose: "upturned", glasses: "lenses" };
     area.innerHTML = `<div class="df"><div class="df-info" id="dfInfo"></div>
         <div class="df-pics"><div class="df-pic" id="dfL"></div><div class="df-pic" id="dfR"></div></div></div>
       <div class="mg-tip">Нажимай на отличия на любой из картинок. Промах — минус 3 секунды.</div>`;
     const info = area.querySelector("#dfInfo"), picL = area.querySelector("#dfL"), picR = area.querySelector("#dfR");
-    let round = 0, diffs = [], found = [], got = 0, total = 0, lock = false, done = false, endAt = Date.now() + TIME, optL = null, optR = null;
+    let round = 0, diffs = [], found = [], got = 0, total = 0, lock = false, done = false, endAt = Date.now() + TIME, optL = null, optR = null, hintAt = 0;
     const timers = [], later = (fn, ms) => timers.push(setTimeout(fn, ms));
     function newRound() {
-      round++; found = []; lock = false;
+      round++; found = []; lock = false; hintAt = Date.now() + HINT;
       const r = DIFF.round(me, round >= 3 ? 4 : 3), flip = Math.random() < 0.5;
       diffs = r.diffs; optL = flip ? r.v : r.base; optR = flip ? r.base : r.v;
       picL.innerHTML = A.klavaSVG(optL); picR.innerHTML = A.klavaSVG(optR);
@@ -586,6 +598,13 @@
         svg.insertAdjacentHTML("beforeend", `<ellipse class="df-ok" cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" rx="${(x2 - x1) / 2 + 8}" ry="${(y2 - y1) / 2 + 8}" fill="none" stroke="#FF2F7D" stroke-width="16"/>`);
       }
     }
+    // долго не может найти — подсвечиваем одно из оставшихся отличий (1.01.2027)
+    const unhint = () => area.querySelectorAll(".df-hint").forEach((x) => x.remove());
+    function hint() {
+      const t = diffs.find((x) => !found.includes(x)); if (!t || lock) return; hintAt = Date.now() + HINT; unhint();
+      for (const pic of [picL, picR]) { const svg = pic.querySelector("svg"); if (svg) for (const r of t === "hair" ? [[70, -40, 714, 250]] : REG[t]) svg.insertAdjacentHTML("beforeend", `<ellipse class="df-hint" cx="${(r[0] + r[2]) / 2}" cy="${(r[1] + r[3]) / 2}" rx="${(r[2] - r[0]) / 2 + 14}" ry="${(r[3] - r[1]) / 2 + 14}"/>`); }
+      api.toast("💡 Подсказка: присмотрись сюда");
+    }
     function miss(pic, e) {
       const r = pic.getBoundingClientRect(), x = document.createElement("i");
       x.className = "df-x"; x.textContent = "✕"; x.style.left = e.clientX - r.left + "px"; x.style.top = e.clientY - r.top + "px";
@@ -598,15 +617,15 @@
       const svg = pic.querySelector("svg"); if (!svg || !svg.getScreenCTM()) return;
       const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
       const p = pt.matrixTransform(svg.getScreenCTM().inverse());
-      let best = null, bestA = Infinity;
+      let best = null, bestA = Infinity, was = false;
       if (diffs.includes("hair") && !found.includes("hair") && hairAt(e.target, pic === picL ? optL : optR, svg, p)) best = ["hair", [p.x - 80, p.y - 80, p.x + 80, p.y + 80]];
-      else for (const t of diffs) if (t !== "hair") for (const r of REG[t]) {   // из подходящих мест берём самое маленькое (серьга важнее одежды вокруг)
+      else for (const m of [0, 14]) { if (best || was) break; for (const t of diffs) if (t !== "hair") for (const r of REG[t]) {   // из подходящих мест берём самое маленькое (серьга важнее одежды вокруг); мимо всех — ищем рядом, с запасом m
         const a = (r[2] - r[0]) * (r[3] - r[1]);
-        if (p.x >= r[0] && p.x <= r[2] && p.y >= r[1] && p.y <= r[3] && a < bestA) { best = [t, r]; bestA = a; }
-      }
-      if (!best) return miss(pic, e);
-      if (found.includes(best[0])) return;   // уже найдено — не штрафуем
-      found.push(best[0]); total++; got += 7; hud.score(got); api.haptic("success"); mark(best[1]); drawInfo();
+        if (p.x < r[0] - m || p.x > r[2] + m || p.y < r[1] - m || p.y > r[3] + m) continue;
+        if (found.includes(t)) was = true; else if (a < bestA) { best = [t, r]; bestA = a; }   // найденное рядом не мешает засчитать новое
+      } }
+      if (!best) return was ? undefined : miss(pic, e);   // уже найдено — не штрафуем
+      found.push(best[0]); hintAt = Date.now() + HINT; unhint(); total++; got += 7; hud.score(got); api.haptic("success"); mark(best[1]); drawInfo();
       if (found.length === diffs.length) { lock = true; got += 5; hud.score(got); info.innerHTML = "Все отличия найдены! ✨"; later(newRound, 900); }
     }
     for (const pic of [picL, picR]) pic.addEventListener("pointerdown", (e) => tap(pic, e));
@@ -615,6 +634,7 @@
     const timer = setInterval(() => {
       const left = Math.max(0, endAt - Date.now()); hud.time(Math.ceil(left / 1000) + " с");
       if (left <= 0 && !done) { done = true; clearInterval(timer); end({ score: got, title: "ВРЕМЯ!", text: `Найдено отличий: ${total}` }); }
+      else if (!done && !lock && Date.now() > hintAt) hint();
     }, 200);
     function stop() { done = true; clearInterval(timer); timers.forEach(clearTimeout); }
     return stop;
@@ -734,7 +754,7 @@
     const s = screen(); s.dataset.g = id;
     s.innerHTML = `<div class="gs-in">
       <div class="gs-top"><button class="gs-x" id="gsQuit">✕ Закрыть</button><div class="gs-name"><i>${g.icon}</i><b>${g.name}</b></div></div>
-      <div class="gs-st"><span class="gs-t">⏱ <b id="mgT"></b></span><span class="gs-s"><b id="mgS">0</b> ❤️</span></div>
+      <div class="gs-st"><span class="gs-t">${g.ic == null ? "⏱ " : g.ic}<b id="mgT"></b></span><span class="gs-s"><b id="mgS">0</b> ❤️</span></div>
       <div class="mg-area gs-area" id="mgA"></div></div>`;
     s.classList.remove("in"); void s.offsetWidth; s.classList.add("in");
     let shownS = 0;
@@ -750,26 +770,44 @@
     running = () => { done = true; stop(); };
     el("gsQuit").addEventListener("click", back);
   }
+  const offer = (h, gl) => `<b>🎬 ${h ? `Хочешь в 2 раза больше?` : `Хочешь ${gl} 💎?`}</b>${h ? `<small>Ещё <em>+${h} ❤️</em> и <em>+${gl} 💎</em></small>` : ""}<small>Досмотри рекламу до конца</small>`;
   // конец игры: итог прямо на игровом экране, «Ещё раз» или «К Клаве»
   function finish(id, res) {
     const g = LIST.find((x) => x.id === id);
     const r = api.onEnd(id, toHearts(res.score || 0));
     lastGot += r.got;
-    const s = screen(), box = document.createElement("div");
+    const s = screen(), box = document.createElement("div"), ad = api.ad && api.ad.on() ? api.ad : null;   // реклама за награду (AdsGram): только в Телеграме
     box.className = "gs-end";
     box.innerHTML = `<div class="gs-card"><div class="big-t">${res.title}</div>
-      <div class="gs-got">+<b id="gsGot">0</b> ❤️</div>
+      <div class="gs-got">+<b id="gsGot">0</b> ❤️<i id="gsGl" hidden>+${ad ? ad.gl : 0} 💎</i></div>
       <div class="sub">${res.text}</div>
       ${r.record ? `<div class="gs-rec">🏆 Новый рекорд!</div>` : `<div class="sub">Рекорд: ${r.best} ❤️</div>`}
+      ${ad ? `<button class="gs-ad" id="gsAd">${offer(r.got, ad.gl)}</button>` : ""}
       <button class="btn big" id="gsAgain">▶ Ещё раз</button>
       <button class="btn big dark" id="gsBack">← К Клаве</button></div>`;
     s.appendChild(box);
-    const n = el("gsGot"), t0 = performance.now();
-    const step = (t) => { const k = Math.min(1, (t - t0) / 800); n.textContent = Math.round(r.got * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
+    const n = el("gsGot"), count = (from, to) => { const t0 = performance.now(), step = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / 800)); n.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
+    count(0, r.got);
+    let adAt = 0;   // когда нажали «посмотреть рекламу»: пока ролик загружается, с итога не уходим (но не дольше 12 секунд)
+    if (ad) {
+      ad.warm(); const b = el("gsAd");
+      b.addEventListener("click", () => {
+        if (b.disabled) return;
+        b.disabled = true; adAt = Date.now(); b.innerHTML = "<b>Загружаю ролик…</b>";
+        const go = ad.watch({ h: r.got, gone: () => !box.isConnected,
+          ok: (h, gl) => {   // ролик досмотрен: ❤️ и 💎 уже в копилке
+            lastGot += h;
+            if (!box.isConnected) return api.toast(`+${h} ❤️ и +${gl} 💎 за рекламу`);
+            b.className = "gs-ad done"; b.innerHTML = `<b>✓ ${h ? "Удвоено!" : "Начислено!"} <em>${h ? `+${h} ❤️ ` : ""}+${gl} 💎</em></b>`; el("gsGl").hidden = false; if (h) count(r.got, r.got + h); if (api.confetti) api.confetti(30);
+          },
+          end: (ok) => { adAt = 0; if (!ok && box.isConnected) { b.disabled = false; b.innerHTML = offer(r.got, ad.gl); } } });
+        if (!go) { adAt = 0; b.disabled = false; b.innerHTML = offer(r.got, ad.gl); }
+      });
+    }
+    const wait = () => adAt && Date.now() - adAt < 12000 && (api.toast("Ролик уже загружается…"), true);
     if (r.got >= g.max * 0.5 && api.confetti) api.confetti(36);
-    el("gsAgain").addEventListener("click", () => start(id));
-    el("gsBack").addEventListener("click", close);
+    el("gsAgain").addEventListener("click", () => { if (!wait()) start(id); });
+    el("gsBack").addEventListener("click", () => { if (!wait()) close(); });
   }
   function back() {   // ✕ во время игры: выйти без лайков; после конца — просто вернуться
     if (running) { running(); running = null; close(); api.toast("Игра прервана — лайки за неё не начислены"); }
@@ -784,5 +822,7 @@
     api.onClose(lastGot);
   }
 
-  window.KlavaGames = { LIST, open, close, init: (a) => { api = a; }, DIFF };
+  // новые игры из других файлов (games2.js): карточки — в начало списка
+  const add = (defs, fns) => { defs.forEach((g) => { g.max = toHearts(g.maxP); }); LIST.unshift(...defs); Object.assign(G, fns); };
+  window.KlavaGames = { LIST, open, close, add, init: (a) => { api = a; }, DIFF };
 })();

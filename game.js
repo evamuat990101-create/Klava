@@ -10,7 +10,7 @@
   const SND = window.KlavaSound || { sfx() { }, voice() { return 0; }, pick() { }, seq() { }, loop() { }, setMuted() { }, isMuted: () => true };
   const SAL = window.KlavaSalon;
   const KH = window.KlavaHome;   // «Дом»: уход за Клавой и Жорой — шкалы, сон, мимика (home.js, обновление 16.12)
-  const GAMES_V = 4;   // номер набора «Игр»: вырос — на вкладке «Игры» точка «новое» (3 — 16.12: туда переехали «Цветочный» и «Герои»)
+  const GAMES_V = 5;   // номер набора «Игр»: вырос — на вкладке «Игры» точка «новое» (5 — 1.01.2027: четыре новые мини-игры; 3 — 16.12: туда переехали «Цветочный» и «Герои»)
   const KC = window.KlavaChars;   // «Персонажи»: герои сериала, ступени «лучше / хуже» и их сундуки (chars.js)
   const KF = window.KlavaFlowers;   // «Цветочный»: 3D-остров с Клавиной цветочной лавкой (flowers.js, three.js грузится при первом входе)
   const GFT = window.KlavaGifts;    // подарки: вещь подруге или игроку из топа и «Хочу в подарок» (gifts.js, с 26.12.2026)
@@ -1568,11 +1568,12 @@
       : `На сегодня всё. Новые ролики — в 04:00 по Москве`;
     return `<div class="card"><div class="row"><div class="pn"><b>🎬 Посмотри рекламу</b><div class="sub">${sub}</div></div>${btn}</div></div>`;
   }
-  function watchAd() {
-    if (adBusy || !adOn()) return;
-    if (adsLeft() <= 0) return toast("На сегодня всё — новые ролики в 04:00 по Москве");
-    adBusy = true; adWhy = ""; drawPanel();
-    const guard = setTimeout(() => { adBusy = false; drawPanel(); }, 120000);   // на случай, если ролик так и не ответил
+  // g — ролик на итоге мини-игры (1.01.2027): { h — сколько ❤️ добавить к 💎, gone() — игрок уже ушла с итога, ok(h, gl) — начислено, end(ok) — ролик закончился }
+  function watchAd(g) {
+    if (adBusy || !adOn()) return false;
+    if (adsLeft() <= 0) { toast("На сегодня всё — новые ролики в 04:00 по Москве"); return false; }
+    adBusy = true; adWhy = ""; if (!g) drawPanel();
+    const guard = setTimeout(() => { adBusy = false; if (g) g.end(false); else drawPanel(); }, 120000);   // на случай, если ролик так и не ответил
     // один ролик — один алмаз, даже если «досмотрел» придёт дважды (событие и ответ show)
     let paid = false;
     const pay = adPay = () => {
@@ -1582,22 +1583,24 @@
       S.ads = { day: d, n: (S.ads && S.ads.day === d ? S.ads.n : 0) + 1 };
       S.adsAll = (S.adsAll || 0) + 1;
       S.glitter += AD_REWARD;
+      const h = g ? Math.max(0, Math.round(+g.h || 0)) : 0; if (h) { S.likes += h; if (HOL) HOL.ev("h", h); }
       save(); syncNow();   // в телефон, облако и боту — сразу
       try {
-        SND.sfx("sparkle"); haptic("success"); zhora("Блёстки! Блёстки!");
+        SND.sfx("sparkle"); haptic("success"); if (g) return g.ok(h, AD_REWARD);
+        zhora("Блёстки! Блёстки!");
         const left = adsLeft();
         toast(`+${AD_REWARD} 💎 за рекламу · ${!AD_PER_DAY ? `сегодня: ${adsToday()}` : left > 0 ? `осталось сегодня: ${left}` : "на сегодня всё"}`);
         redraw();
       } catch (e) { console.error(e); }
     };
     adLoad()
-      .then(() => adController().show())
+      .then(() => { if (g && g.gone()) throw new Error("gone"); return adController().show(); })
       .then((r) => {
         if (r && r.done === false && !paid) throw r;
         pay();
       })
       .catch((r) => {
-        if (paid) return;   // награда уже пришла по событию — ошибку закрытия не показываем
+        if (paid || (r && r.message === "gone")) return;   // награда уже пришла по событию — ошибку закрытия не показываем
         const why = adWhy || (r && r.message === "sdk" ? "sdk" : "error");
         toast({
           skip: `Ролик закрыт раньше времени — 💎 дают только за досмотренный до конца`,
@@ -1607,7 +1610,8 @@
           sdk: "Реклама не загрузилась — проверь интернет и попробуй ещё раз",
         }[why] || "Реклама не показалась — попробуй ещё раз позже");
       })
-      .finally(() => { clearTimeout(guard); adBusy = false; if (adPay === pay) adPay = null; redraw(); });
+      .finally(() => { clearTimeout(guard); adBusy = false; if (adPay === pay) adPay = null; if (g) g.end(paid); else redraw(); });
+    return true;
   }
 
   // ---------------- приглашения ----------------
@@ -4305,6 +4309,7 @@
   // в играх каждое касание ещё и звучит
   const gameHaptic = (k) => { haptic(k); SND.sfx(k === "error" ? "boing" : k === "success" ? "sparkle" : "pop", { vol: 0.45, rate: 0.9 + Math.random() * 0.3 }); };
   KG.init({ toast, haptic: gameHaptic, confetti, tg: () => TG, onEnd: gameEnd, onClose: gameClosed,
+    ad: { on: () => adOn() && adsLeft() > 0, gl: AD_REWARD, watch: watchAd, warm: () => { if (adOn()) adLoad().catch(() => { }); } },   // «×2 ❤️ и 💎 за рекламу» на итоге игры
     opts: (extra) => optsOf(S, extra), zhora: () => A.zhoraSVG(S.zhoraWear), sfx: (n, o) => SND.sfx(n, o) });
   if (C2) C2.init({
     S: () => S, info: ch2Info, tick: ch2Tick, upgrade: ch2Upgrade, rush: ch2Rush, collect: ch2Collect,
