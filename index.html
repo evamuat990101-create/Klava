@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Клава: из чучела в красотки</title>
+  <!-- картинки, в которых Клава была в прошлый раз: заказываем сразу, не дожидаясь кода, — она появляется вместе с экраном (ключ пишет game.js) -->
+  <script>try{JSON.parse(localStorage.getItem("klava_pics")||"[]").slice(0,8).forEach(function(u){if(!/^\w[\w.\/?=-]{4,90}$/.test(u))return;var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";l.href=u;document.head.appendChild(l)})}catch(e){}</script>
   <!-- async: если telegram.org отвечает медленно, игра всё равно открывается сразу -->
   <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.__tgLoaded && window.__tgLoaded()"></script>
   <link rel="stylesheet" href="style.css?v=20270101j">
 <link rel="stylesheet" href="maison.css?v=20a">
 <link rel="stylesheet" href="empire.css?v=20270101c">
 <link rel="stylesheet" href="chat.css?v=20270101j">
-<link rel="stylesheet" href="ui.css?v=20270101j">
+<link rel="stylesheet" href="ui.css?v=20270101k">
 </head>
 <body>
   <div id="app" data-v="main">
@@ -82,10 +84,10 @@
   </script>
   <script src="body.js?v=20261218c" onerror="__bad()"></script>
   <script src="empire.js?v=20270101a" onerror="__bad()"></script>
-  <script src="klava.js?v=20270101c" onerror="__bad()"></script>
+  <script src="klava.js?v=20270101k" onerror="__bad()"></script>
   <script src="items.js?v=20261220msk2" onerror="__bad()"></script>
   <script src="scenes.js?v=20270101a" onerror="__bad()"></script>
-  <script src="sound.js?v=20261210" onerror="__bad()"></script>
+  <script src="sound.js?v=20270101k" onerror="__bad()"></script>
   <script src="games.js?v=20270101j" onerror="__bad()"></script>
   <script src="games2.js?v=20270101j" onerror="__bad()"></script>
   <script src="games3.js?v=20270101j" onerror="__bad()"></script>
@@ -105,11 +107,11 @@
   <script src="season.js?v=20261226a" onerror="__bad()"></script>
   <script src="stories.js?v=20270101a" onerror="__bad()"></script>
   <script src="gifts.js?v=20270101c" onerror="__bad()"></script>
-  <script src="chat.js?v=20270101j" onerror="__bad()"></script>
+  <script src="chat.js?v=20270101k" onerror="__bad()"></script>
   <script src="santa.js?v=20270101j" onerror="__bad()"></script>
   <script src="trip.js?v=20270101a" onerror="__bad()"></script>
   <script src="auction.js?v=20270101j" onerror="__bad()"></script>
-  <script src="ui.js?v=20270101j" onerror="__bad()"></script>
-  <script src="game.js?v=20270101j" onerror="__bad()"></script>
+  <script src="ui.js?v=20270101k" onerror="__bad()"></script>
+  <script src="game.js?v=20270101k" onerror="__bad()"></script>
 </body>
 </html>

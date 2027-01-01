@@ -746,6 +746,14 @@
     const vis = W / Math.min(W / 1004, H / 3110), need = 2 * Math.max(502, 392 - s[0], s[1] - 392) + 70, w = tab === "main" || $("app").classList.contains("solo") ? need : Math.min(need, vis * 1.45);
     return w > vis ? `${Math.round(392 - w / 2)} -190 ${Math.round(w)} 3110` : "";
   }
+  // Адреса картинок, в которых Клава сейчас. Отдельный ключ klava_pics, к сохранению игры не относится: index.html заказывает их при
+  // следующем открытии сразу, не дожидаясь кода, — и Клава появляется раньше (1.01.2027)
+  let picsAt = 0, picsWas = "";
+  function keepPics(el) {
+    if (tab === "glow" || Date.now() - picsAt < 3000) return; picsAt = Date.now();
+    const u = [...new Set([...el.querySelectorAll("image")].map((i) => i.getAttribute("href")))].filter((x) => x && /^[\w./?=-]{5,90}$/.test(x)).slice(0, 8), s = JSON.stringify(u);
+    if (s !== picsWas) { picsWas = s; try { localStorage.setItem("klava_pics", s); } catch (e) { } }
+  }
   function drawKlava(immediate=false) {
     const o0 = { expr, live: true, full: stageFull() }, cf = careFace();
     if (cf) {   // уход: спит — глаза закрыты и «Zz» (настроение не важно); грустит или устала — такое лицо вместо спокойного
@@ -759,7 +767,7 @@
     const full = !!o.full; klavaTab = tab; UI.track();
     if (full !== klavaFull) { klavaFull = full; document.querySelector(".stage").classList.toggle("full", full); }   // в полный рост — без значка титула (он закрыл бы ноги)
     const box = $("klava"), html = A.klavaSVG(o).replace("<svg ", '<svg preserveAspectRatio="xMidYMax meet" '), n = ++drawN, wait = A.picsWait ? A.picsWait(html) : null, old = box.firstElementChild;
-    if (!old || old.classList.contains("kl-wait") || !html.includes("<image") || (immediate===true && !wait)) { box.innerHTML = html; waitFrom = 0; dressHint(false); return; }
+    if (!old || old.classList.contains("kl-wait") || !html.includes("<image") || (immediate===true && !wait)) { box.innerHTML = html; waitFrom = 0; dressHint(false); keepPics(box); return; }
     for (const c of [...box.children]) if (c !== old) c.remove();   // ждали другой наряд — он уже не нужен
     box.insertAdjacentHTML("beforeend", html);
     const svg = box.lastElementChild;
@@ -774,7 +782,7 @@
     const ready = [...svg.querySelectorAll("image")].map((im) => new Promise((ok) => { im.addEventListener("load", ok); im.addEventListener("error", ok); }));
     Promise.race([Promise.all(ready.concat(wait || [])), new Promise((ok) => setTimeout(ok, cap))]).then(() => {
       if (n !== drawN) { svg.remove(); return; }
-      waitFrom = 0; dressHint(false); if (A.picsFix) A.picsFix(svg);
+      waitFrom = 0; dressHint(false); keepPics(svg); if (A.picsFix) A.picsFix(svg);
       for (const k in HIDE) svg.style.removeProperty(k);
       for (const c of [...box.children]) if (c !== svg) c.remove();
     });
@@ -893,7 +901,7 @@
   }
 
   function toast(t, ms) {   // ms — сколько показывать (длинной заметке после обновления — подольше)
-    const el = $("toast"); el.textContent = t; el.hidden = false;
+    const el = $("toast"); el.textContent = t; el.style.top = UI.toastTop(); el.hidden = false;
     clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), ms || 2600);
   }
   function haptic(kind) {   // вибрация в Телеграме: light / success / error

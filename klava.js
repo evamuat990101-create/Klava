@@ -2166,7 +2166,7 @@
     if (!p) PIC.go.set(u, p = new Promise((ok) => {
       const end = (good) => { PIC.go.delete(u); if (good) { PIC.ok.add(u); PIC.bad.delete(u); } else PIC.bad.set(u, Date.now()); ok(); picSweep(); };
       const go = (k) => {
-        const m = new Image();
+        const m = new Image(); m.fetchPriority = "high";   // наряд на Клаве важнее плиток гардероба: на сайте 1,5 с вместо 3–4 (1.01.2027)
         m.onload = () => { const f = () => end(true); if (m.decode) Promise.race([m.decode(), new Promise((r) => setTimeout(r, 1500))]).then(f, f); else f(); };
         m.onerror = () => { PIC.re.add(u); if (k < 3) setTimeout(go, [700, 1800, 4000][k], k + 1); else end(false); };
         m.src = u;

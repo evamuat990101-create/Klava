@@ -13,11 +13,12 @@
   const LOG = /[?&]test\b/.test(location.search) ? (window.__snd = []) : null;   // в тест-режиме — список сыгранного
   const url = (n) => (VOICE.includes(n) ? "assets/voice/" : "assets/sfx/") + n + ".mp3";
 
-  // файлы скачиваем заранее (через секунду после запуска), а расшифровываем на первом касании
+  // файлы скачиваем заранее, а расшифровываем на первом касании. Сначала — картинки Клавы: до касания звук всё равно молчит,
+  // а полмегабайта звуков на медленной сети задерживали её на секунду (1.01.2027). Ждём картинки не дольше 7 секунд
   function fetchAll() {
-    for (const n of SFX.concat(VOICE)) if (!raw[n]) raw[n] = fetch(url(n)).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null);
+    for (const n of SFX.concat(VOICE)) if (!raw[n]) raw[n] = fetch(url(n), { priority: "low" }).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null);
   }
-  setTimeout(fetchAll, 1200);
+  (function wait(n) { setTimeout(() => { const P = window.KlavaArt && window.KlavaArt.pics; if (n > 0 && (!P || P.go.size)) wait(n - 1); else fetchAll(); }, n === 12 ? 1200 : 500); })(12);
   function unlock() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;

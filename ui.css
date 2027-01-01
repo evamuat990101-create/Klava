@@ -158,7 +158,8 @@
 .gl-bar.low{left:max(8px,calc(50% - 222px));right:auto;bottom:calc(var(--nav) + 12px);transform:none;width:min(444px,calc(100% - 16px));height:58px;z-index:12;border:2.5px solid #fff}
 .gl-bar.low .gl-bb{font-size:14px;max-width:52%}
 body.gl-try .ui-strip{visibility:hidden}body.gl-try .salon{visibility:visible}
-.kl-hint{z-index:6}
+.kl-hint{z-index:6;bottom:calc(var(--nav) + 84px)}#app[data-v=beauty] .kl-hint{bottom:calc(var(--nav) + var(--sh) + 8px)}#app[data-v=wear] .kl-hint{left:calc((100% - var(--col))/2);bottom:calc(var(--nav) + 88px)}#app.solo[data-v=wear] .kl-hint{left:50%;bottom:calc(var(--nav) + 26px)}
+.toast{pointer-events:none}   /* надпись не мешает нажимать то, что под ней */
 /* ---- все разделы ---- */
 .ui-all h4{margin:13px 2px 7px;font:900 14px/1 "Mont",sans-serif;text-align:left}.ui-all h4:first-of-type{margin-top:4px}
 .ui-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}

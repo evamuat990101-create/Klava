@@ -121,5 +121,12 @@
   }
   setTimeout(() => probe(0), 7000);
   window.addEventListener("resize", () => { clearTimeout(fit.t); fit.t = setTimeout(() => fit(), 120); });
-  window.KlavaUI = { init: (x) => { api = x; }, mode, after, seg, dots, left, fit: () => fit(), care, track, undo, undoReset, solo, up, menu, nav, isMain: () => cur === "main", MODE };
+  // всплывающая надпись в «Гардеробе» встаёт под вкладками, чтобы их не закрывать; на других экранах — на своём месте
+  function toastTop() {
+    const A = $("app"), M = $("modal"); if (!A || A.dataset.v !== "wear" || (M && !M.hidden)) return "";
+    const y = Math.max(0, ...[$("uiSeg"), $("uiTop")].map((e) => (e ? e.getBoundingClientRect() : { height: 0 })).filter((r) => r.height > 4).map((r) => r.bottom));
+    return y > 40 && y < innerHeight * .4 ? `${Math.round(y + 8)}px` : "";
+  }
+
+  window.KlavaUI = { toastTop, init: (x) => { api = x; }, mode, after, seg, dots, left, fit: () => fit(), care, track, undo, undoReset, solo, up, menu, nav, isMain: () => cur === "main", MODE };
 })();

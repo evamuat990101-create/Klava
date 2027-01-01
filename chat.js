@@ -47,7 +47,8 @@
     if (busy) return; busy = true; at = Date.now(); let r = null; try { r = await srv({ op: "p_dir" }); } catch (e) { } busy = false;
     if (!isObj(r) || !Array.isArray(r.d)) { fails++; if (open) state(); return; } fails = 0; setDir(r); if (open && view === "dir") { state(); draw(); }
   }
-  function setDir(r) { dir = r.d.filter((x) => isObj(x) && /^[0-9a-f]{12}$/.test(x.k)); shut = r.no ? 1 : 0; dirAt = Date.now(); friends = dir.filter((x) => x.st === 1).length; asks = dir.filter((x) => x.st === "in").length; dm = dir.reduce((n, x) => n + (x.st === "in" ? 1 : +x.un || 0), 0); tabs(); paint(); }
+  function setDir(r) { dir = r.d.filter((x) => isObj(x) && /^[0-9a-f]{12}$/.test(x.k)); shut = r.no ? 1 : 0; dirAt = Date.now(); recount(); tabs(); paint(); }
+  function recount() { friends = dir.filter((x) => x.st === 1).length; asks = dir.filter((x) => x.st === "in").length; dm = dir.reduce((n, x) => n + (x.st === "in" ? 1 : +x.un || 0), 0); }
   async function loadPm(first) {
     if (busy || !cur) return; busy = true; at = Date.now(); const k = cur.k; let r = null; try { r = await srv({ op: "p_new", k, a: first ? 0 : dlast }); } catch (e) { } busy = false;
     if (!cur || cur.k !== k || view !== "pm") return; if (isObj(r) && (r.end || r.wait)) { api.toast(`${cur.n}: вы больше не в друзьях`); return go("dir"); }
@@ -196,7 +197,7 @@
       case "ctTab": go(v === "dir" ? "dir" : "all"); break;
       case "ctAsk": { const y = L.find((q) => q.k === v) || api.row(v) || g; if (y) askPm(v, y.n, y.s); break; }
       case "ctPm": if (g && g.st === 1) go("pm", { k: g.k, n: g.n, s: g.s }); else if (g) api.modal(`<div class="ct-me"><div class="ct-mn">${esc(g.n)}</div><div class="sub">Заявка отправлена. Ждём ответа</div><button class="btn" data-act="ctNo" data-v="${g.k}">Отменить заявку</button><button class="btn link" data-act="close">Закрыть</button></div>`); break;
-      case "ctYes": if (g) one2("p_yes", v, () => { go("pm", { k: g.k, n: g.n, s: g.s }); }); break;
+      case "ctYes": if (g) one2("p_yes", v, () => { g.st = 1; recount(); paint(); go("pm", { k: g.k, n: g.n, s: g.s }); }); break;
       case "ctNo": one2("p_end", v, () => { api.closeModal(); go("dir"); }); break;
       case "ctShut": srv({ op: "p_set", no: shut ? 0 : 1 }).then((r) => { if (isObj(r) && Array.isArray(r.d)) { setDir(r); api.toast(shut ? "Теперь тебя нельзя добавить в друзья" : "Заявки снова приходят"); } $("ctF").dataset.w = ""; state(); }, () => { api.toast("Нет связи. Попробуй ещё раз"); $("ctF").dataset.w = ""; state(); }); break;
       case "ctPeer": if (cur) api.modal(`<div class="ct-me"><div class="ct-mn">${esc(cur.n)}</div><button class="btn big gl" data-act="ctPl">👀 Посмотреть Клаву</button><div class="ct-2"><button class="btn" data-act="ctPr">🚩 Пожаловаться</button><button class="btn" data-act="ctPe">💔 Удалить из друзей</button></div><div class="fine">Пожалуешься — автор игры увидит последние 10 сообщений, а дружба закончится.</div><button class="btn link" data-act="close">Закрыть</button></div>`); break;
