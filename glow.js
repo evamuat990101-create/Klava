@@ -1089,7 +1089,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   function cardHTML(r) {
     const cls = `gl-card t${r.tier}${ownedR(r) ? " own" : ""}${wornR(r) ? " worn" : ""}${tryId === r.id ? " try" : ""}`;
-    return `<button class="${cls}" data-act="glCard" data-v="${r.id}"><div class="gl-th">${thumbHTML(r.id)}</div><b class="gl-nm">${r.name}</b>${theme26===-4?`<small style="color:#805367">${r.tier===1?"с "+need(1):"от "+need(r.tier)}</small>`:""}${tagHTML(r)}</button>`;
+    return `<button class="${cls}" data-act="glCard" data-v="${r.id}"><div class="gl-th">${thumbHTML(r.id)}</div><b class="gl-nm${/[а-яё]{12,}/i.test(r.name) ? " ln" : /[а-яё]{9,}/i.test(r.name) ? " lm" : ""}">${r.name.replace(/(Бриллиан|императ)(?=[а-яё]{3})/gi, "$1­")}</b>${theme26===-4?`<small style="color:#805367">${r.tier===1?"с "+need(1):"от "+need(r.tier)}</small>`:""}${tagHTML(r)}</button>`;
   }
   let count=24;
   function cards(list){

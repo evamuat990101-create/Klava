@@ -156,3 +156,7 @@
 @media(max-width:359px){#app .title-badge.emp.bril{padding-left:52px;font-size:11px}.title-badge.emp.bril img{height:46px}.tl-bril .te-top{height:100px}.tl-bril .te-top img{height:108px}}
 @media(max-height:640px){.tl-bril .te-top{height:92px}.tl-bril .te-top img{height:100px}}
 @media(prefers-reduced-motion:reduce){.bril-txt,.top.tg-bril,.top.tg-bril::after,.gl-tp.tp6::after,.title-badge.emp.bril::before{animation:none!important}}
+/* длинное слово в названии вещи не рвётся */
+#app[data-v] .panel .gl-nm.ln { font-size: 8.7px; line-height: 1.35; letter-spacing: -.2px; overflow-wrap: normal; }
+@media (max-width: 385px) { #app[data-v] .panel .gl-nm.ln { font-size: 8.1px; line-height: 1.4; } }
+@media (max-width: 352px) { #app[data-v] .panel .gl-nm.ln { font-size: 9.4px; line-height: 1.15; -webkit-line-clamp: 3; } #app[data-v] .panel .gl-nm.lm { font-size: 8.6px; line-height: 1.3; letter-spacing: -.25px; overflow-wrap: normal; } }
