@@ -1951,7 +1951,7 @@
     const u = Maison.unbag(W.dress), under = m ? MIRROR(u) : u;
     if (SLING.test(W.bag.id)) return under + draw();
     const f = W.dress.fist; Maison.hold(1); const s = draw(); Maison.hold(0); if (!s) return "";
-    const p = Maison.fingers(W.dress); return `${under}<g transform="translate(${784 + (m ? -f[0] : f[0])} ${f[1] + 45}) scale(-1 1)">${s}</g>${m ? MIRROR(p) : p}`;
+    const p = Maison.fingers(W.dress); return `${under}<g transform="${W.bag.e30 && !m ? `translate(${Maison.swap30(W.bag.e30) + f[0]} ${f[1] + 45})` : `translate(${784 + (m ? -f[0] : f[0])} ${f[1] + 45}) scale(-1 1)`}">${s}</g>${m ? MIRROR(p) : p}`;
   }
   const bagAside = (W, draw, m, ctx) => {
     const own = KlavaGlow.extra(Object.assign({}, W, { bag: null }), "bag", Object.assign({}, ctx, { own: 1 }));
@@ -1980,13 +1980,14 @@
     // вещи-картинки «✨ Сияния» (glow.js) — каждая часть на своём слое; gc.dome — макушка причёски (для шапок и бантов)
     const GL = o.wear && window.KlavaItems && window.KlavaGlow, gc = GL ? { dome: GL.dome(o), under: !!o.backBody } : null;
     if (GL) g.push(GL.backs(o.wear, gc));   // крылья — за волосами
-    if (HX) { if (HX.back) g.push(glowCut(HX, HX.back(HX.glow ? [baseHair,hc] : hc, hd, hl, topHid))); }
-    else if (!long) g.push(hairShortBack(hc, hd));
-    else if (serial) g.push(serialBack(hc));
-    else g.push(hairLongBack(hc, hd, hl, o.hairStyle !== "long"));   // длинные волосы — за спиной: плечи и руки впереди
+    const hatD = GL && o.wear.head && window.Maison && Maison.brim ? Maison.brim(o.wear.head, gc.dome) : "", underHat = (s) => { if (!hatD || !s) return s; const id = "uh" + (++gid); return `<clipPath id="${id}"><path d="${hatD}"/></clipPath><g clip-path="url(#${id})">${s}</g>`; };   // шляпы 30+: волосы над полями не видны
+    if (HX) { if (HX.back) g.push(underHat(glowCut(HX, HX.back(HX.glow ? [baseHair,hc] : hc, hd, hl, topHid)))); }
+    else if (!long) g.push(underHat(hairShortBack(hc, hd)));
+    else if (serial) g.push(underHat(serialBack(hc)));
+    else g.push(underHat(hairLongBack(hc, hd, hl, o.hairStyle !== "long")));   // длинные волосы — за спиной: плечи и руки впереди
     // образы «30+ · IMPERIAL» (hb): пряди целиком за плечами и мехом — рисуем их ещё раз до тела, а поверх него оставляем только то, что выше плеч
     const hb = o.wear && o.wear.dress && o.wear.dress.hb, upHair = (s) => { if (!hb || !s) return s; const id = "hb" + (++gid); return `<clipPath id="${id}"><path d="M-900 -900H1700V${hb === 1 ? 868 : hb}H-900Z"/></clipPath><g clip-path="url(#${id})">${s}</g>`; };
-    if (hb && HX) g.push(glowCut(HX, HX.front(HX.glow ? [baseHair,hc] : hc, hd, hl, true))); else if (hb && serial) g.push(hairSerial(hc));
+    if (hb && HX) g.push(underHat(glowCut(HX, HX.front(HX.glow ? [baseHair,hc] : hc, hd, hl, true)))); else if (hb && serial) g.push(underHat(hairSerial(hc)));
     // тело и одежда (body.js). Вещи из сундуков (o.wear) — поверх нарядов; ниже пояса видно только в полный рост (o.full)
     const W = o.wear || {}, IT = window.KlavaItems, full = !!o.full;
     // раздельный образ, у которого сменили одну половину: H — какая от него осталась, "top" или "bottom" (вторая — своя вещь)
@@ -2040,7 +2041,7 @@
     if (shoesUp) g.push(shoes);
     if (GL && W.coat && !coatLate) g.push(GL.art(W.coat, { part: "low" }));
     g.push(bare(KB.armsSkin()));
-    g.push(fitBelow(uc(cloth ? clothArt({ full, part: "up", under: !!o.backBody, noSet }) : KB.outfit(o.outfit, o.outfitColor, "up"))));
+    g.push(fitBelow(uc(cloth ? clothArt({ full, part: "up", under: !!o.backBody, noSet, nk: !!W.neck }) : KB.outfit(o.outfit, o.outfitColor, "up"))));
     const neckIn = !!(GL && W.coat && !W.neck && !o.neck && W.dress && W.dress.key24);   // украшение образа — под курткой, вместе с его воротником
     if (neckIn) g.push(GL.extra(W, "neck", gc));
     if (coatLate) g.push(GL.art(W.coat, { part: "low" }));
@@ -2051,7 +2052,7 @@
     const wand24=full&&!o.backBody&&(W.hand?.key24?held:!W.hand&&W.dress?.key24?.startsWith("d16_")?GL.art(Maison.all["yk24p16_"+W.dress.i],gc):"");
     if (held&&!wand24) g.push(fist ? itemInFist(W, held) : held + handOver(W));   // в руках (Сияние): игрушка, телефон…
     if (o.overBody) g.push(o.overBody);   // поверх одежды, под волосами (фартук цветочницы)
-    if (HX && HX.over) g.push(HX.over(hc, hd, hl));
+    if (HX && HX.over) g.push(underHat(HX.over(hc, hd, hl)));
     if (W.neck && IT) g.push(IT.art(W.neck, { full })); else if (o.neck) g.push(necklace(o.neck)); else if (GL && !neckIn) g.push(GL.extra(W, "neck", gc));   // своё украшение — вместо нарисованного на образе
     // уши: свои или форма из бьюти-процедур (с волосами из сериала уши поверх прядей — рисуются после волос)
     const earArt = o.earShape ? earShaped(o.earShape) : "";
@@ -2123,12 +2124,12 @@
     if (X.fx === "tear") g.push(careDrop(236, 560, 16) + careDrop(538, 548, 12));   // плачет
     if (X.fx === "drool") g.push(careDrop(426, 676, 10));   // голодная — слюнки
     const hides = W.head && IT ? IT.hidesNest(W.head) : o.head === "cap" || o.head === "hat";   // кепка и шляпа закрывают гнездо
-    if (HX) { g.push(upHair(glowCut(HX, HX.front(HX.glow ? [baseHair,hc] : hc, hd, hl, hides)))); curCut = ""; }   // маска полей шляпы — только для волос этой Клавы
-    else if (o.hairStyle === "nest") { g.push(hairShortFront(hc, hd, hl, true)); if (!hides) g.push(nest(hc, hd)); }
-    else if (serial) g.push(upHair(hairSerial(hc)));
-    else if (long) g.push(hairLongFront(hc, hd, hl, false));
-    else g.push(hairShortFront(hc, hd, hl, false));
-    g.push(`<g data-glitter="${o.hairStyle}">${shine(o)}</g>`);
+    if (HX) { g.push(underHat(upHair(glowCut(HX, HX.front(HX.glow ? [baseHair,hc] : hc, hd, hl, hides))))); curCut = ""; }   // маска полей шляпы — только для волос этой Клавы
+    else if (o.hairStyle === "nest") { g.push(underHat(hairShortFront(hc, hd, hl, true))); if (!hides) g.push(nest(hc, hd)); }
+    else if (serial) g.push(underHat(upHair(hairSerial(hc))));
+    else if (long) g.push(underHat(hairLongFront(hc, hd, hl, false)));
+    else g.push(underHat(hairShortFront(hc, hd, hl, false)));
+    g.push(underHat(`<g data-glitter="${o.hairStyle}">${shine(o)}</g>`));
     if (earArt && imgHair) {
       const oc = "oc" + (++gid);
       g.push(`<clipPath id="${oc}"><path clip-rule="evenodd" d="M -400,-400 L 1200,-400 L 1200,1500 L -400,1500 Z ${fd || "M 130,455 A 262 270 0 1 0 654,455 A 262 270 0 1 0 130,455 Z"}"/></clipPath><g clip-path="url(#${oc})">${earArt + MIRROR(earArt)}</g>`);
@@ -2150,8 +2151,9 @@
     // live — главная Клава на экране: моргает сама, каждый раз в своём ритме (иногда дважды подряд); уставшая моргает медленно (и не дважды)
     const slow = !!(CR && CR.tired);
     if(wand24)g.push(fist?itemInFist(W,wand24):wand24+handOver(W));
-    const live = o.live ? ` class="kl-live${!slow && Math.random() < 0.3 ? " kl-2" : ""}${slow ? " kl-slow" : ""}" style="${W.dress?.key24&&(W.dress.royal||W.dress.broad)?"overflow:visible;":""}--bl:${(3.6 + Math.random() * 2.4).toFixed(2)}s;--bd:-${(Math.random() * 3).toFixed(2)}s"` : "";
-    return picMark(retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}${!live&&W.dress?.key24&&(W.dress.royal||W.dress.broad)?' style="overflow:visible"':""}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone), o.view || (full ? VIEW_FULL : VIEW));
+    if (GL && full && !o.backBody && W.pet) g.push(GL.art(W.pet, gc));   // питомец сидит рядом, перед подолом
+    const live = o.live ? ` class="kl-live${!slow && Math.random() < 0.3 ? " kl-2" : ""}${slow ? " kl-slow" : ""}" style="${W.wings||W.pet||W.dress?.key24&&(W.dress.royal||W.dress.broad)?"overflow:visible;":""}--bl:${(3.6 + Math.random() * 2.4).toFixed(2)}s;--bd:-${(Math.random() * 3).toFixed(2)}s"` : "";
+    return picMark(retone(`<svg viewBox="${o.view || (full ? VIEW_FULL : VIEW)}" xmlns="http://www.w3.org/2000/svg"${live}${!live&&(W.wings||W.pet||W.dress?.key24&&(W.dress.royal||W.dress.broad))?' style="overflow:visible"':""}>${AURA_DEFS}${g.join("")}</svg>`, o.skinTone), o.view || (full ? VIEW_FULL : VIEW));
   }
   const VIEW = "-110 -170 1004 1490";
   // ---------- картинки нарядов, причёсок и корон ----------

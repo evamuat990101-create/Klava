@@ -975,5 +975,5 @@
   function thumbHTML(id) { return window.KlavaGlow && window.KlavaGlow.has(id) ? window.KlavaGlow.thumbHTML(id) : thumb(id); }
 
   window.KlavaItems = { winter: it=>{BY[it.id]={...it,t:"p",slot:KIND[it.kind].slot}}, ALL, byId: (id) => BY[id] || (GL() ? GL().byId(id) : undefined), CHESTS, TIER, LOOKS, KIND, art, info, bare, under, ankle, hidesNest, thumb, thumbHTML,
-    slots: ["top", "bottom", "dress", "shoes", "bag", "head", "ears", "neck", "eyes", "legs", "coat", "hand", "hacc"] };
+    slots: ["top", "bottom", "dress", "shoes", "bag", "head", "ears", "neck", "eyes", "legs", "coat", "hand", "hacc", "wings", "pet"] };
 })();

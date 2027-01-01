@@ -206,7 +206,7 @@
   };
   // уровень Сияния по ★ (тот же, что у рамок в топе): ★1–4 розовое, ★5–9 золотое, ★10+ божественное
   const tierOf = (s) => (s >= 30 && EMP ? 5 : s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0);
-  const SECS = [["legend","💫","Легенды"],["look", "👑", "Образы"], ["dress", "👗", "Платья"], ["top", "👚", "Верх"], ["coat", "🧥", "Верхняя одежда"], ["bottom", "👖", "Низ"],
+  const SECS = [["legend","💫","Легенды"],["look", "👑", "Образы"], ["wings", "🦋", "Крылья"], ["pet", "🐾", "Питомцы"], ["dress", "👗", "Платья"], ["top", "👚", "Верх"], ["coat", "🧥", "Верхняя одежда"], ["bottom", "👖", "Низ"],
     ["legs", "🧦", "Чулки и носки"], ["shoes", "👠", "Обувь"], ["bag", "👜", "Сумки"], ["head", "🎩", "Головные уборы"], ["hacc", "🎀", "Для волос"],
     ["jewel", "💎", "Украшения"], ["eyes", "🕶️", "Очки"], ["hand", "🧸", "В руках"], ["hair", "💇‍♀️", "Волосы"]];
   const SEC = {}; for (const [k, i, n] of SECS) SEC[k] = { i, n };
@@ -609,7 +609,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     return r.source?`<g style="filter:${winterFilter(r)}">${art}</g>`:art;
   }
   // что рисовать, когда klava.js просит вещь без части (обувь, низ, сумку, серьги, очки, шапку…)
-  const MAIN = { look: "low", dress: "low", top: "up", coat: "up", bottom: "bottom", legs: "legs", shoes: "shoes", bag: "bag", head: "head", hacc: "hacc", eyes: "eyes", hand: "hand" };
+  const MAIN = { look: "low", dress: "low", top: "up", coat: "up", bottom: "bottom", legs: "legs", shoes: "shoes", bag: "bag", head: "head", hacc: "hacc", eyes: "eyes", hand: "hand", wings: "wings", pet: "pet" };
   const WAIST = 1252;
   // правки поверх данных конвейера (блок DATA не трогаем):
   // OWN — верх, у которого на картинке ниже пояса нарисован ещё и низ (y019 «Топ и шортики»): с надетым низом эти части срезаются по y
@@ -769,14 +769,14 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   // крылья и всё, что за спиной, у надетых вещей
   function backs(W, ctx) {
-    let s = Maison.wings(W?.dress);
+    let s = Maison.wing30(W?.wings) + Maison.wings(W?.dress);
     const D = W && W.dress && BY[W.dress.id]; if (D && !D.maison && !D.custom) s += hem(D, !!W.shoes);
     if (W) for (const k in W) { const r = W[k] && BY[W[k].id]; if (r && r.img.parts.back && !(ctx && ctx.under && r.img.parts.wbk)) s += draw(r, "back", ctx); }   // under — подложка вида со спины: свои крылья сзади есть (wbk)
     return s;
   }
   // то же со спины: у крупных картинок крылья сзади нарисованы отдельно (wbk), у остальных — отражённые передние
   function backsBk(W, ctx) {
-    let s = Maison.wings(W?.dress);
+    let s = Maison.wing30(W?.wings) + Maison.wings(W?.dress);
     if (W) for (const k in W) { const r = W[k] && BY[W[k].id]; if (r) s += r.img.parts.wbk ? draw(r, "wbk", ctx) : r.img.parts.back ? MIRROR(draw(r, "back", ctx)) : ""; }
     return s;
   }
@@ -1111,7 +1111,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   function empirePanel(){
     const n=Maison.empire().length
-    return '<div class="emp-hero">'+EMP.img()+'<strong class="emp-gold">IMPERIAL</strong>'+(n?(myTier()===5?'Коллекция Императрицы: Клава принимает позу каждого образа':'Коллекция Императрицы откроется на ★30. Примерять можно уже сейчас'):(myTier()===5?'Твоя коллекция уже шьётся. Образы появятся здесь скоро':'На ★30: титул «'+EMP.TITLE+'», корона и своя коллекция'))+
+    return '<div class="emp-hero">'+EMP.img()+'<strong class="emp-gold">IMPERIAL</strong>'+(n?(myTier()===5?'Коллекция Императрицы: образы, короны, крылья, питомцы, сумки, туфли и украшения':'Коллекция Императрицы откроется на ★30. Примерять можно уже сейчас'):(myTier()===5?'Твоя коллекция уже шьётся. Образы появятся здесь скоро':'На ★30: титул «'+EMP.TITLE+'», корона и своя коллекция'))+
       (ownedR(BY[EMP.CROWN_ID]||{})?'<br><button data-act="glCard" data-v="'+EMP.CROWN_ID+'">👑 Надеть корону</button>':'')+'</div>'+(n?chipsHTML()+gridHTML():'<div id="glGrid"></div>')
   }
   let lastWeek=Maison.week()

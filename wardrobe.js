@@ -28,7 +28,7 @@
   // «Санта» — образы «Тайного Санты» (xs001…): отдельный раздел, чтобы не искать их среди платьев; есть он только у тех, кому они достались
   const CATS = [["all", "✨", "Всё"], ["kg", "👑", "От Клавы"], ["auc", "🔨", "Аукцион"], ["trip", "✈️", "Отпуск"], ["santa", "🎅", "Санта"], ["outfits", "🧥", "Наряды"], ["glow", "✨", "Сияние"], ["top", "👚", "Верх"], ["bottom", "👖", "Низ"],
     ["dress", "👗", "Платья"], ["coat", "🧥", "Верхняя одежда"], ["legs", "🧦", "Чулки и носки"], ["shoes", "👠", "Обувь"], ["bag", "👜", "Сумки"],
-    ["head", "🎩", "Голова"], ["hacc", "🎀", "Для волос"], ["ears", "💎", "Серьги"], ["neck", "📿", "Шея"], ["eyes", "🕶️", "Очки"], ["hand", "🧸", "В руках"]];
+    ["head", "🎩", "Голова"], ["hacc", "🎀", "Для волос"], ["ears", "💎", "Серьги"], ["neck", "📿", "Шея"], ["eyes", "🕶️", "Очки"], ["hand", "🧸", "В руках"], ["wings", "🦋", "Крылья"], ["pet", "🐾", "Питомцы"]];
   const isGlow = (id) => typeof id === "string" && id[0] === "y";
   const isAuc = (id) => /^xa\d{3}$/.test(String(id));
   const isKg = (id) => /^xg\d{3}$/.test(String(id));   // подарки от Клавы (31.12): раздел есть только у тех, кому они достались
@@ -69,8 +69,8 @@
     const rnd = (a) => a[Math.floor(Math.random() * a.length)], pick = [];
     if (by.dress && (!by.top || Math.random() < 0.5)) pick.push(rnd(by.dress)); else { if (by.top) pick.push(rnd(by.top)); if (by.bottom) pick.push(rnd(by.bottom)); }
     const cov = new Set(pick.flatMap((it) => it.covers || []));
-    for (const s of ["coat", "legs", "shoes", "bag", "head", "hacc", "ears", "neck", "eyes", "hand"]) {
-      if (by[s] && !cov.has(s) && Math.random() < (s === "coat" || s === "hand" ? 0.35 : s === "legs" || s === "hacc" ? 0.5 : 0.7)) pick.push(rnd(by[s]));
+    for (const s of ["coat", "legs", "shoes", "bag", "head", "hacc", "ears", "neck", "eyes", "hand", "wings", "pet"]) {
+      if (by[s] && !cov.has(s) && Math.random() < (s === "coat" || s === "hand" || s === "wings" || s === "pet" ? 0.35 : s === "legs" || s === "hacc" ? 0.5 : 0.7)) pick.push(rnd(by[s]));
     }
     return pick.map((it) => it.id);
   }

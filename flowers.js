@@ -2113,7 +2113,8 @@
       bouquet.geometry.translate(0, 0.39, 0); bouquet.position.set(0.32, 0.8, 0.12); bouquet.rotation.x = -0.32; bouquet.visible = false; klava.add(bouquet);
       klava.position.set(SPAWN.x, 0, SPAWN.z);
     }
-    const o = klavaOpts(), dr = (o.wear || {}).dress, wide = !!(dr && dr.key24 && (dr.royal || dr.broad)), tw = wide ? 1326 : 512;
+    const o = klavaOpts(); if (o.wear) { o.wear = Object.assign({}, o.wear); delete o.wear.wings; delete o.wear.pet; }
+    const dr = (o.wear || {}).dress, wide = !!(dr && dr.key24 && (dr.royal || dr.broad)), tw = wide ? 1326 : 512;
     if (wide) o.view = "-908 -190 2600 3110";
     const key = JSON.stringify(o);
     if (key === kKey) return;

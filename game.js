@@ -742,7 +742,7 @@
   }
   // Бальные платья шире экрана: отодвигаем Клаву ровно настолько, чтобы платье вошло целиком. В гардеробе рядом вещи, поэтому там — не больше чем в полтора раза (целиком — кнопка 🔍)
   function wideView(o) {
-    const d = o.wear && o.wear.dress, s = d && d.key24 && Maison.span ? Maison.span(d.key24) : null, box = $("klava"), W = box.clientWidth, H = box.clientHeight; if (!s || !W || !H) return "";
+    const d = o.wear && o.wear.dress, s0 = d && d.key24 && Maison.span ? Maison.span(d.key24) : null, s1 = window.Maison && Maison.side30 ? Maison.side30(o.wear) : null, s = s0 && s1 ? [Math.min(s0[0], s1[0]), Math.max(s0[1], s1[1])] : s0 || s1, box = $("klava"), W = box.clientWidth, H = box.clientHeight; if (!s || !W || !H) return "";
     const vis = W / Math.min(W / 1004, H / 3110), need = 2 * Math.max(502, 392 - s[0], s[1] - 392) + 70, w = tab === "main" || $("app").classList.contains("solo") ? need : Math.min(need, vis * 1.45);
     return w > vis ? `${Math.round(392 - w / 2)} -190 ${Math.round(w)} 3110` : "";
   }
@@ -3317,7 +3317,7 @@
     sepKeep(st);
     if(it.maison&&it.parts){if(st.items.includes(id))Maison.equip(st,it);else rentEquip(st,it);if(st===S)drawScene(true);return true}
     if(it.royal){
-      st.wear={dress:id}; st.pick.bHair=it.coif; st.pick.acc={}; st.pick.hairColor="#FF8CC4";
+      st.wear=Object.assign({dress:id},...["wings","pet"].filter(k=>st.wear[k]).map(k=>({[k]:st.wear[k]}))); st.pick.bHair=it.coif; st.pick.acc={}; st.pick.hairColor="#FF8CC4";
       st.scene=it.bg;
       if(!st.ownedScenes.includes(it.bg))st.ownedScenes.push(it.bg);
       if(!st.ownedBeauty.includes("bHair:"+it.coif))st.ownedBeauty.push("bHair:"+it.coif);

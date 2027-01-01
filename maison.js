@@ -159,7 +159,7 @@ function art24(r,ctx){
  if(r.slot==='bag')return layer(key,'g')+(e.d?grip(e.d):'')
  if(r.slot==='hacc')return '<g transform="translate(0 '+lift(key,ctx)+')">'+layer(key,'b')+'</g>'
  const nl=e.p?.nc&&!ctx.back?neckline(key,e.p.nc):null,uid=nl?'knl'+(++serial):''
- return (e.p?.k?nl?'<clipPath id="'+uid+'"><path d="'+nl.cut+'"/></clipPath><g clip-path="url(#'+uid+')">'+P(e.p.k,SKIN,'none',0)+'</g>'+P(nl.skin,SKIN,'none',0):P(e.p.k,SKIN,'none',0):'')+(e.c&&!ctx.back?layer(key,'c'):'')+layer(key,'b')+(e.p?.ns&&!ctx.back?P('M'+e.p.ns[0]+' 843H'+e.p.ns[1]+'V852H'+e.p.ns[0]+'Z',SKIN,'none',0):'')+(nl?P(nl.ink,'#3A2730','none',0):'')+(e.t&&ctx.back?layer(key,'t'):'')   // c — грудь и живот с картинки: видны только спереди и только на этом образе
+ return (e.p?.k?nl?'<clipPath id="'+uid+'"><path d="'+nl.cut+'"/></clipPath><g clip-path="url(#'+uid+')">'+P(e.p.k,SKIN,'none',0)+'</g>'+P(nl.skin,SKIN,'none',0):P(e.p.k,SKIN,'none',0):'')+(e.c&&!ctx.back?layer(key,'c'):'')+layer(key,'b')+(e.p?.ns&&!ctx.back?P('M'+e.p.ns[0]+' 843H'+e.p.ns[1]+'V852H'+e.p.ns[0]+'Z',SKIN,'none',0):'')+(ctx.nk&&e.p?.np&&!ctx.back?patch30(e.p.np):'')+(nl?P(nl.ink,'#3A2730','none',0):'')+(e.t&&ctx.back?layer(key,'t'):'')   // c — грудь и живот с картинки: видны только спереди и только на этом образе
    // k — кожа, открытая на картинке не там, где у родной Клавы (запястье в кармане, живот)
 }
 function hair24(r){
@@ -280,6 +280,15 @@ function catalog(BY,HAIR,DATA){
     prize('ye'+k,key,e.n,'look','dress',{tier:5,emp:e.no,ny:false,hidden:false,price:e.p,cur:e.c==='h'?'likes':'glitter',covers:['top','bottom','legs','coat','shoes','bag','hand','neck'],clip:e.clip,parts:e.head?[e.head]:[],broad:broad(e.lay),bg:'em'+k,...(e.fist?{fist:e.fist}:{}),...(e.hb?{hb:e.hb}:{}),...(e.fist2?{fist2:e.fist2}:{}),...(e.ft?{ft:e.ft}:{}),...(e.br?{br:e.br}:{}),...(e.tp?{tp:e.tp}:{}),...(e.t?{img:{parts:{},foot:e.t[0]}}:{})})
    }
   }
+ // отдельные вещи «30+ · IMPERIAL» с картинок автора (с 2.01.2027): короны, шляпы, украшения, сумки, туфли, крылья, питомцы… Данные — empire-items.js.
+ // Номера yi001… лежат в сохранениях: не менять, новые — в конец
+ for(const e of (window.EMPIRE_ITEMS||{}).list||[]){
+  const more={tier:5,emp:100+e.no,ny:false,hidden:false,price:e.p,cur:e.c==='h'?'likes':'glitter'}
+  if(!e.lay){prize(e.id,'',e.n,e.s,e.sl,{...more,e30:e,...(e.hd?{hides:1}:{})});continue}
+  // платье: слои и руки с картинки, как у образов, но туфли, сумка и украшения — только свои
+  lay20[e.id]=e.lay;e.lay.p=e
+  prize(e.id,e.id,e.n,e.s,e.sl,{...more,t30:e.tl,covers:['top','bottom','legs','coat'],clip:e.clip,broad:broad(e.lay),...Object.fromEntries(['fist','fist2','hb','br'].filter(k=>e[k]).map(k=>[k,e[k]]))})
+ }
  Object.assign(BY,all)
 }
 const empire=()=>rows.filter(r=>r.tier===5&&!r.hidden)
@@ -312,7 +321,43 @@ function garment(r,ctx){
  }
  return (key==='bottom'&&r.i===13?'<path d="M302 1412H482L492 1659Q392 1695 292 1659Z" fill="#693822"/>':'')+art
 }
+// --- вещи 30+ (empire-items.js). b — место на Клаве [x,y,w,h]; на голове — под длинные волосы (верх −10, полуширина 355): на другой причёске вещь едет к её макушке
+const img30=e=>'<image href="'+e.f+'" x="'+e.b[0]+'" y="'+e.b[1]+'" width="'+e.b[2]+'" height="'+e.b[3]+'" preserveAspectRatio="none"/>'
+const pic30=e=>e.a?'<g transform="rotate('+e.a.join(' ')+')">'+img30(e)+'</g>':img30(e)   // a — поворот [градусы, x, y]
+const swap30=e=>f2(784-2*e.b[0]-e.b[2])   // сдвиг на другую сторону Клавы без зеркала: у вещей с буквой K отражать нельзя
+// вторая серьга и вторая туфля: зеркально, а с буквой (tr) — просто рядом
+const pair30=(e,g)=>e.tr?g+'<g transform="translate('+swap30(e)+' 0)">'+g+'</g>':twin(g)
+function art30(r,ctx={}){
+ const e=r.e30,s=r.slot,g=pic30(e)
+ if(s==='wings'||s==='pet')return s==='pet'?g:wing30(r)
+ if(s==='head'||s==='hacc'){
+  const [t,k]=head30(e,ctx.dome)
+  return '<g transform="translate(392 '+f2(t)+') scale('+f2(k)+') translate(-392 10)">'+g+'</g>'
+ }
+ if(s==='ears')return pair30(e,g)
+ if(s==='shoes')return twin(B.footL('heel')+(e.gap?P(e.gap,ctx.foot||SKIN,'none',0):''))+pair30(e,g)
+ return g
+}
+// на голове: сдвиг и размер вещи под эту причёску — [сдвиг, масштаб]
+function head30(e,dome){
+ const d=dome||{top:-10,halfW:355},[lo,hi]=e.k||[.9,1.1],k=Math.min(hi,Math.max(lo,d.halfW/355)),t=Math.max(-95,d.top),y=t+k*(e.b[1]+10)
+ return [t+(y<-186?-186-y:0),k]
+}
+// шляпа (br — линия под полями, доли ширины и высоты): волосы выше полей не видно. Контур того, что остаётся
+function brim(r,dome){
+ const e=r?.e30;if(!e?.br)return ''
+ const [t,k]=head30(e,dome),p=e.br.map(([x,y])=>[392+k*(e.b[0]+x*e.b[2]-392),t+k*(e.b[1]+y*e.b[3]+10)]),[a,b]=[p[0],p[p.length-1]]
+ return 'M-900 3400V'+f2(a[1]+700)+'L'+f2(a[0]-260)+' '+f2(a[1]+330)+'L'+f2(a[0]-95)+' '+f2(a[1]+112)+'Q'+f2(a[0]-52)+' '+f2(a[1]+20)+' '+p.map(q=>q.map(f2).join(' ')).join('L')+'Q'+f2(b[0]+52)+' '+f2(b[1]+20)+' '+f2(b[0]+95)+' '+f2(b[1]+112)+'L'+f2(b[0]+260)+' '+f2(b[1]+330)+'L1700 '+f2(b[1]+700)+'V3400Z'
+}
+// крыло нарисовано одно, правое; второе — зеркально. a — поворот [градусы, x, y] вокруг плеча
+const wing30=r=>r?.e30&&r.slot==='wings'?twin(pic30(r.e30)):''
+// карточка: плитка листа s20/<лист>.webp
+function th30(r){const t=r.t30||r.e30.t;return '<svg width="100%" height="100%" viewBox="'+t.slice(3).join(' ')+'">'+(t[0]?'<image href="'+t[0]+'" width="'+t[1]+'" height="'+t[2]+'"/>':'')+'</svg>'}
+// докуда по ширине видно крылья и питомца: сцена отодвигает Клаву, чтобы вошли целиком
+const side30=W=>{let a=392,b=392;for(const s of ['wings','pet']){const e=W?.[s]?.e30;if(!e)continue;const q=e.sp||[e.b[0],e.b[0]+e.b[2]];a=Math.min(a,s==='wings'?784-q[1]:q[0]);b=Math.max(b,q[1])}return a<b?[a,b]:null}
+const patch30=([d,f,W,H,...q])=>{const uid='knp'+(++serial);return '<clipPath id="'+uid+'"><path d="'+d+'"/></clipPath><g clip-path="url(#'+uid+')">'+cell(f,W,H,q)+'</g>'}
 function render(r,ctx={}){
+ if(r.e30)return art30(r,ctx)
  if(r.key24)return art24(r,ctx)
  if(r.day7)return '<g transform="translate(216 '+Math.max(-184,(ctx.dome?.top??0)-174)+') scale(2.2)">'+crown7().replace(/^<svg[^>]+>/,'').replace('</svg>','')+'</g>'
  let {slot,i}=r
@@ -374,6 +419,7 @@ function hair(r,base){
  return {...base,front:wrap(base.front,true),view:wrap(base.view,true)}
 }
 function thumb(r,hairX){
+ if(r.e30||r.t30)return th30(r)
  if(r.key24)return th24(r)
  let h=r.slot==='hair'?hairX(r.id):null
  const box={head:'212 -181 360 300',hand:"-140 1120 400 660",dress:'-115 800 1014 2000',top:'73 805 638 650',bottom:'-93 1170 970 1540',coat:'40 800 704 1350',bag:'490 1470 316 430',hacc:'-20 -105 824 577',neck:'240 764 304 310',hair:'-177 -188 1138 1550',shoes:'170 1770 444 1130'}
@@ -436,6 +482,7 @@ function equip(s,r){
  if(r.key24&&r.bg){s.scene=r.bg;if(!s.ownedScenes.includes(r.bg))s.ownedScenes.push(r.bg)}
  // серьги, очки и корона остаются на обычном образе; королевский — цельный, со своей короной
  const own=r.royal?{}:Object.fromEntries(['ears','eyes','head'].filter(k=>s.wear[k]).map(k=>[k,s.wear[k]]))
+ for(const k of ['wings','pet'])if(s.wear[k])own[k]=s.wear[k]   // крылья и питомец остаются с любым образом
  s.wear={...own,dress:r.id}
  if(r.royal)s.pick.acc={};else delete s.pick.acc.neck
  for(const id of r.parts){
@@ -468,5 +515,5 @@ const remains=()=>{
 }
 // от какого до какого x нарисован образ (без серёжек и фона): широкие платья на экране целиком, не обрезая
 const span=key=>{const e=lay20[key];if(!e)return null;let a=1e9,b=-1e9;for(const l of ['r','b','h','f','g','c','a','z'])if(e[l]&&e[l].length>7){a=Math.min(a,e[l][4]);b=Math.max(b,e[l][4]+e[l][6])}return a<b?[a,b]:null}
-return {span,empire,part,glove,fingers,unbag,hold,over:r=>layer(r?.key24,'m'),ahead:r=>layer(r?.key24,'t'),wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
+return {span,side30,wing30,brim,swap30,empire,part,glove,fingers,unbag,hold,over:r=>layer(r?.key24,'m'),ahead:r=>layer(r?.key24,'t'),wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
 })()
