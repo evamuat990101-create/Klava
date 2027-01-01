@@ -90,6 +90,8 @@
 .ui-seg button.glow.on{background:linear-gradient(135deg,#FFC93D,#FF8A3D 55%,#FF5FA2);color:#fff;text-shadow:0 1px 0 rgba(90,40,0,.55);box-shadow:0 0 0 2px #FFE58A}
 .ui-seg button.dot::after{content:"";position:absolute;top:-5px;right:-3px;width:12px;height:12px;border-radius:50%;background:#FF3B5C;border:2px solid #fff}
 /* «Красота»: лицо сверху, выбор снизу */
+/* заголовок над сценой: белый с тёмной обводкой, виден на любом фоне */
+#app:is([data-v=beauty],[data-v=wear]) .ui-title{color:#fff;-webkit-text-stroke:5px var(--dark);paint-order:stroke fill;text-shadow:0 2.5px 0 var(--dark)}
 #app[data-v=beauty] .klava{inset:calc(var(--hud) + 42px) 0 calc(var(--nav) + var(--sh) - 20px) 0}
 #app[data-v=beauty] .scene{bottom:calc(var(--nav) + var(--sh) - 40px)}
 #app[data-v=beauty] .ui-seg{left:0;right:0;bottom:calc(var(--nav) + var(--sh) - 60px);height:60px;padding:9px 10px 0;background:#fff;border-top:3px solid var(--dark);border-radius:24px 24px 0 0;align-items:flex-start}
@@ -168,7 +170,7 @@ body.gl-try .ui-strip{visibility:hidden}body.gl-try .salon{visibility:visible}
 .ui-g button.glow{border-color:#7A4A00;background:linear-gradient(135deg,#FFF6D2,#FFD15C 65%,#FFA8D4)}
 .ui-g button em{position:absolute;top:-5px;right:-3px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border:2px solid #fff;border-radius:9px;background:#FF3B5C;color:#fff;font:900 10px/14px "Mont",sans-serif;font-style:normal}
 /* ---- маленькие телефоны ---- */
-@media(max-width:350px){#app .pill{padding:7px 8px;font-size:12.5px}#app:not([data-v=main]) .pill{padding:6px 8px;font-size:12px}.ui-title{font-size:16px}.ui-seg{gap:4px}.ui-seg button{font-size:10.5px;letter-spacing:-.4px}.ui-ic,.ui-side,#app .st-chips{width:54px}#app .dl-t b{font-size:13.5px}.dl .btn{padding:9px 10px;font-size:12.5px}.ui-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:350px){#app .pill{padding:7px 8px;font-size:12.5px}#app:not([data-v=main]) .pill{padding:6px 8px;font-size:12px}.ui-title{font-size:14.5px;letter-spacing:-.5px}.ui-seg{gap:4px}.ui-seg button{font-size:10.5px;letter-spacing:-.4px}.ui-ic,.ui-side,#app .st-chips{width:54px}#app .dl-t b{font-size:13.5px}.dl .btn{padding:9px 10px;font-size:12.5px}.ui-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-height:610px){.ui-ic>span{display:none}.ui-ic>i{margin-bottom:0}#app .klava{top:calc(var(--hud) + 76px)}#app .ui-strip .wr-cats button,#app .ui-strip .gl-sc{height:46px}#app .ui-strip .wr-cats button i,#app .ui-strip .gl-sc i{font-size:17px}#app[data-v=wear] .panel{bottom:calc(var(--nav) + 66px)}.ui-seg button i{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.ui-ic.hot>i,.ui-ic.ring.low>i{animation:none}}
 
