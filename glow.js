@@ -1045,7 +1045,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   // ---------- вёрстка ----------
   function headHTML() {
     const s = Number(ST().stars) || 0, t = myTier(), w100 = api.wow() >= 100;
-    const up = w100 ? `<button class="btn gl-up" data-act="star">Поднять Сияние ★${s + 1} за ${fmt(api.starCost())} 💎</button>` : "";
+    const up = w100 ? `<button class="btn gl-up" data-act="star"><span class="lg">Поднять Сияние </span>★${s + 1}<span class="lg"> за</span> · ${fmt(api.starCost())} 💎</button>` : "";
     let sub;
     if (!t) sub = `Коллекция «1–5» откроется на ${OPEN_WOW}% вау, сейчас у тебя ${api.wow()}%. А примерять можно уже сейчас`;
     else if (t === 1) sub = s || w100 ? "Покупай вещи «1–5». Золотое сияние — с ★5" : "Коллекция «1–5» открыта. На 100% вау появятся ★, с ними — остальные";
@@ -1055,8 +1055,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   function tiersHTML() {
     const my = myTier();
-    return `<div class="gl-tiers">${[1, 2, 3, 4, 5].slice(0, EMP ? 5 : 4).map((t) => `<button class="gl-tp tp${t}${tierSel === t && theme26!==-4 ? " on" : ""}${my < t ? " lk" : ""}" data-act="glTier" data-v="${t}">`
-      + `${crown(t, "sm")}<span><b class="${t === 5 ? "emp-gold" : ""}">${TIERS[t].lab}</b>${my < t ? `<em>🔒 ${need(t)}</em>` : `<em class="ok">${my > t ? "открыто" : "твой уровень"}</em>`}</span></button>`).join("")}</div>`;
+    return `<div class="gl-tiers" data-dock="top">${[1, 2, 3, 4, 5].slice(0, EMP ? 5 : 4).map((t) => `<button class="gl-tp tp${t}${tierSel === t && theme26!==-4 ? " on" : ""}${my < t ? " lk" : ""}" data-act="glTier" data-v="${t}">`
+      + `${crown(t, "sm")}<span><b class="${t === 5 ? "emp-gold" : ""}">${t < 4 ? "★" : ""}${TIERS[t].lab}</b>${my < t ? `<em>🔒 ${need(t)}</em>` : `<em class="ok">${my > t ? "открыто ✓" : "твой уровень"}</em>`}</span></button>`).join("")}</div>`;
   }
   // выбирают подарок — только то, что можно подарить (вещи за 💎, без причёсок)
   function selection(t){ const L=selection0(t); return api&&api.giftTo()?L.filter(api.giftable):L; }
@@ -1074,7 +1074,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   function chipsHTML() {
     const sec = curSec(), L = selection(tierSel);
-    return `<div class="gl-secs">${secsOf(tierSel).map(([k, i, n]) => `<button class="gl-sc${k === sec ? " on" : ""}" data-act="glSec" data-v="${k}"><i>${i}</i>${n}<small>${L.filter((r) => r.sec === k).length}</small></button>`).join("")}</div>`;
+    return `<div class="gl-secs" data-dock="bottom">${secsOf(tierSel).map(([k, i, n]) => `<button class="gl-sc${k === sec ? " on" : ""}" data-act="glSec" data-v="${k}"><i>${i}</i><span class="${n.length > 9 ? "two" : ""}">${n}</span><small>${L.filter((r) => r.sec === k).length}</small></button>`).join("")}</div>`;
   }
   function tagHTML(r) {
     if(r.id==="ym20look25"&&!ownedR(r))return '<i class="gl-pr gm">🎁 За ★20</i>';
@@ -1127,17 +1127,17 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     if (!on) { theme26=tierSel>=4||!(Number(ST().stars)>0)?-1:-4;dyePage = groupFor(ST().pick.hairColor); on = true; document.body.classList.add("gl-on"); probeCrowns(); setTimeout(() => { if (on) api.drawKlava(); }, 0); }
     if (tryId) setTimeout(drawBar, 0);
     // лента разделов после перерисовки — на том же месте, и выбранный раздел виден (иначе «Причёски» уезжают за край)
-    const old = document.querySelector(theme26>=0?"#panel .runway-chips":"#panel .gl-secs:not(.runway-chips)"), sx = old && chipT === tierSel ? old.scrollLeft : 0;
+    const old = document.querySelector(theme26>=0?"#panel .runway-chips":"#uiStrip .gl-secs"), sx = old && chipT === tierSel ? old.scrollLeft : 0;
     chipT = tierSel;
     Promise.resolve().then(() => showChip(sx));
     if(tierSel===5)return `<div class="gl-shop t5">${api.giftBanner()}${headHTML()}${dealHTML()}${tiersHTML()}${empirePanel()}</div>`;
     if(tierSel===4)return `<div class="gl-shop t4">${api.giftBanner()}${headHTML()}${dealHTML()}${tiersHTML()}${maisonPanel()}</div>`;
-    return `<div class="gl-shop t${tierSel}">${api.giftBanner()}${headHTML()}${dealHTML()}${tiersHTML()}<div style="display:flex;gap:5px;margin:6px 0"><button class="gl-sc" data-act="glCard" data-v="lx${tierSel}x0x49">👑 ${BY['lx'+tierSel+'x0x49'].name} · ${ownedR(BY['lx'+tierSel+'x0x49'])?'моё':'500 💎'}</button><button class="gl-sc" data-act="glBg">🖼 Фоны</button></div>${capsuleHTML()}${theme26<0?chipsHTML():""}${gridHTML()}`
+    return `<div class="gl-shop t${tierSel}">${api.giftBanner()}${headHTML()}${dealHTML()}${tiersHTML()}<div class="gl-row"><button class="gl-sc" data-act="glCard" data-v="lx${tierSel}x0x49">👑 ${BY['lx'+tierSel+'x0x49'].name} · ${ownedR(BY['lx'+tierSel+'x0x49'])?'моё':'500 💎'}</button><button class="gl-sc" data-act="glBg">🖼 Фоны</button></div>${capsuleHTML()}${theme26<0?chipsHTML():""}${gridHTML()}`
       + `<div class="gl-foot">Примерка бесплатная: нажми на вещь — Клава покажет её на себе. Вещи остаются навсегда. Купленные цвета и блёстки остаются навсегда.</div></div>`;
   }
   let chipT = 0;
   function showChip(sx) {
-    const s = document.querySelector(theme26>=0?"#panel .runway-chips":"#panel .gl-secs:not(.runway-chips)"), c = s && s.querySelector(".gl-sc.on"); if (!c) return;
+    const s = document.querySelector(theme26>=0?"#panel .runway-chips":"#uiStrip .gl-secs"), c = s && s.querySelector(".gl-sc.on"); if (!c) return;
     s.scrollLeft = sx || 0;
     const a = s.getBoundingClientRect(), b = c.getBoundingClientRect();
     if (b.left < a.left + 6) s.scrollLeft += b.left - a.left - 14;
@@ -1147,9 +1147,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   // выбрали уровень или раздел — начало сетки на виду. На низком экране (320×568) панель под Клавой ~110 px, и сетка
   // под лентой разделов оставалась ниже края; прокрутили далеко вниз — сетка уехала вверх. Тогда лента разделов — к верху панели
   function showGrid() {
-    const p = document.getElementById("panel"), s = p && p.querySelector(theme26>=0?".runway-chips":".gl-secs:not(.runway-chips)"), g = document.querySelector("#panel .gl-dye") || document.getElementById("glGrid"); if (!s || !g) return;
-    const P = p.getBoundingClientRect(), G = g.getBoundingClientRect(), d = s.getBoundingClientRect().top - P.top - 4;
-    if (G.top < P.top || G.top > P.bottom - 70) p.scrollTop += G.top < P.top ? d : Math.min(d, G.top - (P.bottom - 70));
+    const p = document.getElementById("panel"), g = document.querySelector("#panel .gl-dye") || document.getElementById("glGrid"); if (!p || !g) return;
+    p.scrollTop += g.getBoundingClientRect().top - p.getBoundingClientRect().top - 6;   // с 1.01.2027 лента разделов — внизу экрана: вещи начинаются сверху колонки
   }
 
   // ---------- примерка ----------

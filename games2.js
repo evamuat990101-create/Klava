@@ -51,7 +51,7 @@
   function bits(B) { const L = []; return { L, add: (x, y, n, col, sp, g) => { for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = rnd(0.3, 1) * (sp || 150); L.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, l: rnd(0.4, 0.85), r: rnd(2, 4.5), c: Array.isArray(col) ? pick(col) : col, g: g == null ? 380 : g }); } }, draw: (dt, dx, dy) => { for (let i = L.length - 1; i >= 0; i--) { const p = L[i]; p.l -= dt; if (p.l <= 0) { L.splice(i, 1); continue; } p.vy += p.g * dt; p.x += p.vx * dt - (dx || 0); p.y += p.vy * dt + (dy || 0); B.c.globalAlpha = Math.min(1, p.l * 2.4); B.c.fillStyle = p.c; B.c.beginPath(); B.c.arc(p.x, p.y, p.r, 0, TAU); B.c.fill(); } B.c.globalAlpha = 1; } }; }
   // «+2» над местом, где поймали
   function floats(B) { const L = []; return { add: (x, y, t, col) => L.push({ x, y, t, col: col || "#FF2F7D", l: 0.9 }), draw: (dt) => { const c = B.c; c.textAlign = "center"; c.font = "900 17px Mont, sans-serif"; c.lineWidth = 4; for (let i = L.length - 1; i >= 0; i--) { const p = L[i]; p.l -= dt; p.y -= 42 * dt; if (p.l <= 0) { L.splice(i, 1); continue; } c.globalAlpha = Math.min(1, p.l * 2.5); c.strokeStyle = "#fff"; c.strokeText(p.t, p.x, p.y); c.fillStyle = p.col; c.fillText(p.t, p.x, p.y); } c.globalAlpha = 1; } }; }
-  const art = () => window.KlavaArt, me = (api, o) => (art() && api.opts ? art().klavaSVG(api.opts(Object.assign({ mood: "happy", aura: 0 }, o))) : "<div style='font-size:48px'>👩</div>");
+  const art = () => window.KlavaArt, me = (api, o) => (art() && api.opts ? art().klavaSVG(api.opts(Object.assign({ mood: "normal", expr: "smile", aura: 0 }, o))) /* глаза открыты: при «happy» они закрыты дугой цвета подводки, и с белой подводкой их не видно */ : "<div style='font-size:48px'>👩</div>");
   const heartsOf = (p) => Math.round(p / 3);
 
   // ---------- 1. Унесло ветром! ----------
@@ -404,6 +404,7 @@
     return stop;
   };
 
+  KG.kit = { board, ready, frames, spr, put, fs, disk, oval, rr, poly, star, bits, floats, me, line, bulb, BULB, OL, TAU, rnd, pick, clamp, mix, blend };   // общие инструменты — для games3.js
   KG.add([
     { id: "veter", icon: "☂️", ic: "", name: "Унесло ветром!", desc: "Клава летит над зимним городом под зонтом. Облетай сосульки и крыши!", maxP: 150, isNew: 1 },
     { id: "elka", icon: "🎄", ic: "", name: "До самой звезды", desc: "Прыгай с ветки на ветку по главной ёлке и зажги звезду на макушке.", maxP: 150, isNew: 1 },

@@ -6,23 +6,14 @@
   <title>Клава: из чучела в красотки</title>
   <!-- async: если telegram.org отвечает медленно, игра всё равно открывается сразу -->
   <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.__tgLoaded && window.__tgLoaded()"></script>
-  <link rel="stylesheet" href="style.css?v=20270101g">
+  <link rel="stylesheet" href="style.css?v=20270101j">
 <link rel="stylesheet" href="maison.css?v=20a">
 <link rel="stylesheet" href="empire.css?v=20270101c">
-<link rel="stylesheet" href="chat.css?v=20270101g">
+<link rel="stylesheet" href="chat.css?v=20270101j">
+<link rel="stylesheet" href="ui.css?v=20270101j">
 </head>
 <body>
-  <div id="app">
-    <header class="hud">
-      <div class="logo">КЛАВА<span>из чучела в красотки</span></div>
-      <div class="pills">
-        <div class="pill"><span>❤️</span><b id="likes">0</b></div>
-        <button class="pill gl" id="glitterBtn"><span>💎</span><b id="glitter">0</b><i>+</i></button>
-        <button class="pill tk" id="ticketPill" data-act="tickets" aria-label="Касса билетов" hidden>🎫<b id="tickets">0</b></button>
-        <div class="pill star" id="starsPill" hidden>★<b id="stars">0</b></div>
-      </div>
-    </header>
-
+  <div id="app" data-v="main">
     <section class="stage">
       <div id="scene" class="scene"></div>
       <div class="wow">
@@ -31,34 +22,49 @@
       </div>
       <div id="klava" class="klava"></div>
       <div id="titleBadge" class="title-badge" hidden></div>
-      <button id="sceneBtn" class="scene-btn" aria-label="Сменить фон">🖼</button>
-      <button id="soundBtn" class="scene-btn snd" aria-label="Звук">🔊</button>
-      <button id="chatBtn" class="scene-btn chat" data-act="chat" aria-label="Чат" hidden>💬<b id="chatN" hidden></b></button>
+      <button id="soundBtn" class="ui-snd" aria-label="Звук">🔊</button>
       <div id="stageChips" class="st-chips"></div>
+      <div class="ui-side r">
+        <button id="chatBtn" class="ui-ic" data-act="chat" aria-label="Чат" hidden><i>💬</i><span>Чат</span><b id="chatN" hidden></b></button>
+        <button id="frBtn" class="ui-ic" data-act="friends" aria-label="Друзья" hidden><i>👯‍♀️</i><span>Друзья</span><b id="frN" hidden></b></button>
+        <div id="uiCare" class="ui-care"></div>
+        <button id="sceneBtn" class="ui-ic" aria-label="Сменить фон"><i>🖼</i><span>Фон</span></button>
+        <button id="moreBtn" class="ui-ic" data-act="uiAll" aria-label="Все разделы"><i>☰</i><span>Ещё</span></button>
+      </div>
       <div class="zhora-wrap">
         <div id="zhoraBubble" class="bubble">Клава — чучело!</div>
         <div id="zhora" class="zhora"></div>
       </div>
     </section>
 
-    <div class="bars">
-      <button id="santaBar" class="santa-bar" data-act="santa" hidden></button>
-      <button id="aucBar" class="santa-bar auc-bar" data-act="auc" hidden></button>
-    </div>
+    <header class="hud">
+      <button id="uiBack" class="ui-back" data-act="uiBack" aria-label="Назад">←</button>
+      <b id="uiTitle" class="ui-title"></b>
+      <div class="pills">
+        <div class="pill"><span>❤️</span><b id="likes">0</b></div>
+        <button class="pill gl" id="glitterBtn"><span>💎</span><b id="glitter">0</b><i>+</i></button>
+        <button class="pill tk" id="ticketPill" data-act="tickets" aria-label="Касса билетов" hidden>🎫<b id="tickets">0</b></button>
+        <div class="pill star" id="starsPill" hidden>★<b id="stars">0</b></div>
+      </div>
+    </header>
 
+    <div id="uiSeg" class="ui-seg"></div>
+    <div id="uiTop" class="ui-top"></div>
+    <main id="panel" class="panel"></main>
+    <div id="uiTools" class="ui-tools"></div>
+    <div id="uiStrip" class="ui-strip"></div>
     <div id="salonBar" class="salon"></div>
 
     <nav class="tabs">
-      <button data-tab="proc" class="on"><i>💇‍♀️</i>Салон</button>
-      <button data-tab="home" class="home"><i>🏠</i>Дом</button>
-      <button data-tab="wardrobe"><i>👗</i>Гардероб</button>
-      <button data-tab="beauty" class="beauty"><i>💄</i>Макияж</button>
-      <button data-tab="glow" class="glow"><i>✨</i>Сияние</button>
+      <button data-tab="proc"><i>💇‍♀️</i>Красота</button>
       <button data-tab="games"><i>🎮</i>Игры</button>
+      <button data-tab="wardrobe" class="big"><i>👗</i>Гардероб</button>
       <button data-tab="earn"><i>🎁</i>Бонусы</button>
       <button data-tab="top"><i>🏆</i>Топ</button>
+      <button data-tab="home" class="sub" aria-hidden="true" tabindex="-1">Дом</button>
+      <button data-tab="beauty" class="sub" aria-hidden="true" tabindex="-1">Макияж</button>
+      <button data-tab="glow" class="sub" aria-hidden="true" tabindex="-1">Сияние</button>
     </nav>
-    <main id="panel" class="panel"></main>
   </div>
 
   <div id="modal" class="modal" hidden></div>
@@ -80,9 +86,10 @@
   <script src="items.js?v=20261220msk2" onerror="__bad()"></script>
   <script src="scenes.js?v=20270101a" onerror="__bad()"></script>
   <script src="sound.js?v=20261210" onerror="__bad()"></script>
-  <script src="games.js?v=20270101h" onerror="__bad()"></script>
-  <script src="games2.js?v=20270101g" onerror="__bad()"></script>
-  <script src="salon.js?v=20261217" onerror="__bad()"></script>
+  <script src="games.js?v=20270101j" onerror="__bad()"></script>
+  <script src="games2.js?v=20270101j" onerror="__bad()"></script>
+  <script src="games3.js?v=20270101j" onerror="__bad()"></script>
+  <script src="salon.js?v=20270101j" onerror="__bad()"></script>
   <script src="wardrobe.js?v=20270101a" onerror="__bad()"></script>
   <script src="chapter2.js?v=20261210" onerror="__bad()"></script>
   <script src="chars.js?v=20261210" onerror="__bad()"></script>
@@ -90,18 +97,19 @@
   <script src="home.js?v=20261230f" onerror="__bad()"></script>
   <script src="atelier.js?v=lux3" onerror="__bad()"></script>
   <script src="santa-looks.js?v=20261230a" onerror="__bad()"></script>
-  <script src="auction-looks.js?v=20261231a" onerror="__bad()"></script>
-  <script src="empire-looks.js?v=20270101c" onerror="__bad()"></script>
-  <script src="maison.js?v=20270101c" onerror="__bad()"></script>
+  <script src="auction-looks.js?v=20270101j" onerror="__bad()"></script>
+  <script src="empire-looks.js?v=20270101j" onerror="__bad()"></script>
+  <script src="maison.js?v=20270101j" onerror="__bad()"></script>
 <script src="halves.js?v=20261224a"></script>
-<script src="glow.js?v=20270101c" onerror="__bad()"></script>
+<script src="glow.js?v=20270101j" onerror="__bad()"></script>
   <script src="season.js?v=20261226a" onerror="__bad()"></script>
   <script src="stories.js?v=20270101a" onerror="__bad()"></script>
   <script src="gifts.js?v=20270101c" onerror="__bad()"></script>
-  <script src="chat.js?v=20270101g" onerror="__bad()"></script>
-  <script src="santa.js?v=20261230b" onerror="__bad()"></script>
+  <script src="chat.js?v=20270101j" onerror="__bad()"></script>
+  <script src="santa.js?v=20270101j" onerror="__bad()"></script>
   <script src="trip.js?v=20270101a" onerror="__bad()"></script>
-  <script src="auction.js?v=20270101a" onerror="__bad()"></script>
-  <script src="game.js?v=20270101h" onerror="__bad()"></script>
+  <script src="auction.js?v=20270101j" onerror="__bad()"></script>
+  <script src="ui.js?v=20270101j" onerror="__bad()"></script>
+  <script src="game.js?v=20270101j" onerror="__bad()"></script>
 </body>
 </html>

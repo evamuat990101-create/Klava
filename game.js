@@ -5,12 +5,16 @@
 // Игра не ходит ни на какой свой сервер: оплата, подарки и сохранения идут через сам Телеграм.
 (function () {
   if (!window.Maison || !window.KlavaGlowShop || window.KlavaGlow?.tierOf?.(20)!==4) { window.__bad?.(); return; }
+  if (!window.KlavaUI || !document.getElementById("uiSeg")) {   // в телефоне ещё старая страница, а код уже новый (до 10 минут после обновления): открываем её заново, мимо памяти
+    try { if (!/[?&]u=j/.test(location.search)) { const a = new URL(location.href); a.searchParams.set("u", "j"); location.replace(a.href); return; } } catch (e) { }
+    window.__bad?.(); return;
+  }
   const A = window.KlavaArt;
   // звуки и голоса (sound.js); если файла нет — игра просто молчит
   const SND = window.KlavaSound || { sfx() { }, voice() { return 0; }, pick() { }, seq() { }, loop() { }, setMuted() { }, isMuted: () => true };
   const SAL = window.KlavaSalon;
   const KH = window.KlavaHome;   // «Дом»: уход за Клавой и Жорой — шкалы, сон, мимика (home.js, обновление 16.12)
-  const GAMES_V = 5;   // номер набора «Игр»: вырос — на вкладке «Игры» точка «новое» (5 — 1.01.2027: четыре новые мини-игры; 3 — 16.12: туда переехали «Цветочный» и «Герои»)
+  const GAMES_V = 6;   // 6 — «Ожерелье Клавы»; номер набора «Игр»: вырос — на вкладке «Игры» точка «новое» (5 — 1.01.2027: четыре новые мини-игры; 3 — 16.12: туда переехали «Цветочный» и «Герои»)
   const KC = window.KlavaChars;   // «Персонажи»: герои сериала, ступени «лучше / хуже» и их сундуки (chars.js)
   const KF = window.KlavaFlowers;   // «Цветочный»: 3D-остров с Клавиной цветочной лавкой (flowers.js, three.js грузится при первом входе)
   const GFT = window.KlavaGifts;    // подарки: вещь подруге или игроку из топа и «Хочу в подарок» (gifts.js, с 26.12.2026)
@@ -637,11 +641,12 @@
   catch (e) { console.warn("migrate", e); if (rawLocal) lsSet(SAVE + "_bad", rawLocal); }   // сюда не должно доходить; исходник — в «…_bad»
   lastJson = body();   // поправки старого сохранения — не новый прогресс: номер и время сохранения не трогаем
   writeLocal();
-  let mood = "normal", moodT = 0, tab = "proc", wtab = "things";
+  let mood = "normal", moodT = 0, tab = "main", ptab = "proc", wtab = "things";
   let etab = "bonus";   // «Бонусы»: подвкладка «🎁 Бонусы» (bonus) или «🎬 Курсы» (courses)
   let expr = "", exprT = 0, exprLast = "";   // мимика главной Клавы (faceTick)
   // вкладки, где главная Клава стоит в полный рост (Гардероб и «Сияние»: видно всю одежду и обувь)
-  const stageFull = () => tab === "wardrobe" || tab === "glow";
+  const stageFull = () => tab !== "proc";   // «Красота» — лицо крупно, остальное — в полный рост (с 1.01.2027)
+  const UI = window.KlavaUI;
 
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => n.toLocaleString("ru-RU");
@@ -735,6 +740,12 @@
       el.hidden = false;
     }, 500);
   }
+  // Бальные платья шире экрана: отодвигаем Клаву ровно настолько, чтобы платье вошло целиком. В гардеробе рядом вещи, поэтому там — не больше чем в полтора раза (целиком — кнопка 🔍)
+  function wideView(o) {
+    const d = o.wear && o.wear.dress, s = d && d.key24 && Maison.span ? Maison.span(d.key24) : null, box = $("klava"), W = box.clientWidth, H = box.clientHeight; if (!s || !W || !H) return "";
+    const vis = W / Math.min(W / 1004, H / 3110), need = 2 * Math.max(502, 392 - s[0], s[1] - 392) + 70, w = tab === "main" || $("app").classList.contains("solo") ? need : Math.min(need, vis * 1.45);
+    return w > vis ? `${Math.round(392 - w / 2)} -190 ${Math.round(w)} 3110` : "";
+  }
   function drawKlava(immediate=false) {
     const o0 = { expr, live: true, full: stageFull() }, cf = careFace();
     if (cf) {   // уход: спит — глаза закрыты и «Zz» (настроение не важно); грустит или устала — такое лицо вместо спокойного
@@ -743,9 +754,11 @@
     }
     let o = klavaOpts(o0);
     if (tab === "glow" && window.KlavaGlowShop) o = KlavaGlowShop.stage(o);   // «✨ Сияние»: в полный рост и примерка (вещь для головы — по пояс)
-    const full = !!o.full; klavaTab = tab;
+    if (tab === "proc" && !o.full && !o.view) o.view = "-110 -170 1004 1190";   // «Красота»: лицо крупнее
+    if (o.full && !o.view) { const v = wideView(o); if (v) o.view = v; }
+    const full = !!o.full; klavaTab = tab; UI.track();
     if (full !== klavaFull) { klavaFull = full; document.querySelector(".stage").classList.toggle("full", full); }   // в полный рост — без значка титула (он закрыл бы ноги)
-    const box = $("klava"), html = A.klavaSVG(o), n = ++drawN, wait = A.picsWait ? A.picsWait(html) : null, old = box.firstElementChild;
+    const box = $("klava"), html = A.klavaSVG(o).replace("<svg ", '<svg preserveAspectRatio="xMidYMax meet" '), n = ++drawN, wait = A.picsWait ? A.picsWait(html) : null, old = box.firstElementChild;
     if (!old || old.classList.contains("kl-wait") || !html.includes("<image") || (immediate===true && !wait)) { box.innerHTML = html; waitFrom = 0; dressHint(false); return; }
     for (const c of [...box.children]) if (c !== old) c.remove();   // ждали другой наряд — он уже не нужен
     box.insertAdjacentHTML("beforeend", html);
@@ -842,19 +855,8 @@
   }
   // ---------------- уход на главной сцене («Дом», home.js) ----------------
   // Значок нужд справа под полоской «вау»: до трёх самых низких шкал (ниже 50%) Клавы и Жоры, нажать — открыть «Дом».
-  function drawCareBadge() {
-    if (!KH) return;
-    let b = $("careBadge");
-    if (!b) {
-      b = document.createElement("button"); b.id = "careBadge"; b.className = "care-badge"; b.hidden = true;
-      b.setAttribute("aria-label", "Дом: Клаве или Жоре нужна забота");
-      document.querySelector(".stage").appendChild(b);
-      b.addEventListener("click", () => { SND.sfx("click", { vol: 0.35 }); haptic("light"); KH.open(); });
-    }
-    const list = KH.badge(), html = list.map((x) => `<i class="${x.who}${x.crit ? " crit" : ""}">${x.icon}</i>`).join("");
-    if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
-    b.hidden = !list.length;
-  }
+  // с 1.01.2027 — кольца справа: сытость, радость, сон (когда пора мыться — чистота). Нажала — открыла «Дом»
+  function drawCareBadge() { if (KH && tab === "main") UI.care((n) => KH.need("k", n)); }
   // облачко-мысль над головой Клавы (голодная думает о 🍔)
   function careThink(icon) {
     const st = document.querySelector(".stage"), svg = $("klava").querySelector("svg");
@@ -980,17 +982,31 @@
   const rushCost = (id) => Math.max(5, Math.ceil(jobLeft(id) / HOUR * 5));
   const jobIds = () => PROCS.map((p) => p.id).filter((id) => S.jobs[id]);
   const jobSig = () => jobIds().map((id) => id + (jobLeft(id) ? "" : "!")).join(",");
+  // «Главное дело» внизу главного экрана: забрать готовое, начать процедуру, открыть салон или поднять ★ — что сейчас полезнее всего
+  const jobChips = (ids) => `<div class="sl-jobs">${ids.map((id) => {
+    const p = PROCS.find((x) => x.id === id), r = !jobLeft(id);
+    return `<button class="sj ${r ? "ready" : ""}" data-act="${r ? "collect" : "jobGo"}" data-v="${id}">${p.icon}<b id="sj_${id}">${r ? "Забрать!" : shortClock(jobLeft(id))}</b></button>`;
+  }).join("")}</div>`;
+  function deal() {
+    const ids = jobIds(), ready = ids.find((id) => !jobLeft(id)), nm = (id) => PROCS.find((p) => p.id === id);
+    const D = (i, b, small, btn) => `<div class="dl"><i>${i}</i><div class="dl-t"><b>${b}</b><small>${small}</small></div>${btn}</div>`, B = (a, v, t, c) => `<button class="btn ${c || ""}" data-act="${a}" data-v="${v}">${t}</button>`;
+    if (ready) { const p = nm(ready); return D(p.icon, "Готово!", `${p.name}: уровень ${S.jobs[ready].to} ждёт тебя`, B("collect", ready, "Забрать", "pulse")); }
+    if (startOn() && startReady()) return D("🎁", "Образ в подарок", "Три шага пройдены, выбирай", B("startGo", "", "Выбрать", "pulse"));
+    const free = PROCS.filter((p) => S.lv[p.id] < 10 && !S.jobs[p.id]).sort((a, b) => S.lv[a.id] - S.lv[b.id]), p = free[0];
+    if (p) {
+      const lv = S.lv[p.id], c = LIKES[lv], ok = S.likes >= c;
+      return D(ids.length ? "✂️" : "💺", ids.length ? "Зоя возьмётся ещё" : "Зоя свободна", `${p.name}: уровень ${lv} → ${lv + 1}`, ok ? B("zoya", p.id, `${fmt(c)} ❤️`) : B("goTab", "games", `Ещё ${fmt(c - S.likes)} ❤️`, "alt"));
+    }
+    if (ids.length) { const q = ids.slice().sort((a, b) => jobLeft(a) - jobLeft(b))[0]; return D("✂️", "Зоя работает", `${nm(q).name}: уровень ${S.jobs[q].to} скоро`, B("rush", q, `⚡ ${rushCost(q)} 💎`, "gl")); }
+    if (C2 && ch2Open() && (!S.ch2.seen || ch2Dot())) return D("💈", S.ch2.seen ? "Клиентки заплатили" : "Глава 2: салон Клавы", S.ch2.seen ? `В копилке ${fmt(ch2BankAt(Date.now()))} ❤️` : "Баба Зоя отдаёт Клаве свой салон", B("ch2", "", "Открыть"));
+    return D("🌟", `Сияние ★${S.stars} → ★${S.stars + 1}`, "Свечение, титул и рамка в топе", B("star", "", `${starCost()} 💎`, "gl"));
+  }
+  let dealH = "";
   function drawSalon(force) {
     const el = $("salonBar"), ids = jobIds(), sig = jobSig();
+    let h = ""; try { h = deal(); } catch (e) { console.error(e); }
     // кнопки пересоздаём только когда что-то поменялось, иначе нажатие может потеряться
-    if (force || el.dataset.sig !== sig) {
-      el.dataset.sig = sig;
-      el.innerHTML = !ids.length ? `<span class="sl-free">💺 Зоя свободна — улучшай всё сразу, были бы ❤️</span>`
-        : `<span class="sl-l">✂️${ids.length < 4 ? " У Зои" : ""}</span><div class="sl-jobs">${ids.map((id) => {
-          const p = PROCS.find((x) => x.id === id), r = !jobLeft(id);
-          return `<button class="sj ${r ? "ready" : ""}" data-act="${r ? "collect" : "jobGo"}" data-v="${id}">${p.icon}<b id="sj_${id}">${r ? "Забрать!" : shortClock(jobLeft(id))}</b></button>`;
-        }).join("")}</div>`;
-    }
+    if (force || el.dataset.sig !== sig || h !== dealH) { el.dataset.sig = sig; dealH = h; el.innerHTML = (ids.length ? jobChips(ids) : "") + h; }
     for (const id of ids) { const b = $("sj_" + id); if (b && jobLeft(id)) b.textContent = shortClock(jobLeft(id)); }
   }
   function updateProcTimers() {   // таймеры и полоски на карточках, без перерисовки панели
@@ -1082,6 +1098,7 @@
   }
 
   function panelProc() {
+    if (ptab !== "proc") return beautyPanel(ptab);
     const w = wow();
     let h = startCard() + (w >= 100 ? ch2Card() : "");
     h += `<div class="hint">Улучшай всё сразу — у Зои хватит рук на все процедуры, были бы ❤️.${LIVE ? "" : " Прототип: оплата не настоящая."}</div>`;
@@ -1093,7 +1110,6 @@
          <button class="btn gl" data-act="goTab" data-v="glow">Смотреть</button></div></div>`
         : `<div class="card star"><div class="row"><div class="pn"><b>✨ Сияние — с ${GLOW_WOW}% вау</b><div class="sub">Сейчас у тебя ${w}%. Примерять наряды можно уже сейчас</div></div>
          <button class="btn gl" data-act="goTab" data-v="glow">Примерить</button></div></div>`;
-    h += beautyCard();
     for (const p of PROCS) {
       const lv = S.lv[p.id], max = lv >= 10, job = S.jobs[p.id], busy = !!job, open = S.open === p.id;
       h += `<div class="card ${open ? "open" : ""}">
@@ -1148,36 +1164,33 @@
   }
   // причёски Сияния — только купленные (купить — во вкладке «✨ Сияние»)
   const beautyGrid = (a) => `<div class="bt-grid g-${a}">${BEAUTY[a].list.filter((x) => !x.glow || bOwn(a, x)).map((x) => beautyTile(a, x)).join("")}</div>`;
-  function beautyCard() {
-    const open = S.open === "beauty", own = (k) => S.ownedBeauty.includes(k), got = S.ownedBeauty.filter((k) => !/^bHair:y\d/.test(k)).length;
-    let h = `<div class="card beauty ${open ? "open" : ""}"><div class="row" data-act="open" data-v="beauty">
-      <div class="pi">👁️</div><div class="pn"><b>Бьюти-процедуры на выбор</b><div class="sub">Причёски, глаза, ресницы, брови, губы, зубы, нос, лицо, кожа, уши. Открываются на 10 уровне процедур</div></div>
-      ${S.beauty3Seen ? `<div class="plv">${got ? got + "/" + BEAUTY_N : ""}</div>` : `<i class="new">НОВОЕ</i>`}</div>`;
-    if (open) {
-      h += `<div class="opts"><div class="bt-tabs">${BTABS.map(([k, i, n, sec]) => `<button class="${btab === k ? "on" : ""} ${bOpen(sec[0]) ? "" : "lk"}" data-act="btab" data-v="${k}"><i>${i}</i>${n}${bOpen(sec[0]) ? "" : " 🔒"}</button>`).join("")}</div>`;
-      const T = BTABS.find((t) => t[0] === btab) || BTABS[0], a0 = T[3][0];
-      if (!bOpen(a0)) {
-        const p = bProc(a0), had = T[3].some((a) => S.ownedBeauty.some((k) => k.startsWith(a + ":")));
-        h += `<div class="bt-lock">🔒 Откроется, когда процедура «${p.name}» дойдёт до 10 уровня — сейчас ур. ${S.lv[p.id]}.
-          ${had ? "Купленное остаётся твоим — меняй бесплатно." : "А пока посмотри, какой станет Клава."}</div>`;
-      }
-      if (T[0] === "skin") {
-        h += `<div class="opt-t">Тон кожи <small>— за ❤️</small></div>${beautyGrid("bTone")}<div class="opt-t">Сияние кожи <small>— «вау» за 💎, ложится на любой тон</small></div>${beautyGrid("bSkin")}`;
-      } else {
-        h += beautyGrid(T[0]);
-        if (T[0] === "bHair") h += `<div class="note">В «Сияние → Волосы» можно примерить 40 оттенков. Цвет с блёстками навсегда за 20 💎.</div>`;
-        if (T[0] === "bEyes") {
-          const lk = !bOpen("eyeCol");
-          h += `<div class="opt-t">Цветные линзы <small>— за 💎, к любой форме глаз</small></div><div class="sws">`;
-          for (const e of EYE_COLORS) { const mine = !e.price || own("eyeCol:" + e.id);
-            h += swatch(e.c, S.pick.eyes === e.id, lk && !mine, `data-act="eyeCol" data-v="${e.id}" title="${e.name}"`, mine || lk ? 0 : e.price); }
-          h += `</div>`;
-        }
-        if (T[0] === "brow") h += `<div class="note">Пушистые и лисьи — варианты из голосования 20 серии.</div>`;
-      }
-      h += `<div class="note">Платишь один раз — дальше меняй и возвращай бесплатно. ❤️ — обычные формы, 💎 — «вау» с блеском и сиянием.</div></div>`;
+  // разделы «Лицо» и «Причёски» (с 1.01.2027 — рядом с «Процедурами», раньше — карточка «Бьюти-процедуры на выбор» под ними)
+  function beautyPanel(part) {
+    const own = (k) => S.ownedBeauty.includes(k), tabs = BTABS.filter((t) => (t[0] === "bHair") === (part === "hair"));
+    if (!tabs.some((t) => t[0] === btab)) btab = tabs[0][0];
+    if (!S.beauty3Seen) { S.beautySeen = S.beauty2Seen = S.beauty3Seen = true; save(); }
+    let h = tabs.length > 1 ? `<div class="bt-tabs">${tabs.map(([k, i, n, sec]) => `<button class="${btab === k ? "on" : ""} ${bOpen(sec[0]) ? "" : "lk"}" data-act="btab" data-v="${k}"><i>${i}</i>${n}${bOpen(sec[0]) ? "" : " 🔒"}</button>`).join("")}</div>` : "";
+    const T = BTABS.find((t) => t[0] === btab), a0 = T[3][0];
+    if (!bOpen(a0)) {
+      const p = bProc(a0), had = T[3].some((a) => S.ownedBeauty.some((k) => k.startsWith(a + ":")));
+      h += `<div class="bt-lock">🔒 Откроется, когда процедура «${p.name}» дойдёт до 10 уровня — сейчас ур. ${S.lv[p.id]}.
+        ${had ? "Купленное остаётся твоим — меняй бесплатно." : "А пока посмотри, какой станет Клава."}</div>`;
     }
-    return h + `</div>`;
+    if (T[0] === "skin") {
+      h += `<div class="opt-t">Тон кожи <small>— за ❤️</small></div>${beautyGrid("bTone")}<div class="opt-t">Сияние кожи <small>— «вау» за 💎, ложится на любой тон</small></div>${beautyGrid("bSkin")}`;
+    } else {
+      h += beautyGrid(T[0]);
+      if (T[0] === "bHair") h += `<div class="note">В «Сияние → Волосы» можно примерить 40 оттенков. Цвет с блёстками навсегда за 20 💎.</div>`;
+      if (T[0] === "bEyes") {
+        const lk = !bOpen("eyeCol");
+        h += `<div class="opt-t">Цветные линзы <small>— за 💎, к любой форме глаз</small></div><div class="sws">`;
+        for (const e of EYE_COLORS) { const mine = !e.price || own("eyeCol:" + e.id);
+          h += swatch(e.c, S.pick.eyes === e.id, lk && !mine, `data-act="eyeCol" data-v="${e.id}" title="${e.name}"`, mine || lk ? 0 : e.price); }
+        h += `</div>`;
+      }
+      if (T[0] === "brow") h += `<div class="note">Пушистые и лисьи — варианты из голосования 20 серии.</div>`;
+    }
+    return `<div class="opts bt-in">${h}<div class="note">Платишь один раз — дальше меняй и возвращай бесплатно. ❤️ — обычные формы, 💎 — «вау» с блеском и сиянием.</div></div>`;
   }
   // примерка процедуры: до и после, крупно то, что меняется
   function buyBeauty(a, x) {
@@ -1204,12 +1217,13 @@
   const WRU = WR && WR.ui;   // плитки вещей, разделы и карточки образов — общие с окном гардероба (wardrobe.js)
   let wcat = "all", wrShow = "";   // раздел «Моих вещей»; вещь из сундука, которую только что надели (покажем её плитку)
   let boutiqueGroup=0,boutiqueTheme=-1;
+  const WIN_I = { "Платья": "👗", "Верх": "👚", "Низ": "👖", "Куртки": "🧥", "Чулки": "🧦", "Обувь": "👟", "Сумки": "👜", "Украшения": "💍", "Головные уборы": "🎩", "Заколки": "🎀" };   // значки разделов «Зимнего бутика»
   function winterShop(){
     const G=window.KlavaGlow;
     return '<div class="card"><b>❄️ Зимний бутик</b><div class="sub">По 20 вещей в разделе · примеряй бесплатно<br>'+fmt(S.likes)+' ❤️ · '+fmt(S.glitter)+' 💎</div>'+
-    '<div class="gl-secs">'+['Все разделы',...themes].map((t,i)=>`<button class="gl-sc${boutiqueTheme===i-1?' on':''}" data-act="winterTheme" data-v="${i-1}">${t}</button>`).join('')+'</div>'+
-    (boutiqueTheme>=0?'':'<div class="gl-secs">'+G.collections.map(([cat],i)=>`<button class="gl-sc${i===boutiqueGroup?' on':''}" data-act="winterGroup" data-v="${i}">${cat}<small>${G.boutique.filter(x=>x.group===i).length}</small></button>`).join('')+'</div>')+
-    ['glitter','likes'].filter(cur=>G.boutique.some(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur)).map(cur=>`<h4 style="margin:12px 0 6px">${cur==='likes'?'❤️ За лайки':'💎 Особая коллекция'}</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px">${G.boutique.filter(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur).map(x=>`<button class="wr-it" data-act="winterItem" data-v="${x.id}"><i class="wr-th">${KI.thumbHTML(x.id)}</i><span>${x.name}</span><b style="font-size:12px">${S.items.includes(x.id)?wornId(x.id)?'Снять':'Надеть':fmt(x.price)+(cur==='likes'?' ❤️':' 💎')}</b></button>`).join('')}</div>`).join('')+'</div>';
+    '<div class="gl-secs" data-dock="top">'+['Все разделы',...themes].map((t,i)=>`<button class="gl-sc${boutiqueTheme===i-1?' on':''}" data-act="winterTheme" data-v="${i-1}">${t}</button>`).join('')+'</div>'+
+    (boutiqueTheme>=0?'':'<div class="gl-secs" data-dock="bottom">'+G.collections.map(([cat],i)=>`<button class="gl-sc${i===boutiqueGroup?' on':''}" data-act="winterGroup" data-v="${i}"><i>${WIN_I[cat]||"🛍️"}</i><span class="${cat.length>9?"two":""}">${cat}</span><small>${G.boutique.filter(x=>x.group===i).length}</small></button>`).join('')+'</div>')+
+    ['glitter','likes'].filter(cur=>G.boutique.some(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur)).map(cur=>`<h4 style="margin:12px 0 6px">${cur==='likes'?'❤️ За лайки':'💎 Особая коллекция'}</h4><div class="wr-grid wr-in">${G.boutique.filter(x=>(boutiqueTheme<0?x.group===boutiqueGroup:x.theme26===boutiqueTheme)&&x.cur===cur).map(x=>`<button class="wr-it" data-act="winterItem" data-v="${x.id}"><i class="wr-th">${KI.thumbHTML(x.id)}</i><span>${x.name}</span><b style="font-size:12px">${S.items.includes(x.id)?wornId(x.id)?'Снять':'Надеть':fmt(x.price)+(cur==='likes'?' ❤️':' 💎')}</b></button>`).join('')}</div>`).join('')+'</div>';
   }
   function winterItem(id){
     const x=KlavaGlow.boutique.find(x=>x.id===id);if(!x)return;
@@ -1221,24 +1235,28 @@
       S.items.push(id);applyWear(S,id,true);save();syncNow();redraw();toast('Вещь в гардеробе!');
     }});
   }
+  // Сверху экрана — «Моё», «Сияние», «Сундуки», «Аукцион», «Бутик» (ui.js); снизу лента: разделы вещей, «Мои образы»,
+  // «Образы», «Фоны», «Жора», «Битва» и «Дуэль»; вещи — колонкой справа от Клавы
+  function wrStrip(cats) {
+    const on = (k) => wtab === "things" && wcat === k, B = (a, v, i, n, o, c) => `<button class="${o ? "on" : ""}" data-act="${a}" data-v="${v}"><i>${i}</i><span class="${n.length > 9 ? "two" : ""}">${n}</span><small>${c || ""}</small></button>`, t = wtab === "things" ? "wrCat" : "uiCat";
+    return `<div class="wr-cats" data-dock="bottom">${B("wtab", "mine", "💾", "Мои образы", wtab === "mine", S.mlSeen ? S.myLooks.length || "" : "new")}`
+      + cats.map(([k, i, n, c]) => B(t, k, i, n, on(k), c)).join("")
+      + B("wtab", "looks", "👑", "Образы", wtab === "looks") + B("wtab", "scenes", "🖼", "Фоны", wtab === "scenes") + B("wtab", "zhora", "🦜", "Жора", wtab === "zhora")
+      + (LIVE ? B("snow", "", "⚔️", "Битва") + B("duelCall", "", "👯‍♀️", "Дуэль") : "") + `</div>`;
+  }
+  const wrMineN = () => { const L = WRU && KI ? WRU.mineOf(S.items.filter((id) => id !== "ynt204" && !retired(id))) : []; return { L, n: WRU ? WRU.countOf(L) : { all: 0 } }; };
+  function wrCatsOf(n) {
+    const au = !archiveView && !!AUC && !!AUC.shelfOn && AUC.shelfOn();
+    return (WRU ? WRU.CATS : [["all", "✨", "Всё"], ["outfits", "🧥", "Наряды"]]).filter(([k]) => k === "all" || k === "outfits" || n[k] || (k === "auc" && au)).map(([k, i, nm]) => [k, i, nm, k === "outfits" ? OUTFITS.filter(outOwned).length : n[k] || ""]);
+  }
   function panelWardrobe() {
     wtab = WT_OLD[wtab] || wtab;
     if (wtab !== "winter" && wtab !== "mine" && !WTABS.some(([k]) => k === wtab)) wtab = "things";
-    const got = WRU ? WRU.chestGot(S.items) : 0;
-    let h = !(WR && KI) ? "" : `<button class="wr-entry" data-act="wardrobe" data-v="chests"><div class="wr-entry-ch">${WR.chestSVG("g", false)}</div>
-      <div class="wr-entry-t"><b>Сундуки</b><span>${got ? `Собрано ${got} из 300 вещей` : "300 новых вещей"} · серебряный, золотой, бриллиантовый</span></div>
-      <i>${S.wrSeen ? "Открыть" : "NEW"}</i></button>`;
-    h+='<button class="ml-tab" data-act="wtab" data-v="'+(wtab==="winter"?"things":"winter")+'"><i>🛍️</i><span><b>'+(wtab==="winter"?"Назад в гардероб":"Зимний бутик")+'</b><small>100 вещей · ❤️ и 💎</small></span></button>';
-    if(wtab==="winter")return h+winterShop();
-    h = rentCard() + h + (LIVE ? `<div class="ml-two"><button class="ml-tab" data-act="snow"><i>⚔️</i><span><b>Битва образов</b><small>до 30 декабря</small></span></button>${DUEL_TAB}</div>` : BATTLE_CARD);
-    const nl = S.myLooks.length;   // «Мои образы» — отдельной широкой кнопкой над разделами: так её видно сразу
-    h += `<button class="ml-tab ${wtab === "mine" ? "on" : ""}" data-act="wtab" data-v="mine"><i>💾</i><span><b>Мои образы</b><small>${nl
-      ? `сохранено: ${nl}` : "сохраняй образы и надевай в одно касание"}</small></span>${S.mlSeen ? "" : `<em class="new">НОВОЕ</em>`}</button>`;
-    h += `<div class="subtabs">${WTABS.map(([k, i, n]) => `<button class="${wtab === k ? "on" : ""}" data-act="wtab" data-v="${k}"><i>${i}</i>${n}</button>`).join("")}</div>`;
-    if (wtab === "mine") return h + panelMine();
-    if (wtab === "scenes") return h + panelScenes();
-    if (wtab === "zhora") return h + panelZhora();
-    return h + (wtab === "looks" ? panelLooks() : panelThings());
+    if (wtab === "winter") return winterShop();
+    const h = rentCard() + (LIVE ? "" : BATTLE_CARD);
+    if (wtab === "things") return h + panelThings();
+    const strip = wrStrip(wrCatsOf(wrMineN().n));
+    return strip + h + (wtab === "mine" ? panelMine() : wtab === "scenes" ? panelScenes() : wtab === "zhora" ? panelZhora() : panelLooks());
   }
   const wornId = (id) => { const it = KI && KI.byId(id); return !!it && S.wear[it.slot] === id; };
 
@@ -1253,10 +1271,7 @@
     const list = WRU && KI ? WRU.mineOf(S.items.filter(id=>id!=="ynt204"&&retired(id)===archiveView)) : [], n = WRU ? WRU.countOf(list) : { all: 0 };
     const aucTab = !archiveView && !!AUC && !!AUC.shelfOn && AUC.shelfOn(), shelf = (k) => (k === "auc" && aucTab ? AUC.shelf(n.auc || 0) : "");   // раздел «Аукцион» виден всем (с 30.12): у кого образов нет — там вход в аукцион
     if (wcat !== "all" && wcat !== "outfits" && !n[wcat] && !(wcat === "auc" && aucTab)) wcat = "all";
-    const cats = (WRU ? WRU.CATS : [["all", "✨", "Всё"], ["outfits", "🧥", "Наряды"]]).filter(([k]) => k === "all" || k === "outfits" || n[k] || (k === "auc" && aucTab));
-    let h = (haveArchive?`<button class="btn mini" style="margin:5px 0" data-act="wrArchive">${archiveView?"← К моим вещам":"Архив покупок · "+S.items.filter(retired).length}</button>`:"")+`<div class="wr-bar"><div class="wr-tools"><button class="btn mini" data-act="wrUndress">🧺 Раздеть</button>
-        <button class="btn mini" data-act="wrRandom">🎲 Случайный</button><button class="btn mini wr-save" data-act="wrSave">💾 Сохранить<span> образ</span></button></div>
-      <div class="wr-cats">${cats.map(([k, i, nm]) => `<button class="${wcat === k ? "on" : ""}" data-act="wrCat" data-v="${k}"><i>${i}</i>${nm}<small>${k === "outfits" ? OUTFITS.filter(outOwned).length : n[k] || ""}</small></button>`).join("")}</div></div>`;
+    let h = wrStrip(wrCatsOf(n)) + (haveArchive?`<button class="btn mini" style="margin:5px 0" data-act="wrArchive">${archiveView?"← К моим вещам":"Архив покупок · "+S.items.filter(retired).length}</button>`:"");
     const more = archiveView?0:300 - (WRU ? WRU.chestGot(S.items) : 300);
     h += `<div class="wr-grid wr-in" id="wrGrid"${wcat === "outfits" || !list.length || (wcat === "auc" && !n.auc) ? " hidden" : ""}>`
       + list.map((it) => WRU.tileHTML(it, wornId(it.id), 'data-act="wrItem"', "", !WRU.inCat(it, wcat))).join("")
@@ -1379,7 +1394,7 @@
   // после отрисовки вкладки: картинки; вещь, которую надели из сундука, — показать и подсветить
   function wrAfter() {
     if (wtab !== "things" && wtab !== "looks") return;
-    const cats = $("panel").querySelector(".wr-cats"), on = cats && cats.querySelector("button.on");   // выбранный раздел — на виду
+    const cats = $("uiStrip").querySelector(".wr-cats"), on = cats && cats.querySelector("button.on");   // выбранный раздел — на виду
     if (on && wcat !== "all") cats.scrollLeft += on.getBoundingClientRect().left - cats.getBoundingClientRect().left - (cats.clientWidth - on.offsetWidth) / 2;
     wrLazy();
     if (!wrShow) return;
@@ -1415,7 +1430,7 @@
     if (v === wcat) return;
     wcat = v; SND.sfx("click", { vol: 0.3 });
     const P = $("panel"), g = $("wrGrid"), e = $("wrEmpty"), o = $("wrOut");
-    P.querySelectorAll(".wr-cats button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+    $("uiStrip").querySelectorAll(".wr-cats button").forEach((b) => b.classList.toggle("on", b.dataset.act === "wrCat" && b.dataset.v === v));
     const au = P.querySelectorAll('.wr-it[data-au]').length;
     if (o) o.innerHTML = v === "outfits" ? outfitsHTML() : v === "auc" && AUC && AUC.shelf && !archiveView ? AUC.shelf(au) : "";
     if (g) {
@@ -1423,9 +1438,7 @@
       g.hidden = v === "outfits" || (v === "auc" && !au) || !g.querySelector(".wr-it:not(.wr-more)");
     }
     if (e) e.hidden = v !== "all";
-    // полоска разделов стоит сверху: если сетку прокрутили под неё — вернуться к началу раздела
-    const bar = P.querySelector(".wr-bar"), top = g && !g.hidden ? g : o;
-    if (bar && top) { const d = top.getBoundingClientRect().top - bar.getBoundingClientRect().bottom - 4; if (d < 0) P.scrollTop += d; }
+    P.scrollTop = 0;
     wrLazy();
   }
   function wrWear(id) {
@@ -2116,7 +2129,7 @@
   // кружки на сцене слева: подарок за первые шаги — видно с любой вкладки
   function drawChips() {
     const el = $("stageChips"); if (!el) return;
-    const c = [];   // не больше трёх: ниже на сцене — Жора
+    const c = [];
     if (startOn()) { const n = startSteps().filter((x) => x.ok).length; c.push(`<button class="st-chip ${n === 3 ? "hot" : ""}" data-act="startGo">🎁 ${n === 3 ? "Забрать" : n + "/3"}</button>`); }
     if (duelIn) c.push(`<button class="st-chip duel" data-act="duelAsk">⚔️ Ответить: ${esc(Array.from(duelIn.n).slice(0, 9).join(""))}</button>`);
     if (duelNew) c.push(`<button class="st-chip hot" data-act="duelMine">⚔️ Ответ подруги!</button>`);
@@ -2125,11 +2138,21 @@
     if (TRP) { const x = TRP.chip(); if (TRP.dot()) c.unshift(x); else c.push(x); }
     if (HOL) c.push(HOL.chip());
     if (STO) c.push(STO.chip());
-    const h = c.filter(Boolean).slice(0, 3).join("");
-    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+    UI.left(c.filter(Boolean));   // круглые значки слева; что не влезло — в «Ещё»
   }
 
-  function dailyIfNeeded() { if (!frozen && !loginInfo().claimed && $("modal").hidden) dailyModal(); }   // старая версия «заморожена» — награду не предлагаем
+  function dailyIfNeeded() { if (uiHello()) { const w = setInterval(() => { if ($("modal").hidden) { clearInterval(w); setTimeout(dailyIfNeeded, 350); } }, 400); return; } if (!frozen && !loginInfo().claimed && $("modal").hidden) dailyModal(); }   // старая версия «заморожена» — награду не предлагаем
+  // Один раз после обновления 1.01.2027: где теперь что лежит. Тем, кто уже играл; для новеньких это и так первый вид игры. S.mig.ui27
+  function uiHello() {
+    if (frozen || !S.mig || S.mig.ui27 || !$("modal").hidden) return false;
+    S.mig.ui27 = 1; save();
+    if (!(totalLv() > 0 || wow() >= 10)) return false;
+    const R = (i, b, t) => `<div><i>${i}</i><span><b>${b}</b>${t}</span></div>`;
+    modal(`<div class="ui-hi"><div class="big-t">НОВЫЙ ВИД ИГРЫ</div><div class="sub">Клава теперь во весь экран. Всё твоё на месте: вещи, образы, 💎 и ❤️</div>
+      ${R("👗", "Гардероб", "твои вещи, ✨ Сияние, сундуки, аукцион и бутик")}${R("💇‍♀️", "Красота", "процедуры, макияж, лицо и причёски")}${R("🍔", "Кружки справа", "забота о Клаве, раньше это был «Дом»")}${R("👯‍♀️", "Друзья", "новое! Добавляй и пиши без запросов")}${R("☰", "Ещё", "все разделы игры одним списком")}
+      <button class="btn big" data-act="close">Понятно</button></div>`);
+    return true;
+  }
   // Новенькая, которая ещё ничего не делала, сначала смотрит первую серию «Истории»: кто такая Клава и зачем ей меняться.
   // Досмотрела или закрыла — награда за вход, как раньше. Один раз: S.mig.story1
   function firstStory() {
@@ -2279,7 +2302,7 @@
      ${b.co?`<div>+ ${fmt(b.co)} 🪙 для «Цветочного»</div>`:""}
      <div style="border-top:1px dashed #ca93b8;margin-top:4px;padding-top:4px;color:#6c235c;font-weight:900">Итого ${fmt(p.gl+b.gl)} 💎</div></div>`;
   }
-  const BATTLE_CARD='<button class="ml-tab" data-act="snow"><i>⚔️</i><span><b>Битва образов</b><small>Старт 21 декабря в 00:00 по Москве · 5 этапов</small></span></button>';
+  const BATTLE_CARD='<button class="ml-tab" data-act="snow"><i>⚔️</i><span><b>Битва образов</b><small>Зал славы · победители пяти этапов</small></span></button>';
   function battlePic(look){
     if(!look)return '';
     const opts=optsOf(lookState(look),{full:true,mood:'normal',hairTune:look.tone||[50,0]});
@@ -2548,7 +2571,7 @@
       foot = c.gone ? "" : c.liked
         ? `<div class="tl-like on">💖 Тебе нравится · ${fmt(likes)}</div>`
         : `<button class="btn big tl-like" data-act="lookLike" ${c.look ? "" : "disabled"}>💖 Нравится · ${fmt(likes)}</button>`;
-      const pmBtn = c.look && CHT && CHT.ready() ? `<button class="btn tl-pm" data-act="ctAsk" data-v="${esc(r.k)}">💌 Написать лично</button>` : "";
+      const pmBtn = (c.look || c.at) && !c.gone && CHT && CHT.ready() ? CHT.btn(r.k) : "";   // «Добавить в друзья» или «Написать», если уже друзья
       if (c.look && GFT && GFT.ready()) foot = `<div class="tl-two">${foot}<button class="btn big tl-gift" data-act="lookGift">🎁 Подарить${c.g ? ` · ${fmt(c.g)}` : ""}</button></div>`;
       foot += pmBtn;
     }
@@ -2647,12 +2670,13 @@
     if (tab !== "glow" && window.KlavaGlowShop) KlavaGlowShop.leave();   // ушли из «✨ Сияния» — примерка кончилась
     // старые вкладки (до 16.12): «Курсы» теперь в «Бонусах», «Цветочный» — в «Играх»
     if (tab === "about") { tab = "earn"; etab = "courses"; } else if (tab === "flowers") tab = "games";
-    const P = { proc: panelProc, wardrobe: panelWardrobe, glow: panelGlow, games: panelGames, heroes: panelHeroes, earn: panelEarn, top: panelTop };
-    if (!P[tab]) tab = "proc";   // незнакомая вкладка — «Салон», а не ошибка
+    const P = { main: () => "", proc: panelProc, wardrobe: panelWardrobe, glow: panelGlow, games: panelGames, heroes: panelHeroes, earn: panelEarn, top: panelTop };
+    if (!P[tab]) tab = "main";   // незнакомая вкладка — главный экран, а не ошибка
     if (tab === "wardrobe" && wtab === "mine" && !S.mlSeen) { S.mlSeen = true; save(); markWardrobe(); }   // «Мои образы» — уже не новое
+    UI.mode(tab);
     let html;
     try { html = P[tab](); } catch (e) { console.error(e); html = `<div class="card locked"><b>Раздел не открылся</b><div class="sub">Закрой игру и открой снова — прогресс сохранён</div></div>`; }
-    $("panel").innerHTML = html;
+    $("panel").innerHTML = html; UI.after(tab);
     if (tab === "top") { try { fitNames($("panel")); } catch (e) { console.error(e); } }   // имена в рамках ★-игроков — целиком
     mlLazy();   // картинки «Моих образов» — когда плитка видна
     if (tab === "wardrobe") wrAfter();   // картинки плиток «Моих вещей» и «Образов» — из памяти или когда плитку видно
@@ -2662,11 +2686,11 @@
     if (tab === "heroes" && !S.heroSeen) { S.heroSeen = true; save(); markWardrobe(); }
     if (coursesOn() && rafPhase() && !rafLs("seen")) { rafLs("seen", 1); markWardrobe(); }   // розыгрыш — уже не новое
     if (tab === "glow" && glowNew()) { (S.mig = S.mig || {}).glowSeen = 1; save(); markWardrobe(); }
-    const nav = tab === "heroes" ? "games" : tab;   // «Герои» — внутри «Игр»: горит «Игры»
+    const nav = UI.nav(tab);   // «Герои» — внутри «Игр», «Сияние» — внутри «Гардероба»
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === nav));
   }
   // перейти на вкладку кнопкой внутри панели («Герои» из «Игр», «← Игры») — с начала, а не с места прокрутки
-  function goTab(v) { if(v!=="wardrobe")archiveView=false;tab = v || "proc"; SND.sfx("click", { vol: 0.3 }); drawPanel(); $("panel").scrollTop = 0; }
+  function goTab(v) { if(v!=="wardrobe")archiveView=false;tab = v || "main"; SND.sfx("click", { vol: 0.3 }); drawPanel(); $("panel").scrollTop = 0; if (tab === "main") { drawChips(); drawSalon(true); drawCareBadge(); } }
   // «🏠 Дом» (с 16.12 — в главном меню): уход за Клавой и Жорой на весь экран (home.js); нет модуля — дом в салоне, как раньше
   function openHome() {
     const H = window.KlavaHome;
@@ -2681,6 +2705,7 @@
     const g = document.querySelector('.tabs button[data-tab="games"]'); if (g) g.classList.toggle("dot", (S.gamesSeen || 0) < GAMES_V || flNew() || heroNew());
     const gl = document.querySelector('.tabs button[data-tab="glow"]'); if (gl) gl.classList.toggle("dot", glowNew());
     markDaily();   // «Бонусы»: награда за вход и розыгрыш — сразу, не ждать полсекунды
+    UI.dots();
   }
   function redraw() {
     Maison.gift(S); EMP.gift(S);
@@ -2963,6 +2988,15 @@
   // Забрать» ответила бы «уже в игре». Подарки автора не переносим: без записи их можно забрать ещё раз той же кнопкой.
   // Копии до и после восстановления автором (/restore) не смешиваем: восстановление — точка отсчёта.
   // Возвращает { n: сколько всего добавлено, gl, h: сколько 💎 и ❤️ пришло вместе с покупками, подругами и отменёнными работами }
+  // «Ожерелье Клавы» (games3.js, 1.01.2027): S.neck = { v: 1, lv: { уровень: звёзды 1–3 }, all: 1 — собраны все 20 и награда выдана }
+  const NECK_ALL = 1000;   // ❤️ за собранное ожерелье, один раз
+  function neckOf(st) {
+    const q = isObj(st.neck) ? st.neck : {}, lv = {}; if (isObj(q.lv)) for (let k = 1; k <= 20; k++) { const v = Math.floor(Number(q.lv[k]) || 0); if (v > 0) lv[k] = Math.min(3, v); }
+    return (st.neck = Object.assign({}, q, { v: 1, lv }));
+  }
+  function neckPut(k, stars) {
+    const q = neckOf(S); let got = 0; q.lv[k] = Math.max(q.lv[k] || 0, stars); if (!q.all && Object.keys(q.lv).length >= 20) { q.all = 1; got = NECK_ALL; S.likes += got; } save(); return got;
+  }
   function mergeOwned(dst, src) {
     const got = { n: 0, gl: 0, h: 0 }, n = (o) => (isObj(o) ? Object.keys(o).length : 0);
     if (!isObj(src) || !isObj(dst) || (Number(src.restoreN) || 0) !== (Number(dst.restoreN) || 0)) return got;
@@ -2985,6 +3019,7 @@
       const j = dst.jobs[p.id];
       if (j) { delete dst.jobs[p.id]; give(0, LIKES[j.from] || 0); }
     }
+    if (isObj(src.neck)) { const a = neckOf(src), b = neckOf(dst); for (const k in a.lv) if (a.lv[k] > (b.lv[k] || 0)) { if (!b.lv[k]) got.n++; b.lv[k] = a.lv[k]; } if (a.all) b.all = 1; }   // ожерелье: каждый уровень — с большим числом звёзд
     if ((Number(src.stars) || 0) > (Number(dst.stars) || 0)) { dst.stars = Math.floor(Number(src.stars)); got.n++; }
     // глава 2: уровни зон — больший; ремонт к уже сделанному уровню отменить и вернуть за него ❤️
     if (isObj(src.ch2) && isObj(src.ch2.lv) && isObj(dst.ch2) && isObj(dst.ch2.lv)) {
@@ -3135,7 +3170,7 @@
     const got = merge ? mergeOwned(st, S) : { n: 0 };
     if (got.n) { st.rev = Math.max(Number(st.rev) || 0, Number(S.rev) || 0) + 1; st.savedAt = Date.now(); }   // дополненная копия новее обеих
     S = st; lastJson = body(); writeLocal();
-    closeModal(); tab = "proc"; announced.clear();
+    closeModal(); tab = "main"; announced.clear();
     jobIds().filter((id) => !jobLeft(id)).forEach((id) => announced.add(id));
     drawScene(true); drawZhora(); redraw();
     toast(msg || (got.n ? mergeNote(got, "☁️ Прогресс загружен — купленное из обеих копий у тебя") : "Прогресс загружен ☁️"), got.n ? 4000 : 0);
@@ -3592,7 +3627,7 @@
   }
   function panelMine() {
     const sig = mlSig(curLook()), same = S.myLooks.find((L) => mlSig(L) === sig), n = S.myLooks.length;
-    let h = `<div class="hint">Собери образ и сохрани его — потом надевай в одно касание. В образ входят одежда и её цвет, вещи из сундуков, аксессуары, причёска и цвет волос, нос, очки, макияж и бьюти-процедуры. Фон и Жора не меняются.</div>`;
+    let h = `<div class="hint">Сохрани образ и надевай в одно касание: одежда, причёска, макияж и лицо. Фон и Жора не меняются.</div>`;
     h += same ? `<div class="ml-saved">✓ То, что сейчас на Клаве, уже сохранено — «${esc(same.n)}»</div>`
       : n >= ML_MAX ? `<div class="ml-saved full">Сохранено ${ML_MAX} образов — это максимум. Удали какой-нибудь, чтобы сохранить новый.</div>`
       : `<button class="btn big ml-save" data-act="mlSave">💾 Сохранить образ</button>`;
@@ -3958,6 +3993,34 @@
   }
   function updateCh2Card() { const el = $("c2cLine"); if (el && S.ch2.seen) el.textContent = ch2Line(); }
 
+  // ---------------- новый вид: что показать на главном экране и в меню «Ещё» ----------------
+  const aucLeft = () => { const b = $("aucBar"); return !!AUC && (AUC.left ? AUC.left() : b ? !b.hidden : 0); };
+  UI.init({
+    S: () => S, modal, ptab: () => ptab, wtab: () => wtab,
+    dots: () => ({ glow: !!document.querySelector('.tabs button[data-tab="glow"].dot'), chests: !S.wrSeen && !!WR }),
+    // вернуть прежний наряд: только то, что по-прежнему своё
+    restore: (x) => {
+      const w = {}; for (const k in x.wear) if (hasItem(S, x.wear[k])) w[k] = x.wear[k];
+      S.wear = w; S.pick = x.pick; if (x.scene !== S.scene && KS.LIST.some((sc) => sc.id === x.scene && sceneOwned(sc))) { S.scene = x.scene; drawScene(true); }
+      save(); if (tab === "wardrobe") wrSync(); else drawPanel(); drawKlava();
+    },
+    // постоянные значки слева
+    fixed: () => [{ i: "✨", t: "Сияние", a: "goTab", v: "glow", c: "gold", n: window.KlavaGlowShop && KlavaGlowShop.dealNew() ? "−30%" : "" },
+      { i: "🎁", t: "Награда", a: "daily", n: loginInfo().claimed ? "" : "1", c: loginInfo().claimed ? "" : "hot" },
+      SAN && SAN.todo && SAN.todo() ? { i: "🎅", t: "Санта", a: "santa", n: SAN.todo(), c: "hot" } : null,   // только пока есть неоткрытые подарки: забрала — значок ушёл
+      AUC && aucLeft() ? { i: "🔨", t: "Аукцион", a: "auc", c: "auc" } : null].filter(Boolean),
+    sections: () => {
+      const q = (i, t, a, v, c, n) => ({ i, t, a, v, c, n }), fresh = (x) => (x ? "1" : "");
+      return [
+        ["Красота", [q("💇‍♀️", "Процедуры", "pseg", "proc"), q("💄", "Макияж", "beauty", "makeup"), q("👱‍♀️", "Причёски", "pseg", "hair"), q("👁️", "Глаза, губы, лицо", "pseg", "face"), q("🔄", "Клава 360°", "beauty", "turn"), q("🏠", "Дом и уход", "home"), q("💈", "Глава 2: салон", "ch2", "", "", fresh(ch2Dot()))]],
+        ["Гардероб", [q("✨", "Сияние", "goTab", "glow", "glow"), q("👗", "Мои вещи", "uiW", "things"), q("💾", "Мои образы", "uiW", "mine"), q("👑", "Образы и украшения", "uiW", "looks"), q("🎁", "Сундуки", "wardrobe", "chests"), q("🔨", "Аукцион", "auc"), q("🛍️", "Зимний бутик", "uiW", "winter"), q("🖼", "Фоны", "uiW", "scenes"), q("🦜", "Наряды Жоры", "uiW", "zhora")]],
+        ["Игры", [q("🎮", "Мини‑игры", "goTab", "games"), q("📿", "Ожерелье Клавы", "play", "neck"), q("🌷", "Цветочный", "flowers", "", "", fresh(flNew())), STO && q("📖", "История", "story", "", "", fresh(STO.ready && STO.ready())), q("🎭", "Герои", "goTab", "heroes", "", fresh(heroNew())), LIVE && q("⚔️", "Битва образов", "snow"), LIVE && q("👯‍♀️", "Дуэль подруг", "uiE", "bonus")]],
+        ["События и подарки", [q("🎁", "Награда за вход", "daily", "", "", loginInfo().claimed ? "" : "1"), TRP && q("✈️", "Отпуск", "trip", "", "", fresh(TRP.dot())), TRP && q("🎫", "Касса билетов", "tickets"), HOL && q("❄️", "Каникулы", "uiE", "bonus", "", fresh(HOL.dot())), GFT && GFT.count() && q("💝", "Тебе подарок", "gfBox", "", "", GFT.count()), kitOn() && q("💝", "Набор", "kit"), SAN && SAN.todo && SAN.todo() && q("🎅", "Тайный Санта", "santa", "", "", SAN.todo())]],
+        ["Общение", [CHT && LIVE && q("💬", "Чат", "chat"), CHT && LIVE && q("👯‍♀️", "Друзья", "friends"), q("🏆", "Топ", "goTab", "top"), q("💌", "Пригласить подругу", "uiE", "bonus"), q("🎬", "Курсы", "uiE", "courses"), q("🎅", "Видео‑поздравление", "greet"), q("📜", "Правила", "terms")]],
+      ];
+    },
+  });
+
   // ---------------- действия ----------------
   // поднимает уровень в переданном состоянии (настоящем или копии для предпросмотра), возвращает, что открылось
   function applyLevel(st, id) {
@@ -4009,7 +4072,7 @@
   function act(a, v, el) {
     if (a === "glCard" && HOL && v !== triedId) { triedId = v; HOL.ev("t"); }   // примерила ещё одну вещь
     if (a.slice(0, 2) === "gl" && window.KlavaGlowShop && KlavaGlowShop.act(a, v, el)) return;   // «✨ Сияние» (glow.js)
-    if ((a === "chat" || /^ct[A-Z]/.test(a)) && CHT && CHT.act(a, v)) return;   // чат (chat.js)
+    if ((a === "chat" || a === "friends" || /^ct[A-Z]/.test(a)) && CHT && CHT.act(a, v)) return;   // чат (chat.js)
     if (/^gf[A-Z]/.test(a) && GFT && GFT.act(a, v)) return;            // подарки (gifts.js)
     if ((a === "tickets" || a === "trip" || /^tr[A-Z]/.test(a)) && TRP && TRP.act(a, v)) return;   // касса и отпуск (trip.js)
     if ((a === "auc" || /^au[A-Z]/.test(a)) && AUC && AUC.act(a, v)) return;   // «Аукцион» (auction.js)
@@ -4017,8 +4080,18 @@
     if (a.slice(0, 3) === "hol" && HOL && HOL.act(a, v)) return;       // «Каникулы Клавы» (season.js)
     if (a.slice(0, 5) === "story" && STO && STO.act(a, v)) return;     // «История Клавы» (stories.js)
     switch (a) {
-      case "open": S.open = S.open === v ? "" : v; if (v === "beauty") { S.beautySeen = true; S.beauty2Seen = true; S.beauty3Seen = true; } drawPanel(); save(); break;
+      case "open": if (v === "beauty") { act("pseg", "face"); break; } S.open = S.open === v ? "" : v; drawPanel(); save(); break;
       case "btab": btab = v; SND.sfx("click", { vol: 0.3 }); drawPanel(); break;
+      case "pseg": closeModal(); if (SAL.isOpen()) SAL.close(); if (v === "makeup") { SAL.open("makeup"); break; } ptab = v === "face" || v === "hair" ? v : "proc"; goTab("proc"); break;   // разделы «Красоты»
+      case "uiBack": goTab(tab === "heroes" ? "games" : "main"); break;
+      case "uiAll": SND.sfx("click", { vol: 0.35 }); UI.menu(); break;
+      case "uiGo": { const [a, x] = String(v).split("|"); closeModal(); act(a, x || ""); break; }
+      case "uiW": closeModal(); archiveView = false; wtab = v; if (v === "things") wcat = "all"; goTab("wardrobe"); break;   // раздел гардероба
+      case "uiE": closeModal(); etab = v; goTab("earn"); break;
+      case "uiCat": archiveView = false; wtab = "things"; wcat = v; SND.sfx("click", { vol: 0.3 }); drawPanel(); $("panel").scrollTop = 0; break;   // раздел вещей из «Образов», «Фонов», «Жоры»
+      case "uiUp": UI.up(); haptic("light"); break;
+      case "uiSolo": SND.sfx("flip", { vol: 0.35 }); haptic("light"); UI.solo(); drawKlava(true); break;
+      case "uiUndo": if (UI.undo()) { SND.sfx("flip", { vol: 0.5 }); haptic("light"); } break;
       case "bty": {   // плитка «Внешности»: своё — надеть, чужое — примерить и купить
         const i = v.indexOf(":"), a2 = v.slice(0, i), id = v.slice(i + 1), B = BEAUTY[a2];
         const x = B && B.list.find((y) => y.id === id); if (!x) break;
@@ -4050,7 +4123,7 @@
       case "rush": if (S.jobs[v] && jobLeft(v)) previewLevel(v, "rush"); else collect(v); break;
       case "collect": collect(v); break;
       case "jobGo": {   // нажатие на таймер в полоске Зои — открыть эту процедуру в «Салоне»
-        tab = "proc"; S.open = v; drawPanel(); save();
+        tab = "proc"; ptab = "proc"; S.open = v; drawPanel(); save();
         const c = document.querySelector(`[data-act="open"][data-v="${v}"]`); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" });
         break;
       }
@@ -4265,7 +4338,7 @@
     if (tb && tb.dataset.tab !== "glow" && window.KlavaGlowShop) KlavaGlowShop.leave();   // другой экран — примерка в «Сиянии» кончилась
     if (tb && tb.dataset.tab === "beauty") { SAL.open("makeup"); return; }
     if (tb && tb.dataset.tab === "home") { openHome(); return; }   // «Дом» — на весь экран, как «Макияж»
-    if (tb) { const was = tab; tab = tb.dataset.tab; SND.sfx("click", { vol: 0.3 }); drawPanel(); if (tab !== was) $("panel").scrollTop = 0; }   // другая вкладка — с начала
+    if (tb) goTab(UI.nav(tab) === tb.dataset.tab && tab === tb.dataset.tab ? "main" : tb.dataset.tab);   // другая вкладка — с начала; нажали на открытую — обратно к Клаве
   });
   document.addEventListener("change", (e) => {
     if (e.target.dataset.act === "gap") { S.pick.gap = e.target.checked; redraw(); }
@@ -4291,11 +4364,12 @@
   });
   const drawSound = () => { $("soundBtn").textContent = SND.isMuted() ? "🔇" : "🔊"; };
   $("soundBtn").addEventListener("click", () => { SND.setMuted(!SND.isMuted()); drawSound(); if (!SND.isMuted()) SND.sfx("pop"); toast(SND.isMuted() ? "Звук выключен" : "Звук включён"); });
-  $("sceneBtn").addEventListener("click", () => { tab = "wardrobe"; wtab = "scenes"; drawPanel(); });
+  $("sceneBtn").addEventListener("click", () => act("uiW", "scenes"));
 
   setInterval(() => {
     if (tab==="top" && !document.hidden && $("modal").hidden && !topBusy) loadTop(false);
     updateJobs();
+    if (tab === "main") drawChips();
     if (tab === "earn") updateEarn();
     markDaily();
     markHungry();
@@ -4328,11 +4402,13 @@
     document.querySelectorAll('[data-act="etab"]').forEach((x) => x.classList.toggle("dot", etabDot(x.dataset.v)));
     const g = document.querySelector('.tabs button[data-tab="glow"]');   // новая витрина дня
     if (g) g.classList.toggle("dot", glowNew() || (tab !== "glow" && !!window.KlavaGlowShop && KlavaGlowShop.dealNew()));
+    UI.dots();
   }
 
   // в играх каждое касание ещё и звучит
   const gameHaptic = (k) => { haptic(k); SND.sfx(k === "error" ? "boing" : k === "success" ? "sparkle" : "pop", { vol: 0.45, rate: 0.9 + Math.random() * 0.3 }); };
   KG.init({ toast, haptic: gameHaptic, confetti, tg: () => TG, onEnd: gameEnd, onClose: gameClosed,
+    neck: { get: () => neckOf(S), put: neckPut },
     ad: { on: () => adOn() && adsLeft() > 0, gl: AD_REWARD, watch: watchAd, stop: () => { if (adStop) adStop(); }, warm: () => { if (adOn()) adLoad().catch(() => { }); } },   // «×2 ❤️ и 💎 за рекламу» на итоге игры
     opts: (extra) => optsOf(S, extra), zhora: () => A.zhoraSVG(S.zhoraWear), sfx: (n, o) => SND.sfx(n, o) });
   if (C2) C2.init({
@@ -4433,7 +4509,7 @@
     share: (text) => { if (TG) TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(refLink()) + "&text=" + encodeURIComponent(text)); else copyText(text + " " + refLink()); },
   }, sharedApi));
   if (CHT) CHT.init(Object.assign({
-    srv: srvCall, online: () => !!srvOn(), toast, fit: fitNames, look: lookFromChat, row: (k) => lookList.find((x) => x.k === k) || null,
+    srv: srvCall, online: () => !!srvOn(), toast, fit: fitNames, look: lookFromChat, row: (k) => lookList.find((x) => x.k === k) || null, top: () => goTab("top"),
     tier: (s) => { const t = GLOW_TIERS[glowTier(s)]; return t ? { id: t.id, title: starTitle(s) } : null; }, frame: (n) => topFrame(n, false),
     crown: (t, m) => `<span class="ct-c">${t.id === "empress" ? EMP.img() : t.id === "diamond" ? Maison.crown("", 0) : `<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}</span>`,
   }, sharedApi));

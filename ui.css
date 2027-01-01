@@ -1,0 +1,189 @@
+/* Новый вид игры (1.01.2027), вариант А: Клава во весь экран, пять кнопок внизу. Подключается последним.
+   Экран задаёт #app[data-v]: main — Клава, beauty — «Красота», wear — «Гардероб» и «Сияние», sheet — «Игры», «Бонусы», «Топ» */
+:root{--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--nav:calc(62px + var(--sb));--hud:calc(8px + var(--st));--ic:clamp(34px,5.6dvh,48px);--sh:clamp(214px,43dvh,400px);--col:47%}
+@media(min-height:690px){:root{--nav:calc(74px + var(--sb))}}
+@supports not (height:1dvh){:root{--ic:42px;--sh:43vh}#app{height:100vh}#app.up{--sh:calc(100vh - var(--nav) - 150px)}.ui-side,#app .st-chips,.ui-tools{gap:6px}}   /* старые айфоны не знают dvh */
+#app{position:relative;display:block;background:linear-gradient(180deg,#FFF1F8,#F6ECFF)}
+/* ---- сцена ---- */
+#app .stage{position:absolute;inset:0;height:auto;min-height:0;margin:0;border:0;border-radius:0;background:#FFE9F4}
+#app .scene{bottom:calc(var(--nav) - 22px)}
+#app .klava{inset:calc(var(--hud) + 84px) 0 calc(var(--nav) + 84px) 0}
+#app .klava svg{width:100%;height:100%}
+#app .wow{top:calc(var(--hud) + 44px);left:12px;right:52px;height:24px}
+#app .wow .bar{position:absolute;inset:0;height:auto;margin:0;padding:2.5px;background:var(--dark)}
+#app .wow-l{position:absolute;inset:0;z-index:1;align-items:center;padding:0 11px;font-size:11.5px;letter-spacing:.2px}
+#app .wow-l b{font-size:14px}
+#app .title-badge{top:calc(var(--hud) + 74px);bottom:auto;z-index:3}#app .title-badge:not(.emp){font-size:11.5px;padding:3px 10px}#app .title-badge.emp{top:calc(var(--hud) + 79px)}
+#app .stage.full .title-badge{display:block}#app .title-badge[hidden]{display:none!important}
+#app .title-badge.emp{background:none}
+#app .zhora-wrap{left:4px;bottom:calc(var(--nav) + 82px);width:74px}
+#app .zhora{width:58px}#app .bubble{bottom:66px}
+.ui-snd{position:absolute;z-index:4;right:10px;top:calc(var(--hud) + 40px);width:34px;height:34px;padding:0;border:2.5px solid var(--dark);border-radius:50%;background:#fff;display:grid;place-items:center;font-size:16px;box-shadow:0 2px 0 var(--dark)}
+.ui-snd:active{transform:translateY(2px);box-shadow:none}
+/* ---- верх ---- */
+#app .hud{position:absolute;z-index:9;top:var(--hud);left:10px;right:10px;height:36px;padding:0;gap:8px;justify-content:center}
+#app .logo{display:none}
+.ui-back{display:none;flex:none;width:40px;height:40px;padding:0 0 2px;border:2.5px solid var(--dark);border-radius:50%;background:#fff;box-shadow:0 3px 0 var(--dark);font:900 21px/1 "Mont",sans-serif;place-items:center}
+.ui-back:active{transform:translateY(2px);box-shadow:0 1px 0 var(--dark)}
+.ui-back{position:relative}.ui-back.dot::after{content:"";position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#FF3B5C;border:2px solid #fff}
+.ui-title{display:none;flex:1;min-width:0;font:900 20px/1.05 "Mont",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 6px #fff}
+#app .pill{padding:8px 12px;font-size:14.5px;background:rgba(46,37,48,.92)}
+#app:not([data-v=main]) .hud{justify-content:flex-start}#app:not([data-v=main]) .ui-back{display:grid}#app:not([data-v=main]) .ui-title{display:block}
+#app:not([data-v=main]) .pill{padding:7px 10px;font-size:13.5px}#app:not([data-v=main]) #starsPill{display:none}#app[data-v=wear] #ticketPill,#app[data-v=sheet] #ticketPill{display:none}
+/* ---- круглые значки по бокам ---- */
+.ui-side{position:absolute;z-index:5;top:calc(var(--hud) + 82px);display:flex;flex-direction:column;align-items:center;gap:clamp(3px,.95dvh,9px);width:62px}
+.ui-side.r{right:3px}
+#app .st-chips{left:3px;top:calc(var(--hud) + 82px);width:62px;align-items:center;gap:clamp(3px,.95dvh,9px);z-index:5}
+.ui-ic{position:relative;flex:none;width:62px;padding:0;border:0;background:none;color:var(--ink);font:800 10.5px/1.08 "Fira",sans-serif;text-align:center}
+.ui-ic[hidden]{display:none}
+.ui-ic>i{display:grid;place-items:center;width:var(--ic);height:var(--ic);margin:0 auto 3px;border:2.5px solid var(--dark);border-radius:50%;background:#fff;box-shadow:0 3px 0 var(--dark);font-style:normal;font-size:calc(var(--ic)*.5);line-height:1}
+.ui-ic:active>i{transform:translateY(2px);box-shadow:0 1px 0 var(--dark)}
+.ui-ic>span{display:block;width:fit-content;max-width:100%;margin:0 auto;padding:1.5px 5px 2px;box-sizing:border-box;border-radius:8px;background:rgba(255,255,255,.86);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ui-ic>em,.ui-ic>b{position:absolute;top:-4px;left:calc(50% + var(--ic)*.5 - 15px);min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border:2px solid #fff;border-radius:10px;background:#FF3B5C;color:#fff;font:900 10.5px/16px "Mont",sans-serif;font-style:normal;white-space:nowrap}
+.ui-ic>b[hidden]{display:none}.ui-ic>b.pm{background:#7A2BD6}.ui-ic>b.cnt{background:#6B5BD2}
+.ui-ic.hot>i{background:linear-gradient(135deg,#FF9CCB,#FF5FA2);animation:uiHot 1.5s ease-in-out infinite}
+@keyframes uiHot{50%{transform:scale(1.07)}}
+.ui-ic.gold>i{background:radial-gradient(circle at 32% 26%,#FFFDF0 0 12%,transparent 40%),linear-gradient(140deg,#FFE58A,#FFB938 58%,#FF8CC4);border-color:#7A4A00;box-shadow:0 3px 0 #7A4A00,0 0 12px rgba(255,190,60,.65)}
+.ui-ic.gold>span{color:#8A4B00}
+.ui-ic.auc>i{background:linear-gradient(135deg,#8B5CF0,#4B2A9B)}
+.ui-ic.ring>i{background:conic-gradient(var(--c) calc(var(--v)*1%),#EADCE5 0)}
+.ui-ic.ring>i>s{display:grid;place-items:center;width:74%;height:74%;border-radius:50%;background:#fff;text-decoration:none;font-size:calc(var(--ic)*.44)}
+.ui-ic.ring.low>i{animation:careCrit 1.1s ease-in-out infinite}
+/* ---- главное дело ---- */
+#app .salon{display:none;position:absolute;z-index:6;left:10px;right:10px;bottom:calc(var(--nav) + 15px);margin:0;padding:8px 9px 8px 11px;min-height:58px;background:#fff;color:var(--ink);border:2.5px solid var(--dark);border-radius:20px;box-shadow:0 4px 0 var(--dark);font-size:13px;overflow:visible}
+#app[data-v=main] .salon{display:block}
+.dl{display:flex;align-items:center;gap:9px;min-height:40px}.dl>i{flex:none;font-style:normal;font-size:29px;line-height:1}
+.dl-t{flex:1;min-width:0}#app .dl-t b{display:block;font:900 15px/1.12 "Mont",sans-serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dl-t small{display:block;margin-top:2px;font-size:12px;font-weight:600;line-height:1.2;color:var(--ink2)}
+.dl .btn{flex:none;padding:10px 14px;border-radius:15px;font:900 14px/1 "Mont",sans-serif;background:var(--pink);color:#fff;white-space:nowrap;box-shadow:0 3px 0 var(--dark)}.dl .btn.gl{background:linear-gradient(180deg,#8FD8FF,#5AA9F5)}.dl .btn.alt{background:#fff;color:var(--ink)}
+.dl .btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--dark)}
+#app .salon .sl-jobs{position:absolute;left:6px;right:6px;bottom:calc(100% + 9px);overflow-x:auto;gap:5px;padding:2px 0}
+#app .salon .sl-jobs>:first-child{margin-left:72px}
+#app .salon .sj{background:rgba(46,37,48,.9);border-color:#fff}#app .salon .sj.ready{background:var(--gold)}#app .salon .sj.ready b{color:var(--dark)}
+/* ---- нижние кнопки ---- */
+#app .tabs{position:absolute;z-index:8;left:0;right:0;bottom:0;height:var(--nav);margin:0;padding:0 4px var(--sb);gap:0;align-items:center;background:#fff;border-top:3px solid var(--dark);border-radius:22px 22px 0 0;overflow:visible}
+#app .tabs button{flex:1 1 0;min-width:0;padding:2px 0 0;border:0;border-radius:0;background:none;color:#7B6674;font-size:12px;font-weight:800;letter-spacing:-.1px;gap:2px;line-height:1.1}
+#app .tabs button i{font-size:25px;line-height:1.1}
+#app .tabs button.sub{display:none}
+#app .tabs button.on{background:none;color:#FF2F7D}#app .tabs button.on i{transform:scale(1.12)}
+#app .tabs button.dot::after{top:0;right:calc(50% - 20px)}
+#app .tabs button.dot2:not(.dot)::after{content:"";position:absolute;top:1px;right:calc(50% - 27px);width:12px;height:12px;border-radius:50%;background:#FF3B5C;border:2px solid #fff}
+#app .tabs button.big{margin-top:-15px;color:#FF2F7D}
+#app .tabs button.big i{display:grid;place-items:center;width:54px;height:54px;border:3px solid var(--dark);border-radius:50%;background:linear-gradient(135deg,#FF9CCB,#FF5FA2);box-shadow:0 3px 0 var(--dark);font-size:28px;transform:none}
+#app .tabs button.big.on i{background:linear-gradient(135deg,#FFD34D,#FF8CC4)}
+#app .tabs button.big.dot::after{top:1px;right:calc(50% - 27px)}
+@media(max-height:689px){#app .tabs button i{font-size:22px}#app .tabs button{font-size:11.5px}#app .tabs button.big{margin-top:-12px}#app .tabs button.big i{width:46px;height:46px;font-size:24px}}
+/* ---- панели ---- */
+#app .panel{position:absolute;z-index:4;left:0;right:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#app[data-v=main] .panel,#app[data-v=main] .ui-seg,#app[data-v=main] .ui-top,#app[data-v=main] .ui-strip,#app[data-v=main] .ui-tools{display:none}
+#app:not([data-v=main]) .wow,#app:not([data-v=main]) .title-badge,#app:not([data-v=main]) .ui-snd,#app:not([data-v=main]) .st-chips,#app:not([data-v=main]) .ui-side.r,#app:not([data-v=main]) .zhora-wrap{display:none!important}
+#app:not([data-v=main]) .scene *{animation-play-state:paused!important}
+/* список на весь экран */
+#app[data-v=sheet] .stage{visibility:hidden}#app[data-v=sheet] .stage *{animation-play-state:paused!important}
+#app[data-v=sheet] .panel{top:calc(var(--hud) + 48px);bottom:calc(var(--nav) - 18px);padding:6px 12px 36px}
+#app[data-v=sheet] .ui-seg,#app[data-v=sheet] .ui-top,#app[data-v=sheet] .ui-strip,#app[data-v=sheet] .ui-tools{display:none}
+/* разделы */
+.ui-seg{position:absolute;z-index:7;display:flex;gap:6px}
+.ui-seg button{position:relative;flex:1 1 0;min-width:0;padding:5px 1px 6px;border:2.5px solid var(--dark);border-radius:14px;background:rgba(255,255,255,.96);font:800 11.5px/1.1 "Fira",sans-serif;letter-spacing:-.2px;white-space:nowrap}
+.ui-seg button i{display:block;font-style:normal;font-size:18px;line-height:1.15;margin-bottom:1px}
+.ui-seg button.on{background:var(--pink);color:#fff}
+.ui-seg button.glow{background:linear-gradient(135deg,#FFF6D2,#FFD15C 60%,#FFA8D4);border-color:#7A4A00;color:#6B3E00}
+.ui-seg button.glow.on{background:linear-gradient(135deg,#FFC93D,#FF8A3D 55%,#FF5FA2);color:#fff;text-shadow:0 1px 0 rgba(90,40,0,.55);box-shadow:0 0 0 2px #FFE58A}
+.ui-seg button.dot::after{content:"";position:absolute;top:-5px;right:-3px;width:12px;height:12px;border-radius:50%;background:#FF3B5C;border:2px solid #fff}
+/* «Красота»: лицо сверху, выбор снизу */
+#app[data-v=beauty] .klava{inset:calc(var(--hud) + 42px) 0 calc(var(--nav) + var(--sh) - 20px) 0}
+#app[data-v=beauty] .scene{bottom:calc(var(--nav) + var(--sh) - 40px)}
+#app[data-v=beauty] .ui-seg{left:0;right:0;bottom:calc(var(--nav) + var(--sh) - 60px);height:60px;padding:9px 10px 0;background:#fff;border-top:3px solid var(--dark);border-radius:24px 24px 0 0;align-items:flex-start}
+#app[data-v=beauty] .ui-seg button{padding:5px 1px 6px}
+#app[data-v=beauty] .panel{bottom:calc(var(--nav) - 18px);height:calc(var(--sh) - 42px);padding:5px 12px 34px;background:#fff}
+#app[data-v=beauty] .ui-strip,#app[data-v=beauty] .ui-top,#app[data-v=beauty] .ui-tools{display:none}
+.ui-seg .ui-up{position:absolute;z-index:8;right:10px;top:-22px;width:38px;height:38px;padding:0;border:2.5px solid var(--dark)!important;border-radius:50%!important;background:#fff!important;flex:none!important;font-size:17px!important;box-shadow:0 2px 0 var(--dark);color:var(--ink)!important}
+#app.up{--sh:calc(100dvh - var(--nav) - var(--st) - 150px)}
+#app[data-v=beauty] .ui-seg:before{content:"";position:absolute;left:50%;top:-1px;width:44px;height:4px;margin-left:-22px;border-radius:4px;background:#E9D6E1}
+/* «Гардероб» и «Сияние»: слева Клава, справа вещи, снизу разделы */
+#app[data-v=wear]{--t2:0px}#app[data-v=wear].has-top{--t2:52px}
+#app[data-v=wear] .klava{inset:calc(var(--hud) + 104px + var(--t2)) var(--col) calc(var(--nav) + 78px) 0;pointer-events:auto}
+#app[data-v=wear] .ui-seg{left:8px;right:8px;top:calc(var(--hud) + 46px)}
+.ui-top{position:absolute;z-index:6;left:0;right:0;top:calc(var(--hud) + 98px)}.ui-top:empty{display:none}
+#app[data-v=wear] .panel{left:auto;right:0;width:var(--col);top:calc(var(--hud) + 98px + var(--t2));bottom:calc(var(--nav) + 74px);padding:6px 7px 12px 4px;scrollbar-width:none}
+#app[data-v=wear] .panel::-webkit-scrollbar{display:none}
+.ui-strip{position:absolute;z-index:6;left:0;right:0;bottom:calc(var(--nav) + 14px)}.ui-strip:empty{display:none}
+.ui-tools{position:absolute;z-index:6;left:5px;top:calc(var(--hud) + 118px + var(--t2));display:flex;flex-direction:column;gap:clamp(5px,1dvh,9px)}
+.ui-tools button{width:var(--ic);height:var(--ic);padding:0;border:2.5px solid var(--dark);border-radius:50%;background:#fff;display:grid;place-items:center;font-size:calc(var(--ic)*.46);line-height:1;box-shadow:0 3px 0 var(--dark)}
+.ui-tools button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--dark)}.ui-tools button:disabled{opacity:.45}.ui-tools .pk{background:linear-gradient(135deg,#FF9CCB,#FF5FA2)}
+/* одна Клава на весь экран */
+#app.solo[data-v=wear] .klava{inset:calc(var(--hud) + 48px) 0 calc(var(--nav) + 16px) 0}
+#app.solo[data-v=wear] .panel,#app.solo[data-v=wear] .ui-seg,#app.solo[data-v=wear] .ui-top,#app.solo[data-v=wear] .ui-strip,#app.solo[data-v=wear] .ui-tools button:not(.ui-zm){display:none}
+#app.solo[data-v=wear] .ui-tools{top:calc(var(--hud) + 54px)}
+/* лента разделов внизу */
+#app .ui-strip .wr-cats,#app .ui-strip .gl-secs{display:flex;gap:6px;margin:0;padding:2px 8px 4px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+#app .ui-strip .wr-cats::-webkit-scrollbar,#app .ui-strip .gl-secs::-webkit-scrollbar{display:none}
+#app .ui-strip .wr-cats button,#app .ui-strip .gl-sc{position:relative;flex:0 0 auto;display:block;min-width:56px;max-width:84px;height:54px;padding:4px 6px 3px;border:2.5px solid var(--dark);border-radius:15px;background:#fff;color:var(--ink);font:800 10.5px/1.1 "Fira",sans-serif;text-align:center;white-space:nowrap}
+#app .ui-strip .wr-cats button i,#app .ui-strip .gl-sc i{display:block;font-style:normal;font-size:21px;line-height:1.2;margin:0 0 1px}
+#app .ui-strip .wr-cats button small,#app .ui-strip .gl-sc small{position:absolute;top:-4px;right:-3px;min-width:18px;height:17px;padding:0 4px;box-sizing:border-box;border:1.5px solid #fff;border-radius:9px;background:#5E4C57;color:#fff;font:800 9.5px/14px "Fira",sans-serif;margin:0}
+#app .ui-strip .wr-cats button small:empty{display:none}
+#app .ui-strip .wr-cats button span,#app .ui-strip .gl-sc span{display:block;white-space:normal;line-height:1;max-height:2em;overflow:hidden}#app .ui-strip .two{font-size:9.5px;line-height:1}
+#app .ui-strip .wr-cats button.on,#app .ui-strip .gl-sc.on{background:var(--pink);color:#fff}
+/* уровни «Сияния» — цветные, видно сразу */
+#app .ui-top .gl-tiers{display:flex;gap:6px;margin:0;padding:2px 8px 5px;overflow-x:auto;scrollbar-width:none}
+#app .ui-top .gl-tiers::-webkit-scrollbar,#app .ui-top .gl-secs::-webkit-scrollbar{display:none}
+#app .ui-top .gl-tp{position:relative;flex:0 0 auto;min-width:92px;height:44px;padding:3px 9px 3px 6px;border:2.5px solid var(--dark);border-radius:15px;justify-content:flex-start}
+#app .ui-top .gl-tp.tp1{background:linear-gradient(135deg,#FFE3F1,#FFB3D7)}#app .ui-top .gl-tp.tp2{background:linear-gradient(135deg,#FFF6D5,#FFD368)}#app .ui-top .gl-tp.tp3{background:linear-gradient(135deg,#F1E4FF,#C59BFA)}
+#app .ui-top .gl-tp.tp4{background:linear-gradient(135deg,#4E3A78,#241A3D);color:#FFE9B8}#app .ui-top .gl-tp.tp5{background:linear-gradient(135deg,#2B1408,#0E0512);color:#FFD97E}
+#app .ui-top .gl-tp.tp4 em,#app .ui-top .gl-tp.tp5 em{color:#E9D6B0}#app .ui-top .gl-tp.tp4 em.ok,#app .ui-top .gl-tp.tp5 em.ok{color:#9DF0CB}
+#app .ui-top .gl-tp.on{box-shadow:0 0 0 2.5px #fff,0 0 0 5px #FF2F7D;border-color:#fff}
+#app .ui-top .gl-tp .gl-crown{width:28px}#app .ui-top .gl-tp b{font-size:13.5px}#app .ui-top .gl-tp em{font-size:10px}
+#app .ui-top .gl-secs{display:flex;gap:6px;margin:0;padding:3px 8px 5px;overflow-x:auto;scrollbar-width:none}
+#app .ui-top .gl-sc{height:36px;border:2.5px solid var(--dark);background:#fff}#app .ui-top .gl-sc.on{background:var(--dark)}
+/* вещи в узкой колонке */
+#app[data-v=wear] .panel .wr-grid,#app[data-v=wear] .panel .gl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 6px;padding:3px 0}
+#app[data-v=wear] .panel .wr-grid[hidden]{display:none}
+#app[data-v=wear] .panel .wr-it{min-width:0;padding:4px 3px 5px;border-radius:14px;font-size:10.5px;line-height:1.1}
+#app[data-v=wear] .panel .wr-it span{font-size:10.5px;line-height:1.12}
+#app[data-v=wear] .panel .gl-card{padding:3px 3px 5px;border-radius:14px}#app[data-v=wear] .panel .gl-nm{font-size:10.5px}#app[data-v=wear] .panel .gl-pr{font-size:10.5px;padding:2px 6px}
+#app[data-v=wear] .panel .hint,#app[data-v=wear] .panel .gl-foot{font-size:11px;line-height:1.25;background:rgba(255,255,255,.88);border-radius:10px;padding:5px 7px;margin:4px 0}
+#app[data-v=wear] .panel .card{padding:8px;border-radius:14px;background:rgba(255,255,255,.96)}
+#app[data-v=wear] .panel .card .row{flex-wrap:wrap;gap:6px}
+#app[data-v=wear] .panel .wr-sec{background:rgba(255,255,255,.88);border-radius:10px;padding:4px 7px}#app[data-v=wear] .panel .wr-sec b{font-size:13.5px;white-space:normal}
+#app[data-v=wear] .panel .scenes{grid-template-columns:1fr}
+#app[data-v=wear] .panel .wr-looks{grid-template-columns:1fr}#app[data-v=wear] .panel .wr-look-k{height:190px}
+#app[data-v=wear] .panel .wr-colors{padding:7px}#app[data-v=wear] .panel .wr-colors .sws{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 4px}
+#app[data-v=wear] .panel .wr-empty{padding:12px 8px}#app[data-v=wear] .panel .wr-empty b{font-size:12.5px}#app[data-v=wear] .panel .wr-empty-b{flex-direction:column;align-items:center}
+#app[data-v=wear] .panel .gl-head{grid-template-columns:auto 1fr;gap:3px 7px;padding:6px 8px 7px;border-radius:15px;margin-bottom:6px}
+#app[data-v=wear] .panel .gl-head .gl-crown{width:34px}#app[data-v=wear] .panel .gl-ht b{font-size:11.6px;letter-spacing:-.1px;overflow-wrap:anywhere}#app[data-v=wear] .panel .gl-ht small{display:none}#app[data-v=wear] .panel .gl-head.t0 .gl-ht small{display:block;font-size:10.5px}
+#app[data-v=wear] .panel .gl-head .gl-hc{grid-row:auto}#app[data-v=wear] .panel .gl-up{grid-column:1/-1;padding:8px 4px;font-size:12px;white-space:nowrap}
+#app[data-v=wear] .panel .gl-deal{padding:6px;border-radius:15px;margin-bottom:6px}#app[data-v=wear] .panel .gd-h{flex-wrap:wrap;gap:2px 6px}#app[data-v=wear] .panel .gd-h b{font-size:12.5px}#app[data-v=wear] .panel .gd-h span{font-size:9.5px;padding:2px 6px}
+#app[data-v=wear] .panel .gd-l{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:8px 2px 2px}#app[data-v=wear] .panel .gd-l::-webkit-scrollbar{display:none}#app[data-v=wear] .panel .gd-i{flex:0 0 76px}#app[data-v=wear] .panel .gd-i b{font-size:10px}
+#app[data-v=wear] .panel .m20hero,#app[data-v=wear] .panel .emp-hero{padding:9px 7px;font-size:11.5px;border-radius:15px;margin-bottom:6px}
+/* полоса примерки — на месте ленты разделов */
+.gl-bar.low{left:max(8px,calc(50% - 222px));right:auto;bottom:calc(var(--nav) + 12px);transform:none;width:min(444px,calc(100% - 16px));height:58px;z-index:12;border:2.5px solid #fff}
+.gl-bar.low .gl-bb{font-size:14px;max-width:52%}
+body.gl-try .ui-strip{visibility:hidden}body.gl-try .salon{visibility:visible}
+.kl-hint{z-index:6}
+/* ---- все разделы ---- */
+.ui-all h4{margin:13px 2px 7px;font:900 14px/1 "Mont",sans-serif;text-align:left}.ui-all h4:first-of-type{margin-top:4px}
+.ui-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.ui-g button{position:relative;min-width:0;padding:8px 2px 7px;border:2px solid var(--line);border-radius:15px;background:#fff;font:700 11px/1.12 "Fira",sans-serif;overflow-wrap:anywhere}
+.ui-g button i{display:block;font-style:normal;font-size:25px;line-height:1.15;margin-bottom:3px}.ui-g button:active{transform:scale(.96)}
+.ui-g button.glow{border-color:#7A4A00;background:linear-gradient(135deg,#FFF6D2,#FFD15C 65%,#FFA8D4)}
+.ui-g button em{position:absolute;top:-5px;right:-3px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border:2px solid #fff;border-radius:9px;background:#FF3B5C;color:#fff;font:900 10px/14px "Mont",sans-serif;font-style:normal}
+/* ---- маленькие телефоны ---- */
+@media(max-width:350px){#app .pill{padding:7px 8px;font-size:12.5px}#app:not([data-v=main]) .pill{padding:6px 8px;font-size:12px}.ui-title{font-size:16px}.ui-seg{gap:4px}.ui-seg button{font-size:10.5px;letter-spacing:-.4px}.ui-ic,.ui-side,#app .st-chips{width:54px}#app .dl-t b{font-size:13.5px}.dl .btn{padding:9px 10px;font-size:12.5px}.ui-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:610px){.ui-ic>span{display:none}.ui-ic>i{margin-bottom:0}#app .klava{top:calc(var(--hud) + 76px)}#app .ui-strip .wr-cats button,#app .ui-strip .gl-sc{height:46px}#app .ui-strip .wr-cats button i,#app .ui-strip .gl-sc i{font-size:17px}#app[data-v=wear] .panel{bottom:calc(var(--nav) + 66px)}.ui-seg button i{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.ui-ic.hot>i,.ui-ic.ring.low>i{animation:none}}
+
+/* тексты, которым тесно в колонке */
+#app[data-v=wear] .panel .lg{display:none}
+#app[data-v=wear] .panel .card .row .pn{flex:1 1 calc(100% - 62px)}#app[data-v=wear] .panel .card .row>.btn{flex:1 1 100%}
+#app[data-v=wear] .panel .gl-ht b{text-shadow:-1px -1px 0 var(--dark),1px -1px 0 var(--dark),-1px 1px 0 var(--dark),1px 1px 0 var(--dark);line-height:1.15}
+#app[data-v=wear] .panel .gl-row{display:grid;grid-template-columns:1fr;gap:5px;margin:0 0 6px}#app[data-v=wear] .panel .gl-row .gl-sc{justify-content:center;border:2px solid var(--dark);white-space:normal;line-height:1.1;padding:6px 6px}
+#app[data-v=wear] .panel .gl-secs{margin:0 -7px 6px -4px;padding:2px 7px 4px 4px;gap:5px}#app[data-v=wear] .panel .gl-sc{font-size:11.5px;padding:5px 9px}
+#app[data-v=wear] .panel .ml-grid{grid-template-columns:1fr}#app[data-v=wear] .panel .ml-empty{padding:14px 8px;font-size:12px}
+.opts.bt-in{margin-top:0;border-top:0;padding-top:0}
+@media(max-width:350px){#app[data-v=wear] .panel .gl-ht b{font-size:11px;letter-spacing:-.2px}#app[data-v=wear] .panel .gl-head .gl-crown{width:28px}}
+/* макияж: рядом остальные разделы «Красоты» */
+#salonScreen .sl-modes{gap:5px}#salonScreen .sl-modes button{flex:1 1 0;min-width:0;display:block;padding:4px 1px 5px;font-size:11.5px;line-height:1.1;letter-spacing:-.2px;white-space:nowrap}#salonScreen .sl-modes button i{display:block;font-size:17px;line-height:1.15}
+/* окно «Новый вид игры» */
+.ui-hi .sub{text-align:center;font-size:14px;line-height:1.35;margin:6px 0 12px}.ui-hi>div:not(.sub):not(.big-t){display:flex;align-items:center;gap:11px;margin:0 0 8px;padding:8px 11px;border:2px solid var(--line);border-radius:16px;background:#FFF8FC;text-align:left}
+.ui-hi i{flex:none;font-style:normal;font-size:27px;line-height:1}.ui-hi span{font-size:13.5px;line-height:1.25;color:var(--ink2)}.ui-hi b{display:block;font:900 15px/1.15 "Mont",sans-serif;color:var(--ink);margin-bottom:1px}.ui-hi .btn{margin-top:6px}
+body.lite .scene *,body.lite .klava,body.lite .ui-ic>i{animation-play-state:paused!important}
+@media(max-width:350px){#app .title-badge.emp{font-size:10.5px;padding:4px 11px 4px 33px;max-width:210px}#app .title-badge.emp img{height:38px}}

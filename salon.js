@@ -178,9 +178,10 @@
       scr.hidden = false; document.body.classList.add("gs-on"); tgEnter();
       scr.innerHTML = `<div class="gs-in sl-in">
         <div class="gs-top"><button class="gs-x" data-sl="close">✕ Закрыть</button>
-          <div class="sl-title">САЛОН КЛАВЫ</div><div class="pill"><span>❤️</span><b id="slLikes"></b></div></div>
+          <div class="sl-title">МАКИЯЖ</div><div class="pill"><span>❤️</span><b id="slLikes"></b></div></div>
         <div class="sl-modes">${[["makeup", "💄", "Макияж"], ["turn", "🔄", "360°"]]
-          .map(([k, i, n]) => `<button data-m="${k}"><i>${i}</i>${n}</button>`).join("")}</div>
+          .map(([k, i, n]) => `<button data-m="${k}"><i>${i}</i>${n}</button>`).join("")}${[["proc", "💇‍♀️", "Процедуры"], ["face", "👁️", "Лицо"], ["hair", "👱‍♀️", "Причёски"]]
+          .map(([k, i, n]) => `<button class="go" data-act="pseg" data-v="${k}"><i>${i}</i>${n}</button>`).join("")}</div>
         <div class="sl-body" id="slBody"></div></div>`;
       scr.classList.remove("in"); void scr.offsetWidth; scr.classList.add("in");
       SND.sfx("whoosh"); undo = [];

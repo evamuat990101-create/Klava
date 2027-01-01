@@ -118,7 +118,7 @@ function grip(d,r){
 const hose=(key,e)=>{
  const t=e.p?.t;if(!t)return layer(key,'h')
  const uid='kgl'+(++serial)
- return '<clipPath id="'+uid+'"><path d="M-100 '+t[1]+'H392V'+t[2]+'H900V2900H-100Z"/></clipPath><g clip-path="url(#'+uid+')">'+B.tights(t[0],.93)+'</g>'+layer(key,'h')
+ return '<clipPath id="'+uid+'"><path d="M-100 '+t[1]+'H392V'+t[2]+'H900V'+(t[4]||2900)+'H392V'+(t[3]||2900)+'H-100Z"/></clipPath><g clip-path="url(#'+uid+')">'+B.tights(t[0],.93)+'</g>'+layer(key,'h')
 }
 const sole=(e,ctx)=>{
  const i=e.p?.i;if(!i)return ''
@@ -137,6 +137,20 @@ function part(r,slot,W,ctx={}){
  const bag=layer(key,'g')+(e.d?grip(e.d,r):'')
  return e.d<0&&(W.hand||W.hadHand)?MIR(bag):bag // в этой руке своя вещь — сумка переходит в другую
 }
+// Шея у образов со своими плечами (nc, 1.01.2027): плечи с картинки начинались ступенькой под прямой шеей, и шея казалась обрубленной.
+// Кожу (k) срезаем по линии плеча и ведём от шеи к плечу плавный изгиб; контур к концу утончается до линии картинки. nc: [y, x, y, наклон слева, x, y, наклон справа]
+const shoulders={}
+function neckline(key,nc){
+ if(shoulders[key])return shoulders[key]
+ const side=(m,xj,yj,sl)=>{
+  const x0=392+m*70,y0=nc[0],dx=Math.abs(xj-x0),p=[[x0,y0],[x0,y0+(yj-y0)*.62],[xj-m*dx*.55,yj-dx*.55*sl],[xj,yj]],q=[],n=14
+  for(let i=0;i<=n;i++){const t=i/n,u=1-t,f=k=>u*u*u*p[0][k]+3*u*u*t*p[1][k]+3*u*t*t*p[2][k]+t*t*t*p[3][k],g=k=>3*u*u*(p[1][k]-p[0][k])+6*u*t*(p[2][k]-p[1][k])+3*t*t*(p[3][k]-p[2][k]),a=g(0),b=g(1),l=Math.hypot(a,b)||1,w=4.5-3.1*Math.pow(t,.8);q.push([f(0),f(1),-b/l*w,a/l*w])}
+  return q
+ }
+ const r=v=>Math.round(v*10)/10,pt=a=>r(a[0])+' '+r(a[1]),L=side(-1,nc[1],nc[2],nc[3]),Q=side(1,nc[4],nc[5],nc[6]),line=c=>'M'+c.map(a=>r(a[0]+a[2])+' '+r(a[1]+a[3])).join('L')+'L'+c.slice().reverse().map(a=>r(a[0]-a[2])+' '+r(a[1]-a[3])).join('L')+'Z'
+ const up=L.slice().reverse().map(pt).join('L')+'L'+Q.map(pt).join('L')
+ return (shoulders[key]={cut:'M-900 -900H'+r(nc[1])+'V'+r(nc[2])+'L'+up+'V-900H1700V3200H-900Z',skin:'M'+up+'V'+r(nc[5]+16)+'H'+r(nc[1])+'Z',ink:line(L)+line(Q)})
+}
 function art24(r,ctx){
  if(ctx.part==='low')return ''
  const key=r.key24,e=lay20[key]
@@ -144,7 +158,8 @@ function art24(r,ctx){
  if(r.slot==='shoes')return layer(key,'f',ctx)
  if(r.slot==='bag')return layer(key,'g')+(e.d?grip(e.d):'')
  if(r.slot==='hacc')return '<g transform="translate(0 '+lift(key,ctx)+')">'+layer(key,'b')+'</g>'
- return (e.p?.k?P(e.p.k,SKIN,'none',0):'')+(e.c&&!ctx.back?layer(key,'c'):'')+layer(key,'b')+(e.t&&ctx.back?layer(key,'t'):'')   // c — грудь и живот с картинки: видны только спереди и только на этом образе
+ const nl=e.p?.nc&&!ctx.back?neckline(key,e.p.nc):null,uid=nl?'knl'+(++serial):''
+ return (e.p?.k?nl?'<clipPath id="'+uid+'"><path d="'+nl.cut+'"/></clipPath><g clip-path="url(#'+uid+')">'+P(e.p.k,SKIN,'none',0)+'</g>'+P(nl.skin,SKIN,'none',0):P(e.p.k,SKIN,'none',0):'')+(e.c&&!ctx.back?layer(key,'c'):'')+layer(key,'b')+(e.p?.ns&&!ctx.back?P('M'+e.p.ns[0]+' 843H'+e.p.ns[1]+'V852H'+e.p.ns[0]+'Z',SKIN,'none',0):'')+(nl?P(nl.ink,'#3A2730','none',0):'')+(e.t&&ctx.back?layer(key,'t'):'')   // c — грудь и живот с картинки: видны только спереди и только на этом образе
    // k — кожа, открытая на картинке не там, где у родной Клавы (запястье в кармане, живот)
 }
 function hair24(r){
@@ -451,5 +466,7 @@ const remains=()=>{
  const minutes=Math.ceil((Date.UTC(2026,11,20,21)+(week()+1)*604800000-Date.now())/60000)
  return Math.floor(minutes/1440)+' д. '+Math.floor(minutes%1440/60)+' ч. '+minutes%60+' мин.'
 }
-return {empire,part,glove,fingers,unbag,hold,over:r=>layer(r?.key24,'m'),ahead:r=>layer(r?.key24,'t'),wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
+// от какого до какого x нарисован образ (без серёжек и фона): широкие платья на экране целиком, не обрезая
+const span=key=>{const e=lay20[key];if(!e)return null;let a=1e9,b=-1e9;for(const l of ['r','b','h','f','g','c','a','z'])if(e[l]&&e[l].length>7){a=Math.min(a,e[l][4]);b=Math.max(b,e[l][4]+e[l][6])}return a<b?[a,b]:null}
+return {span,empire,part,glove,fingers,unbag,hold,over:r=>layer(r?.key24,'m'),ahead:r=>layer(r?.key24,'t'),wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
 })()

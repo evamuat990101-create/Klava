@@ -198,5 +198,5 @@
     }
     return true;
   }
-  window.KlavaAuction = { lot, gifts, got: got_, again: () => { at = 0; if (api && api.online()) see(); }, init: (o) => { api = o; }, fix, merge, tick, act, bar, paint, ribbon, is, LIST, shelf, shelfOn, prog: (s) => (isObj(s) && Array.isArray(s.m) ? s.m.length : 0) };
+  window.KlavaAuction = { left: () => (api && x && LIST.length ? left() : 0), lot, gifts, got: got_, again: () => { at = 0; if (api && api.online()) see(); }, init: (o) => { api = o; }, fix, merge, tick, act, bar, paint, ribbon, is, LIST, shelf, shelfOn, prog: (s) => (isObj(s) && Array.isArray(s.m) ? s.m.length : 0) };
 })();

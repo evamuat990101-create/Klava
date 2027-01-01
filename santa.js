@@ -219,5 +219,7 @@
     }
     return true;
   }
-  window.KlavaSanta = { init: (o) => { api = o; }, fix, merge, tick, act, bar, paint, label, ribbon, is, CARDS, SHOW, count: total, prog: (s) => (isObj(s) && s.y === Y ? nums(s.t).length : 0) };
+  // сколько моих подарков ещё не открыто; всё забрано — «Тайного Санты» на экране больше нет (1.01.2027). Образы и раздел «🎅 Санта» в гардеробе остаются
+  const todo = () => (api && x && done() && !over() ? x.i.filter((i) => !api.has(i)).length : 0);
+  window.KlavaSanta = { todo, init: (o) => { api = o; }, fix, merge, tick, act, bar, paint, label, ribbon, is, CARDS, SHOW, count: total, prog: (s) => (isObj(s) && s.y === Y ? nums(s.t).length : 0) };
 })();

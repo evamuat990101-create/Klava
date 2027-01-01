@@ -748,7 +748,7 @@
     if (s.hidden) { s.hidden = false; document.body.classList.add("gs-on"); tgEnter(); }
     start(id);
   }
-  function start(id) {
+  function start(id, again) {   // again — нажали «Ещё раз» на итоге: игра с уровнями сразу открывает следующий
     if (running) { running(); running = null; }   // две игры сразу не идут
     const g = LIST.find((x) => x.id === id); cur = id;
     const s = screen(); s.dataset.g = id;
@@ -766,7 +766,7 @@
       },
     };
     let done = false;
-    const stop = G[id](el("mgA"), hud, (res) => { if (done) return; done = true; running = null; finish(id, res); }, api);
+    const stop = G[id](el("mgA"), hud, (res) => { if (done) return; done = true; running = null; finish(id, res); }, api, again);
     running = () => { done = true; stop(); };
     el("gsQuit").addEventListener("click", back);
   }
@@ -783,7 +783,7 @@
       <div class="sub">${res.text}</div>
       ${r.record ? `<div class="gs-rec">🏆 Новый рекорд!</div>` : `<div class="sub">Рекорд: ${r.best} ❤️</div>`}
       ${ad ? `<button class="gs-ad" id="gsAd">${offer(r.got, ad.gl)}</button>` : ""}
-      <button class="btn big" id="gsAgain">▶ Ещё раз</button>
+      <button class="btn big" id="gsAgain">${res.again || "▶ Ещё раз"}</button>
       <button class="btn big dark" id="gsBack">← К Клаве</button></div>`;
     s.appendChild(box);
     const n = el("gsGot"), count = (from, to) => { const t0 = performance.now(), step = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / 800)); n.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
@@ -806,7 +806,7 @@
     }
     const leave = () => { if (adAt) ad.stop(); };
     if (r.got >= g.max * 0.5 && api.confetti) api.confetti(36);
-    el("gsAgain").addEventListener("click", () => { leave(); start(id); });
+    el("gsAgain").addEventListener("click", () => { leave(); start(id, true); });
     el("gsBack").addEventListener("click", () => { leave(); close(); });
   }
   function back() {   // ✕ во время игры: выйти без лайков; после конца — просто вернуться
