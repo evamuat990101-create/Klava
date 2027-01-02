@@ -161,6 +161,10 @@ function art24(r,ctx){
  if(ctx.part==='low')return ''
  const key=r.key24,e=lay20[key]
  if(!e)return draw24(key,ctx)
+ if(ctx.coat&&e.p?.uc){   // верх под курткой: плечи не выше родных, свои руки рисует Клава
+  const u='kuc'+(++serial)
+  return '<clipPath id="'+u+'"><path d="'+e.p.uc+'"/></clipPath><g clip-path="url(#'+u+')">'+art24(r,{...ctx,coat:0})+'</g>'
+ }
  if(r.slot==='shoes')return layer(key,'f',ctx)
  if(r.slot==='bag')return layer(key,'g')+(e.d?grip(e.d):'')
  if(r.slot==='hacc')return '<g transform="translate(0 '+lift(key,ctx)+')">'+layer(key,'b')+'</g>'
@@ -291,12 +295,14 @@ function catalog(BY,HAIR,DATA){
   }
  // отдельные вещи «30+ · IMPERIAL» с картинок автора (с 2.01.2027): короны, шляпы, украшения, сумки, туфли, крылья, питомцы… Данные — empire-items.js.
  // Номера yi001… лежат в сохранениях: не менять, новые — в конец
- for(const e of (window.EMPIRE_ITEMS||{}).list||[]){
-  const more={tier:5,emp:100+e.no,ny:false,hidden:false,price:e.p,cur:e.c==='h'?'likes':'glitter'}
+ // 40+ — diamond-items.js (yb001…), 50+ — eternity-items.js (yv001…): правила те же
+ for(const [L,T] of [[window.EMPIRE_ITEMS,5],[window.DIAMOND_ITEMS,6],[window.ETERNITY_ITEMS,7]])for(const e of (L||{}).list||[]){
+  const more={tier:T,emp:100+e.no,ny:false,hidden:false,price:e.p,cur:e.c==='h'?'likes':'glitter',...(e.ng?{ng:1}:{})}   // ng — подарить пока нельзя: бот ещё не знает цену
   if(!e.lay){prize(e.id,'',e.n,e.s,e.sl,{...more,e30:e,...(e.hd?{hides:1}:{})});continue}
-  // платье: слои и руки с картинки, как у образов, но туфли, сумка и украшения — только свои
+  // платье, верх, низ и верхняя одежда: слои и руки с картинки, как у образов, но туфли, сумка и украшения — только свои.
+  // clip — где видна родная кожа; hp — низ: где ноги, чулки и обувь спрятаны штанинами или длинной юбкой; ud — закрывает обувь, ba — ноги голые
   lay20[e.id]=e.lay;e.lay.p=e
-  prize(e.id,e.id,e.n,e.s,e.sl,{...more,t30:e.tl,covers:['top','bottom','legs','coat'],clip:e.clip,broad:broad(e.lay),...Object.fromEntries(['fist','fist2','hb','br'].filter(k=>e[k]).map(k=>[k,e[k]]))})
+  prize(e.id,e.id,e.n,e.s,e.sl,{...more,t30:e.tl,...(e.sl==='dress'?{covers:['top','bottom','legs','coat']}:{}),...(e.clip?{clip:e.clip}:{}),broad:broad(e.lay),...(e.ud?{under:true}:{}),...(e.ba?{bare:true}:{}),...Object.fromEntries(['fist','fist2','hb','br','hp'].filter(k=>e[k]).map(k=>[k,e[k]]))})
  }
  Object.assign(BY,all)
 }
@@ -380,6 +386,8 @@ function brim(r,dome){
 const wing30=r=>r?.e30&&r.slot==='wings'?twin(pic30(r.e30)):''
 // карточка: плитка листа s20/<лист>.webp
 function th30(r){const t=r.t30||r.e30.t;return '<svg width="100%" height="100%" viewBox="'+t.slice(3).join(' ')+'">'+(t[0]?'<image href="'+t[0]+'" width="'+t[1]+'" height="'+t[2]+'"/>':'')+'</svg>'}
+// подкладка юбки и шубы — за ногами
+const back30=W=>[W?.coat,W?.bottom].map(r=>r?.t30&&!(r===W.bottom&&W.dress)?layer(r.key24,'r'):'').join('')
 // докуда по ширине видно крылья и питомца: сцена отодвигает Клаву, чтобы вошли целиком
 const side30=W=>{let a=392,b=392;for(const s of ['wings','pet']){const e=W?.[s]?.e30;if(!e)continue;const q=e.sp||[e.b[0],e.b[0]+e.b[2]];a=Math.min(a,s==='wings'?784-q[1]:q[0]);b=Math.max(b,q[1])}return a<b?[a,b]:null}
 const patch30=([d,f,W,H,...q])=>{const uid='knp'+(++serial);return '<clipPath id="'+uid+'"><path d="'+d+'"/></clipPath><g clip-path="url(#'+uid+')">'+cell(f,W,H,q)+'</g>'}
@@ -544,5 +552,5 @@ const remains=()=>{
 const span=key=>{const e=lay20[key];if(!e)return null;let a=1e9,b=-1e9;for(const l of ['r','b','h','f','g','c','a','z'])if(e[l]&&e[l].length>7){a=Math.min(a,e[l][4]);b=Math.max(b,e[l][4]+e[l][6])}return a<b?[a,b]:null}
 const diamond=()=>rows.filter(r=>r.tier===6&&!r.hidden)
 const eternity=()=>rows.filter(r=>r.tier===7&&!r.hidden)
-return {span,diamond,eternity,jacket,neckCut,side30,wing30,brim,swap30,empire,part,glove,fingers,unbag,hold,over:r=>layer(r?.key24,'m'),ahead:r=>layer(r?.key24,'t'),wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
+return {span,back30,diamond,eternity,jacket,neckCut,side30,wing30,brim,swap30,empire,part,glove,fingers,unbag,hold,over:r=>layer(r?.key24,'m'),ahead:r=>layer(r?.key24,'t'),wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
 })()

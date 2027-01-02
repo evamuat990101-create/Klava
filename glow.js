@@ -769,14 +769,14 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   // крылья и всё, что за спиной, у надетых вещей
   function backs(W, ctx) {
-    let s = Maison.wing30(W?.wings) + Maison.wings(W?.dress);
+    let s = Maison.wing30(W?.wings) + Maison.wings(W?.dress) + Maison.back30(W);
     const D = W && W.dress && BY[W.dress.id]; if (D && !D.maison && !D.custom) s += hem(D, !!W.shoes);
     if (W) for (const k in W) { const r = W[k] && BY[W[k].id]; if (r && r.img.parts.back && !(ctx && ctx.under && r.img.parts.wbk)) s += draw(r, "back", ctx); }   // under — подложка вида со спины: свои крылья сзади есть (wbk)
     return s;
   }
   // то же со спины: у крупных картинок крылья сзади нарисованы отдельно (wbk), у остальных — отражённые передние
   function backsBk(W, ctx) {
-    let s = Maison.wing30(W?.wings) + Maison.wings(W?.dress);
+    let s = Maison.wing30(W?.wings) + Maison.wings(W?.dress) + Maison.back30(W);
     if (W) for (const k in W) { const r = W[k] && BY[W[k].id]; if (r) s += r.img.parts.wbk ? draw(r, "wbk", ctx) : r.img.parts.back ? MIRROR(draw(r, "back", ctx)) : ""; }
     return s;
   }
