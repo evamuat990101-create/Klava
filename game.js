@@ -3692,8 +3692,8 @@
   }
   // показать всем, как это будет на ★50: своя Клава в четырёх образах «40+», каждый раз новый переход
   function shDemo() {
-    if (!SHW) return; const ids = ["yd009", "yd010", "yd012", "yd015"].filter((i) => KI && KI.byId(i)); if (ids.length < 2) return;
-    const st = (i) => { const T = copyS(); T.wear = {}; T.items.push(i); applyWear(T, i, true); return { pick: T.pick, lv: T.lv, stars: 50, course: T.course, makeup: T.makeup, wear: T.wear, scene: "ed" + i.slice(2) }; };
+    if (!SHW) return; const has = (L) => L.filter((i) => KI && KI.byId(i)), new50 = has(["yt003", "yt004", "yt009", "yt006"]), ids = new50.length > 3 ? new50 : has(["yd009", "yd010", "yd012", "yd015"]); if (ids.length < 2) return;
+    const st = (i) => { const T = copyS(); T.wear = {}; T.items.push(i); applyWear(T, i, true); return { pick: T.pick, lv: T.lv, stars: 50, course: T.course, makeup: T.makeup, wear: T.wear, scene: (i[1] === "t" ? "et" : "ed") + i.slice(2) }; };
     modal(`<div class="sh-demo"><h2>✨ ПЕРЕВОПЛОЩЕНИЕ</h2><div class="tl-stage m30stage m50stage full">${KS.svg(S.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(Object.assign(copyS(), { stars: 50 }), { mood: "normal", live: true, full: true }))}</div></div>
       <div class="sub">На ★50 Клава сама меняет любимые образы вместе с фоном. Её такой видят все, кто открывает тебя в топе. Сначала пять образов, дальше плюс один за каждую ★.</div>
       ${SHW.can(S.stars) ? `<button class="btn big" data-act="shSetup">Выбрать образы</button>` : `<button class="btn big" data-act="goTab" data-v="glow">✨ К Сиянию</button>`}<button class="btn link" data-act="close">Закрыть</button></div>`, "full");

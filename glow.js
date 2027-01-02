@@ -1122,7 +1122,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     const n=Maison.eternity().length,my=myTier()===7
     return '<div class="emp-hero bril ete">'+ETE.img()+'<strong class="ete-txt">ETERNITY</strong>'+(n?(my?'Коллекция Вечности: только для ★50':'Коллекция Вечности откроется на ★50. Примерять можно уже сейчас'):(my?'Твоя коллекция уже шьётся. Образы появятся здесь скоро':'На ★50: титул «'+ETE.TITLE+'», Корона Вечности, звёздные врата и своя коллекция'))+
       (ownedR(BY[ETE.CROWN_ID]||{})?'<br><button data-act="glCard" data-v="'+ETE.CROWN_ID+'">♾️ Надеть корону</button>':'')+
-      (window.KlavaShow?'<div class="sh-t"><b>✨ Перевоплощение</b>'+(my?'Выбери любимые образы в «Моих образах», и Клава будет менять их сама. Такой её увидят все, кто откроет тебя в топе.':'Суперсила ★50: Клава сама меняет любимые образы во вспышке света, вместе с фоном. Её такой видят все, кто открывает тебя в топе.')+'<br><button data-act="'+(my?'shSetup':'shDemo')+'">'+(my?'Выбрать образы':'▶ Посмотреть')+'</button></div>':'')+'</div>'+(n?chipsHTML()+gridHTML():'<div id="glGrid"></div>')
+      (n&&window.KlavaShow?(ownedR(BY[ETE.CROWN_ID]||{})?'':'<br>')+'<button data-act="'+(my?'shSetup':'shDemo')+'">✨ Перевоплощение</button>':'')+
+      (!n&&window.KlavaShow?'<div class="sh-t"><b>✨ Перевоплощение</b>'+(my?'Выбери любимые образы в «Моих образах», и Клава будет менять их сама. Такой её увидят все, кто откроет тебя в топе.':'Суперсила ★50: Клава сама меняет любимые образы во вспышке света, вместе с фоном. Её такой видят все, кто открывает тебя в топе.')+'<br><button data-act="'+(my?'shSetup':'shDemo')+'">'+(my?'Выбрать образы':'▶ Посмотреть')+'</button></div>':'')+'</div>'+(n?(api.giftTo()&&!selection(7).length?'<div class="hint" id="glGrid">Образы «50+» скоро можно будет дарить. Пока выбери подарок в других коллекциях.</div>':chipsHTML()+gridHTML()):'<div id="glGrid"></div>')
   }
   function brilPanel(){   // «40+ · DIAMOND»
     const n=Maison.diamond().length

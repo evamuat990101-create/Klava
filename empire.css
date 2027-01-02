@@ -243,6 +243,7 @@
 .cr-m.ete .cr-g{grid-template-columns:1fr 1fr;display:grid;gap:6px}.cr-m.ete .cr-g div{min-height:0;padding:7px 6px;font-size:11.6px;line-height:1.22}.cr-m.ete .cr-g i{height:30px}.cr-m.ete .cr-g i img{height:32px}.cr-m.ete .cr-st{height:min(33dvh,262px);margin-top:28px}.cr-m.ete .btn.link{padding:7px 8px;margin:2px 0 0}
 /* в гардеробе панель узкая: IMPERIAL, DIAMOND и ETERNITY целиком */
 #app[data-v=wear] .panel .emp-hero strong{font-size:min(21px,5.4vw);letter-spacing:min(2.4px,.5vw);white-space:nowrap}#app[data-v=wear] .emp-hero.ete .sh-t{padding:10px 8px 11px;container-type:inline-size}#app[data-v=wear] .emp-hero.ete .sh-t b{font-size:min(16px,4vw);font-size:min(16px,11.6cqi)}
+@media(max-width:360px){#app[data-v=wear] .panel .emp-hero.ete button{padding:6px;margin-left:0;margin-right:0;font-size:11.2px}}
 /* в гардеробе панель узкая: карточка показа в одну колонку */
 #app[data-v=wear] .sh-card{padding:11px 10px 12px}#app[data-v=wear] .sh-card h3{font-size:clamp(10px,3.12vw,14px);letter-spacing:-.1px;white-space:nowrap}#app[data-v=wear] .sh-card p{font-size:12px;line-height:1.34}#app[data-v=wear] .sh-fxs{grid-template-columns:1fr;gap:5px}#app[data-v=wear] .sh-fxs button{min-height:34px;font-size:11.5px}#app[data-v=wear] .sh-card .btn.big{font-size:14px;padding:10px 8px}#app[data-v=wear] .sh-tease{flex-direction:column;text-align:center;font-size:11.8px;padding:10px 8px;gap:5px}
 @media(prefers-reduced-motion:reduce){.ete-txt,.top.tg-ete,.top.tg-ete::after,.gl-tp.tp7::after,.title-badge.emp.ete::before,.et-go,.sh-cap{animation:none!important}}
