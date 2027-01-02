@@ -1115,7 +1115,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   function empirePanel(){
     const n=Maison.empire().length
-    return '<div class="emp-hero">'+EMP.img()+'<strong class="emp-gold">IMPERIAL</strong>'+(n?(myTier()===5?'Коллекция Императрицы: образы, короны, крылья, питомцы, сумки, туфли и украшения':'Коллекция Императрицы откроется на ★30. Примерять можно уже сейчас'):(myTier()===5?'Твоя коллекция уже шьётся. Образы появятся здесь скоро':'На ★30: титул «'+EMP.TITLE+'», корона и своя коллекция'))+
+    return '<div class="emp-hero">'+EMP.img()+'<strong class="emp-gold">IMPERIAL</strong>'+(n?(myTier()>=5?'Коллекция Императрицы: образы, короны, крылья, питомцы, сумки, туфли и украшения':'Коллекция Императрицы откроется на ★30. Примерять можно уже сейчас'):(myTier()>=5?'Твоя коллекция уже шьётся. Образы появятся здесь скоро':'На ★30: титул «'+EMP.TITLE+'», корона и своя коллекция'))+
       (ownedR(BY[EMP.CROWN_ID]||{})?'<br><button data-act="glCard" data-v="'+EMP.CROWN_ID+'">👑 Надеть корону</button>':'')+'</div>'+(n?chipsHTML()+gridHTML():'<div id="glGrid"></div>')
   }
   function etePanel(){   // «50+ · ETERNITY»: коллекция и «Перевоплощение» — посмотреть можно всем
@@ -1126,7 +1126,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   function brilPanel(){   // «40+ · DIAMOND»
     const n=Maison.diamond().length
-    return '<div class="emp-hero bril">'+BRIL.img()+'<strong class="bril-txt">DIAMOND</strong>'+(n?(myTier()===6?'Коллекция из бриллиантов и золота: только для ★40':'Коллекция из бриллиантов и золота откроется на ★40. Примерять можно уже сейчас'):(myTier()===6?'Твоя коллекция уже шьётся. Образы появятся здесь скоро':'На ★40: титул «'+BRIL.TITLE+'», бриллиантовая корона, сияние с подиумом и своя коллекция'))+
+    return '<div class="emp-hero bril">'+BRIL.img()+'<strong class="bril-txt">DIAMOND</strong>'+(n?(myTier()>=6?'Коллекция из бриллиантов и золота: только для ★40':'Коллекция из бриллиантов и золота откроется на ★40. Примерять можно уже сейчас'):(myTier()>=6?'Твоя коллекция уже шьётся. Образы появятся здесь скоро':'На ★40: титул «'+BRIL.TITLE+'», бриллиантовая корона, сияние с подиумом и своя коллекция'))+
       (ownedR(BY[BRIL.CROWN_ID]||{})?'<br><button data-act="glCard" data-v="'+BRIL.CROWN_ID+'">💎 Надеть корону</button>':'')+'</div>'+(n?chipsHTML()+gridHTML():'<div id="glGrid"></div>')
   }
   let lastWeek=Maison.week()
