@@ -1151,7 +1151,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   function panel() {
     if (!api) return `<div class="card"><b>✨ Сияние</b><div class="sub">Скоро</div></div>`;
     if (!tierSel) tierSel = Math.max(1, myTier());
-    if (!on) { theme26=tierSel>=4||!(Number(ST().stars)>0)?-1:-4;dyePage = groupFor(ST().pick.hairColor); on = true; document.body.classList.add("gl-on"); probeCrowns(); setTimeout(() => { if (on) api.drawKlava(); }, 0); }
+    if (!on) { theme26=tierSel>=4||!(Number(ST().stars)>0)?-1:-4;dyePage = groupFor(ST().pick.hairColor); on = true; if (window.KlavaFace && KlavaFace.warm) KlavaFace.warm(); document.body.classList.add("gl-on"); probeCrowns(); setTimeout(() => { if (on) api.drawKlava(); }, 0); }
     if (tryId) setTimeout(drawBar, 0);
     // лента разделов после перерисовки — на том же месте, и выбранный раздел виден (иначе «Причёски» уезжают за край)
     const old = document.querySelector(theme26>=0?"#panel .runway-chips":"#uiStrip .gl-secs"), sx = old && chipT === tierSel ? old.scrollLeft : 0;
