@@ -208,7 +208,8 @@
     bg("doll", "Кукольный", "розовый кончик и сверкающий блик"), bg("heart", "Носик-сердечко"), bg("fox", "Лисий", "глянцевая спинка"), bg("star", "Звёздный", "звёздочка-блик"),
     bg("gem", "Со стразом", "страз-пирсинг на крыле носа")];
   // «✨ Сияние» (face-looks.js): глаза, ресницы, брови, губы и носы с картинок автора. Покупают их в «Сиянии», здесь видны только купленные
-  if (window.KlavaFace) for (const r of KlavaFace.list) ({ bEyes: B_EYES, lash: LASHES, brow: BROWS, bLips: B_LIPS, bNose: B_NOSE })[r.face].push({ id: r.id, name: r.name, price: r.price, glow: r.tier });
+  if (window.KlavaFace) for (const r of KlavaFace.list) ({ bEyes: B_EYES, eyeCol: EYE_COLORS, lash: LASHES, brow: BROWS, bLips: B_LIPS, bNose: B_NOSE })[r.face].push(Object.assign({ id: r.id, name: r.name, price: r.price, glow: r.tier }, r.face === "eyeCol" ? { c: KlavaFace.lensOf(r.id).c, lens: KlavaFace.lensOf(r.id) } : {}));
+  if (window.KlavaFace && KlavaFace.COLORS) for (const g of KlavaFace.COLORS) EYE_COLORS.push(...g.list);   // обычные цвета линз — для всех, 20–25 💎 (2.01.2027)
   const B_FACE = [{ id: "", name: "Свой овал" }, bl("oval", "Вытянутое"), bl("round", "Круглое"), bl("heart", "Сердечком"), bl("square", "Мягкий квадрат"), bl("diamond", "Скуластое"),
     bg("doll", "Кукольное", "маленький подбородок и нежный румянец"), bg("vline", "V-линия", "точёный подбородок и сияние"), bg("dimples", "С ямочками"),
     bg("fox", "Лисичка", "высокие скулы"), bg("porcelain", "Фарфоровое", "изящный овал, сияние и румянец")];
@@ -227,7 +228,7 @@
   // для каждой процедуры: где в S.pick лежит выбор, что передать в рисунок, как показать (view), без очков ли (bare)
   // и какая процедура открывает раздел: покупать можно, когда она дошла до 10 уровня (купленное раньше остаётся своим)
   const BEAUTY = {
-    eyeCol: { key: "eyes", list: EYE_COLORS, opt: (x) => ({ eyeColor: x.c }), line: (x) => `Цветные линзы <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face", proc: "eyes" },
+    eyeCol: { key: "eyes", list: EYE_COLORS, opt: (x) => ({ eyeColor: x.c, lens: x.lens }), line: (x) => `Цветные линзы <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face", proc: "eyes" },
     brow: { key: "brow", list: BROWS, opt: (x) => ({ browShape: x.id }), line: (x) => `Брови <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face", proc: "skin" },
     lash: { key: "lash", list: LASHES, opt: (x) => ({ lashExt: x.id }), line: (x) => `Ресницы <b>«${x.name}»</b>`, view: FACE_VIEW, bare: 1, cls: "face", proc: "eyes" },
     bHair: { key: "bHair", list: B_HAIR, opt: (x) => ({ hairStyle: x.id || S.pick.hairStyle }), line: (x) => `Причёска <b>«${x.name}»</b>`, view: "-140 -200 1064 1110", proc: "hair" },
@@ -533,7 +534,7 @@
       const B = BEAUTY[a], x = B.list.find((y) => y.id === st.pick[B.key]);
       // купленная причёска «Сияния», а glow.js не скачался (плохая сеть): её нет в списке только в этот запуск — выбор не сбрасываем
       if (!x && a === "bHair" && !window.KlavaGlow && /^y\d+$/.test(st.pick.bHair) && st.ownedBeauty.includes("bHair:" + st.pick.bHair)) continue;
-      if (!x && !window.KlavaFace && /^f[elbmn]\d\d$/.test(st.pick[B.key]) && st.ownedBeauty.includes(a + ":" + st.pick[B.key])) continue;   // то же для купленных глаз, губ и носов, если не скачался face-looks.js
+      if (!x && !window.KlavaFace && /^(?:f[ceblmn]|ec)\d\d$/.test(st.pick[B.key]) && st.ownedBeauty.includes(a + ":" + st.pick[B.key])) continue;   // то же для купленных глаз, губ и носов, если не скачался face-looks.js
       if (!x || (x.price && !st.ownedBeauty.includes(a + ":" + x.id))) st.pick[B.key] = B.list[0].id;
     }
     // «Голливуд» на 10 уровне волос заменили волосами из сериала — сразу показать их в родном ягодном цвете
@@ -724,6 +725,7 @@
       head: st.pick.acc.head === "cap" && !st.course ? null : st.pick.acc.head, ears: st.pick.acc.ears, neck: st.pick.acc.neck,
       makeup: st.makeup, wear: wearOf(st.wear), stage: stageOf(wowOf(st)),
       eyeColor: st.pick.eyes && st.pick.eyes !== "brown" ? (EYE_COLORS.find((e) => e.id === st.pick.eyes) || {}).c : undefined,
+      lens: st.pick.eyes && st.pick.eyes !== "brown" ? (EYE_COLORS.find((e) => e.id === st.pick.eyes) || {}).lens : undefined,
       browShape: st.pick.brow || undefined, lashExt: st.pick.lash || undefined,
       // «Внешность» из бьюти-процедур
       eyeShape: st.pick.bEyes || undefined, noseShape: st.pick.bNose || undefined, faceShape: st.pick.bFace || undefined,
@@ -1160,7 +1162,7 @@
   // «Бьюти-процедуры на выбор»: причёски, глаза и линзы, ресницы, брови, губы, зубы, нос, лицо, кожа, уши —
   // платишь один раз, дальше меняй бесплатно. Каждая форма — плитка с примеркой на Клаве.
   // Раздел открывается, когда его процедура дошла до 10 уровня; купленное раньше остаётся своим и выбирается всегда.
-  const BTABS = [["bHair", "💇‍♀️", "Причёски", ["bHair"]], ["bEyes", "👁️", "Глаза", ["bEyes", "eyeCol"]], ["lash", "💫", "Ресницы", ["lash"]], ["brow", "🤨", "Брови", ["brow"]],
+  const BTABS = [["bHair", "💇‍♀️", "Причёски", ["bHair"]], ["bEyes", "👁️", "Глаза", ["bEyes"]], ["eyeCol", "🌈", "Цвет глаз", ["eyeCol"]], ["lash", "💫", "Ресницы", ["lash"]], ["brow", "🤨", "Брови", ["brow"]],
     ["bLips", "💋", "Губы", ["bLips"]], ["bTeeth", "🦷", "Зубы", ["bTeeth"]], ["bNose", "👃", "Нос", ["bNose"]], ["bFace", "🙂", "Лицо", ["bFace"]], ["skin", "✨", "Кожа", ["bTone", "bSkin"]], ["bEars", "🧝‍♀️", "Уши", ["bEars"]]];
   let btab = "bHair";
   const bProc = (a) => PROCS.find((p) => p.id === BEAUTY[a].proc);
@@ -1198,6 +1200,17 @@
   }
   // причёски Сияния — только купленные (купить — во вкладке «✨ Сияние»)
   const beautyGrid = (a) => `<div class="bt-grid g-${a}">${BEAUTY[a].list.filter((x) => !x.glow || bOwn(a, x)).map((x) => beautyTile(a, x)).join("")}</div>`;
+  // «Цвет глаз» (2.01.2027): кружок-радужка, название и цена; линзы ложатся на любую форму глаз. Переливы из «Сияния» — только купленные
+  function lensPanel() {
+    const cell = (e) => {
+      const own = bOwn("eyeCol", e), on = S.pick.eyes === e.id, lk = !own && !bOpen("eyeCol"), G = e.lens ? KlavaFace.lensG(e.lens) : [A.shade(e.c, -0.2), e.c, A.shade(e.c, 0.2)], X = e.lens && e.lens.x ? KlavaFace.lensG(e.lens.x) : null;
+      const bg = (g) => `linear-gradient(${e.lens && e.lens.d ? "135deg" : "180deg"},${g.join(",")})`;
+      return `<button class="ec ${on ? "on" : ""} ${lk ? "lk" : ""}" data-act="eyeCol" data-v="${e.id}"><i class="ec-i" style="background-image:radial-gradient(circle at 67% 30%,#fff 0 13%,transparent 14.5%),radial-gradient(circle at 34% 68%,#fff 0 5%,transparent 6.5%),radial-gradient(circle,#221820 0 29%,transparent 31%)${e.lens && e.lens.r ? `,radial-gradient(circle,${e.lens.r} 0 38%,transparent 54%)` : ""}${X ? `,linear-gradient(90deg,transparent 50%,${X[1]} 50%)` : ""},${bg(G)}"></i><b>${e.name}</b><small class="${on ? "on" : own || lk ? "" : "gl"}">${on ? "✓ выбрано" : own ? (e.price ? "твоё" : "бесплатно") : lk ? "🔒 ур. 10" : e.price + " 💎"}</small></button>`;
+    };
+    const sec = (n, l, sub) => l.length ? `<div class="opt-t">${n}${sub ? ` <small>— ${sub}</small>` : ""}</div><div class="ec-grid">${l.map(cell).join("")}</div>` : "";
+    return sec("Из «Сияния»", EYE_COLORS.filter((e) => e.glow && bOwn("eyeCol", e)), "с переливами") + sec("Классика", EYE_COLORS.filter((e) => !e.glow && !e.lens), "к любой форме глаз")
+      + (window.KlavaFace && KlavaFace.COLORS || []).map((g) => sec(g.name, g.list)).join("");
+  }
   // разделы «Лицо» и «Причёски» (с 1.01.2027 — рядом с «Процедурами», раньше — карточка «Бьюти-процедуры на выбор» под ними)
   function beautyPanel(part) {
     const own = (k) => S.ownedBeauty.includes(k), tabs = BTABS.filter((t) => (t[0] === "bHair") === (part === "hair"));
@@ -1213,16 +1226,11 @@
     if (T[0] === "skin") {
       h += `<div class="opt-t">Тон кожи <small>— за ❤️</small></div>${beautyGrid("bTone")}<div class="opt-t">Сияние кожи <small>— «вау» за 💎, ложится на любой тон</small></div>${beautyGrid("bSkin")}`;
     } else {
-      h += beautyGrid(T[0]);
-      if (window.KlavaFace && KlavaFace.list.some((r) => r.face === T[0])) h += `<div class="note">✨ В «Сиянии» — ещё ${KlavaFace.list.filter((r) => r.face === T[0]).length}: с ★10, ★20 и ★30, от 30 💎. Примерять можно всем.</div>`;
+      const glowN = window.KlavaFace ? KlavaFace.list.filter((r) => r.face === T[0]).length : 0;
+      h += T[0] === "eyeCol" ? lensPanel() : beautyGrid(T[0]);
+      if (glowN) h += `<div class="note">✨ В «Сиянии» — ещё ${glowN}: с ★10, ★20 и ★30, от 30 💎. Примерять можно всем.</div>`;
       if (T[0] === "bHair") h += `<div class="note">В «Сияние → Волосы» можно примерить 40 оттенков. Цвет с блёстками навсегда за 20 💎.</div>`;
-      if (T[0] === "bEyes") {
-        const lk = !bOpen("eyeCol");
-        h += `<div class="opt-t">Цветные линзы <small>— за 💎, к любой форме глаз</small></div><div class="sws">`;
-        for (const e of EYE_COLORS) { const mine = !e.price || own("eyeCol:" + e.id);
-          h += swatch(e.c, S.pick.eyes === e.id, lk && !mine, `data-act="eyeCol" data-v="${e.id}" title="${e.name}"`, mine || lk ? 0 : e.price); }
-        h += `</div>`;
-      }
+      if (T[0] === "bEyes") h += `<button class="btn ec-go" data-act="btab" data-v="eyeCol">🌈 Цвет глаз — ${((n) => n + (n % 10 === 1 && n % 100 !== 11 ? " оттенок" : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? " оттенка" : " оттенков"))(EYE_COLORS.filter((e) => !e.glow).length)}</button>`;
       if (T[0] === "brow") h += `<div class="note">Пушистые и лисьи — варианты из голосования 20 серии.</div>`;
     }
     return `<div class="opts bt-in">${h}<div class="note">Платишь один раз — дальше меняй и возвращай бесплатно. ❤️ — обычные формы, 💎 — «вау» с блеском и сиянием.</div></div>`;

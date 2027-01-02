@@ -26,17 +26,19 @@
   // ---------------- глаза (без век) ----------------
   // iris — цвет глаз (цветные линзы из «Бьюти-процедур»), по умолчанию свои карие
   // gz — куда смотрит (мимика): радужка сдвигается и краем прячется под обводку глаза
-  function eye(cx, cy, kind, iris, style, gz) {
+  // L — новая линза с переливом (face-looks.js); без неё всё как раньше
+  function eye(cx, cy, kind, iris, style, gz, L) {
     if (kind === "happy") return P(`M ${cx - 46},${cy + 14} Q ${cx},${cy - 42} ${cx + 46},${cy + 14}`, "none", OL, 13);
     let r = 66, ir = 47, pr = 21, hl = 13;
     if (kind === "wide") { r = 74; ir = 27; pr = 12; hl = 7; }
     if (kind === "sparkle") { r = 70; ir = 52; pr = 22; hl = 17; }
     let g = "";
     const ist = style && IRIS_ST[style];   // радужка «вау» из бьюти-процедур
-    if (ist) g += ist(cx, cy, r, ir, pr, hl, iris || IRIS);
+    const bs = L && window.KlavaFace && KlavaFace.lensDisc ? (rx, ry, y, deep) => KlavaFace.lensDisc(L, cx, y == null ? cy : y, rx, ry, OL, 3, deep) : null;
+    if (ist) g += ist(cx, cy, r, ir, pr, hl, iris || IRIS, bs);
     else {
-      g += C(cx, cy, ir, iris || IRIS, OL, 3);
-      if (iris && iris !== IRIS) g += C(cx, cy, ir * 0.72, shade(iris, 0.28), "none", 0, 'opacity="0.55"');   // у линз светлее к зрачку
+      g += bs ? bs(ir, ir) : C(cx, cy, ir, iris || IRIS, OL, 3);
+      if (iris && iris !== IRIS && !bs) g += C(cx, cy, ir * 0.72, shade(iris, 0.28), "none", 0, 'opacity="0.55"');   // у линз светлее к зрачку
       g += C(cx, cy, pr, OL, OL, 1);
       g += C(cx + ir * 0.33, cy - ir * 0.36, hl, "#FFFFFF", "none", 0);
       g += C(cx - ir * 0.32, cy + ir * 0.33, hl * 0.45, "#FFFFFF", "none", 0);
@@ -748,34 +750,34 @@
   const eyeT = (shape, cx, side) => { const t = EYE_SHAPE[shape]; return t ? `translate(${cx} 458) rotate(${t[0] * side}) scale(${t[1]} ${t[2]}) translate(${-cx} -458)` : ""; };
   // радужки «вау» за 💎; c — цвет глаз (линзы), по умолчанию свои карие
   const IRIS_ST = {
-    anime(cx, cy, r, ir, pr, hl, c) {   // перелив сверху вниз, тень от века, три блика и отсвет снизу
+    anime(cx, cy, r, ir, pr, hl, c, bs) {   // перелив сверху вниз, тень от века, три блика и отсвет снизу
       const id = "ia" + (++gid);
       return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(c, -0.6)}"/><stop offset="0.5" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, 0.36)}"/></linearGradient>`
-        + E(cx, cy + 2, f1(ir * 0.94), f1(ir * 1.1), `url(#${id})`, OL, 3)
+        + (bs ? bs(ir * 0.94, ir * 1.1, cy + 2) : E(cx, cy + 2, f1(ir * 0.94), f1(ir * 1.1), `url(#${id})`, OL, 3))
         + E(cx, cy + 4, f1(pr * 0.8), f1(pr * 1.2), shade(c, -0.75), "none", 0)
         + E(cx, f1(cy + ir * 0.68), f1(ir * 0.5), f1(ir * 0.2), shade(c, 0.6), "none", 0, 'opacity="0.6"')
         + `<path d="M ${f1(cx - r * 0.93)},${f1(cy - r * 0.36)} A ${r} ${r} 0 0 1 ${f1(cx + r * 0.93)},${f1(cy - r * 0.36)} Q ${cx},${f1(cy - r * 0.6)} ${f1(cx - r * 0.93)},${f1(cy - r * 0.36)} Z" fill="#6E5A78" opacity="0.2"/>`
         + E(f1(cx + ir * 0.3), f1(cy - ir * 0.44), f1(hl * 1.3), f1(hl * 0.9), "#FFFFFF", "none", 0, `transform="rotate(-35 ${f1(cx + ir * 0.3)} ${f1(cy - ir * 0.44)})"`)
         + C(f1(cx - ir * 0.42), f1(cy + ir * 0.3), f1(hl * 0.55), "#FFFFFF", "none", 0) + C(f1(cx + ir * 0.5), f1(cy + ir * 0.26), f1(hl * 0.3), "#FFFFFF", "none", 0);
     },
-    stars(cx, cy, r, ir, pr, hl, c) {   // зрачок-звезда и звёздные блики
+    stars(cx, cy, r, ir, pr, hl, c, bs) {   // зрачок-звезда и звёздные блики
       const id = "is" + (++gid), pc = shade(c, -0.75);
       return `<radialGradient id="${id}"><stop offset="0.15" stop-color="${shade(c, 0.45)}"/><stop offset="1" stop-color="${shade(c, -0.3)}"/></radialGradient>`
-        + C(cx, cy, ir, `url(#${id})`, OL, 3)
+        + (bs ? bs(ir, ir) : C(cx, cy, ir, `url(#${id})`, OL, 3))
         + `<path d="${star5D(cx, cy + 1, pr * 1.3, pr * 0.58)}" fill="${pc}" stroke="${pc}" stroke-width="3" stroke-linejoin="round"/>`
         + star4(cx + ir * 0.34, cy - ir * 0.36, hl * 1.55) + star4(cx - ir * 0.4, cy + ir * 0.36, hl * 0.8)
         + C(f1(cx + ir * 0.58), f1(cy + ir * 0.18), 2.6, "#FFFFFF", "none", 0) + C(f1(cx - ir * 0.12), f1(cy - ir * 0.66), 2.2, "#FFFFFF", "none", 0);
     },
-    hearts(cx, cy, r, ir, pr, hl, c) {   // зрачок и блики — сердечки, радужка с розовым переливом
+    hearts(cx, cy, r, ir, pr, hl, c, bs) {   // зрачок и блики — сердечки, радужка с розовым переливом
       const id = "ih" + (++gid), pk = mix(c, "#FF5C93", 0.35);
       return `<radialGradient id="${id}"><stop offset="0.1" stop-color="${shade(pk, 0.5)}"/><stop offset="1" stop-color="${shade(pk, -0.3)}"/></radialGradient>`
-        + C(cx, cy, ir, `url(#${id})`, OL, 3)
+        + (bs ? bs(ir, ir) : C(cx, cy, ir, `url(#${id})`, OL, 3))
         + `<path d="${heartD(cx, cy + 2, pr * 1.0)}" fill="${shade(pk, -0.72)}"/>`
         + `<path d="${heartD(cx + ir * 0.34, cy - ir * 0.36, hl * 0.95)}" fill="#FFFFFF"/>` + `<path d="${heartD(cx - ir * 0.4, cy + ir * 0.36, hl * 0.5)}" fill="#FFFFFF"/>`;
     },
-    crystal(cx, cy, r, ir, pr, hl, c) {   // грани, как у драгоценного камня, и ромбики-блики
+    crystal(cx, cy, r, ir, pr, hl, c, bs) {   // грани, как у драгоценного камня, и ромбики-блики
       const id = "ic" + (++gid);
-      let g = `<radialGradient id="${id}"><stop offset="0.2" stop-color="${shade(c, 0.55)}"/><stop offset="0.75" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.45)}"/></radialGradient>` + C(cx, cy, ir, `url(#${id})`, OL, 3);
+      let g = `<radialGradient id="${id}"><stop offset="0.2" stop-color="${shade(c, 0.55)}"/><stop offset="0.75" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.45)}"/></radialGradient>` + (bs ? bs(ir, ir) : C(cx, cy, ir, `url(#${id})`, OL, 3));
       for (let k = 0; k < 12; k++) {
         const a = k * Math.PI / 6 + 0.26;
         g += P(`M ${f1(cx + Math.cos(a) * pr * 1.1)},${f1(cy + Math.sin(a) * pr * 1.1)} L ${f1(cx + Math.cos(a) * ir * 0.9)},${f1(cy + Math.sin(a) * ir * 0.9)}`, "none", shade(c, k % 2 ? 0.45 : -0.3), 2.4, 'opacity="0.75"');
@@ -784,10 +786,10 @@
       for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + 0.5; g += C(f1(cx + Math.cos(a) * ir * 0.7), f1(cy + Math.sin(a) * ir * 0.7), 2.3, "#FFFFFF", "none", 0, 'opacity="0.9"'); }
       return g + diamond(cx + ir * 0.32, cy - ir * 0.38, hl * 1.35) + diamond(cx - ir * 0.38, cy + ir * 0.36, hl * 0.7);
     },
-    galaxy(cx, cy, r, ir, pr, hl, c) {   // космос: фиолетовый туман, розовое сияние и звёзды
+    galaxy(cx, cy, r, ir, pr, hl, c, bs) {   // космос: фиолетовый туман, розовое сияние и звёзды
       const id = "ig" + (++gid);
       let g = `<radialGradient id="${id}" cx="0.42" cy="0.38"><stop offset="0" stop-color="#FFA3DA"/><stop offset="0.38" stop-color="${mix(c, "#7B4FD6", 0.65)}"/><stop offset="0.82" stop-color="#2E1E5C"/><stop offset="1" stop-color="#1A1238"/></radialGradient>`
-        + C(cx, cy, ir, `url(#${id})`, OL, 3) + C(cx, cy, f1(pr * 0.8), "#120B26", "none", 0);
+        + (bs ? bs(ir, ir, null, 1) : C(cx, cy, ir, `url(#${id})`, OL, 3)) + C(cx, cy, f1(pr * 0.8), "#120B26", "none", 0);
       for (const [dx, dy, s] of [[-0.55, -0.1, 2.6], [0.12, 0.62, 2.2], [0.62, 0.36, 2], [-0.3, 0.58, 1.8], [0.45, -0.62, 2.2], [-0.64, 0.36, 1.6], [0.05, -0.5, 1.5]])
         g += C(f1(cx + dx * ir), f1(cy + dy * ir), s, "#FFFFFF", "none", 0);
       return g + star4(cx + ir * 0.3, cy - ir * 0.34, hl * 1.35) + star4(cx - ir * 0.44, cy + ir * 0.1, hl * 0.65, "#FFE9A8");
@@ -1992,9 +1994,11 @@
         const sm = smoke ? linerSmoke(cx, 458, side, er, m.liner.c) : "";
         if (!o.live) s += fitT ? `<g transform="${fitT}">${sm}</g>` : sm;
         const d = X.lid[i] * er;
-        let open = NE ? KF.eye(NE, cx, side, kind, o.eyeColor, X.gaze, d, X.low[i] * er, NL && KF.lashOf(NL).w) : eye(cx, 458, kind, o.eyeColor, o.eyeShape, X.gaze), top = "", low = "", lid = "";
+        const Lz = o.lens ? (i && o.lens.x) || o.lens : undefined, ec = Lz ? Lz.c : o.eyeColor;   // линза; у «разноцветных» второй глаз другой
+        let open = NE ? KF.eye(NE, cx, side, kind, ec, X.gaze, d, X.low[i] * er, NL && KF.lashOf(NL).w, Lz) : eye(cx, 458, kind, ec, o.eyeShape, X.gaze, Lz), top = "", low = "", lid = "";
         let nt = "", nl = "";   // новые ресницы сидят на форме глаза сами, без общего поворота
-        if (m.liner) top += liner(cx, 458, side, er, kind, m.liner.s, m.liner.c);
+        let nb = '';   // подводка на формах из «Сияния» — по краю их века (раньше у внутреннего уголка торчал серп)
+        if (m.liner) { if (NE && KF.line) nb = KF.line(NE, cx, side, er, m.liner.s, m.liner.c); else top += liner(cx, 458, side, er, kind, m.liner.s, m.liner.c); }
         if (NL) { const [a, b] = KF.lash(NL, cx, side, er, NE, lc, X.low[i] * er * 1.6); nt = a; nl = b; }
         else if (ext && LASH_X[ext]) { const [a, b] = lashSet(cx, 458, side, er, LASH_X[ext], lc, X.low[i]); top += a; low += b; }
         else if (m.lashes) { top += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er, "top"); low += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er, "low"); }
@@ -2003,7 +2007,8 @@
         if (d > 0.5 && NE) top = `<g transform="translate(0 ${f1(d)})">${top}</g>`;
         else if (d > 0.5) { const [cp, id, ln] = lidTop(cx, 458, er, d); open = `${cp}<g clip-path="url(#${id})">${open}</g>`; lid += ln; top = `<g transform="translate(0 ${f1(d)})">${top}</g>`; }
         if (nt && d > 0.5) nt = `<g transform="translate(0 ${f1(d)})">${nt}</g>`;
-        if (NE) { const t = KF.fit(NE, cx, side), w = (q) => (q && t ? `<g transform="${t}">${q}</g>` : q); open += nl + w(low + top) + nt; s = w(s); fitT = t; }
+        if (nb && d > 0.5) nb = `<g transform="translate(0 ${f1(d)})">${nb}</g>`;
+        if (NE) { const t = KF.fit(NE, cx, side), w = (q) => (q && t ? `<g transform="${t}">${q}</g>` : q); open += nb + nl + w(low + top) + nt; s = w(s); fitT = t; }
         else open += lid + low + nl + top + nt;
         // живая Клава моргает: открытый глаз на миг сменяется закрытым (анимация в style.css)
         const ft = fitT ? ` transform="${fitT}"` : "";

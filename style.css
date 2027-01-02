@@ -2241,3 +2241,15 @@ button.pill.tk { cursor: pointer; font-family: inherit; }
 .nk-row svg { display: block; width: 100%; height: auto; max-height: 19dvh; overflow: visible; }
 .nk-b { cursor: pointer; } .nk-b.cur > g { animation: nkCur .8s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; } @keyframes nkCur { to { transform: scale(1.13); } }
 .nk-go { flex: none; margin-top: 8px; }
+
+/* «Красота → Лицо → Цвет глаз»: кружки-радужки (2.01.2027) */
+.ec-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 4px; margin-bottom: 8px; }
+.ec { border: 0; background: none; padding: 4px 0 2px; font: inherit; color: var(--dark); display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; border-radius: 14px; }
+.ec-i { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--dark); box-shadow: 0 0 0 3px #fff, 0 2px 6px 3px rgba(70, 30, 60, .14); background-origin: border-box; margin-bottom: 3px; }
+.ec.on .ec-i { box-shadow: 0 0 0 3px #fff, 0 0 0 6.5px var(--pink); }
+.ec b { font-size: 10.5px; line-height: 1.12; text-align: center; min-height: 2.24em; display: flex; align-items: center; overflow-wrap: anywhere; }
+.ec small { font-size: 10.5px; font-weight: 800; color: var(--pink); white-space: nowrap; }
+.ec small.gl { color: #B57A00; } .ec small.on { color: var(--mint); }
+.ec.lk .ec-i { opacity: .55; } .ec.lk small { color: var(--ink2); }
+.ec-go { width: 100%; margin: 10px 0 2px; }
+@media (max-width: 349px) { .ec-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

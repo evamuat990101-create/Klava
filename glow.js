@@ -206,7 +206,7 @@
   };
   // уровень Сияния по ★ (тот же, что у рамок в топе): ★1–4 розовое, ★5–9 золотое, ★10+ божественное
   const tierOf = (s) => (s >= 50 && ETE ? 7 : s >= 40 && BRIL ? 6 : s >= 30 && EMP ? 5 : s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0);
-  const SECS = [["legend","💫","Легенды"],["look", "👑", "Образы"], ["fe", "👁️", "Глаза"], ["fl", "👀", "Ресницы"], ["fb", "🤨", "Брови"], ["fm", "💋", "Губы"], ["fn", "👃", "Нос"], ["wings", "🦋", "Крылья"], ["pet", "🐾", "Питомцы"], ["dress", "👗", "Платья"], ["top", "👚", "Верх"], ["coat", "🧥", "Верхняя одежда"], ["bottom", "👖", "Низ"],
+  const SECS = [["legend","💫","Легенды"],["look", "👑", "Образы"], ["fe", "👁️", "Глаза"], ["fc", "🌈", "Цвет глаз"], ["fl", "👀", "Ресницы"], ["fb", "🤨", "Брови"], ["fm", "💋", "Губы"], ["fn", "👃", "Нос"], ["wings", "🦋", "Крылья"], ["pet", "🐾", "Питомцы"], ["dress", "👗", "Платья"], ["top", "👚", "Верх"], ["coat", "🧥", "Верхняя одежда"], ["bottom", "👖", "Низ"],
     ["legs", "🧦", "Чулки и носки"], ["shoes", "👠", "Обувь"], ["bag", "👜", "Сумки"], ["head", "🎩", "Головные уборы"], ["hacc", "🎀", "Для волос"],
     ["jewel", "💎", "Украшения"], ["eyes", "🕶️", "Очки"], ["hand", "🧸", "В руках"], ["hair", "💇‍♀️", "Волосы"]];
   const SEC = {}; for (const [k, i, n] of SECS) SEC[k] = { i, n };
@@ -964,14 +964,14 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   const myTier = () => Math.max(tierOf(Number(ST().stars) || 0), api.wow() >= OPEN_WOW ? 1 : 0);
   const need = (t) => (t === 1 ? OPEN_WOW + "% вау" : "★" + TIERS[t].from);
   // плитка лица: своё лицо игрока крупно, с этой формой; лишнее рядом не рисуем
-  const faceNo = { fe: { brow: 1, nose: 1, mouth: 1 }, fl: { brow: 1, nose: 1, mouth: 1 }, fb: { nose: 1, mouth: 1 }, fm: { eyes: 1, brow: 1, nose: 1 }, fn: { brow: 1, mouth: 1 } };
+  const faceNo = { fe: { brow: 1, nose: 1, mouth: 1 }, fc: { brow: 1, nose: 1, mouth: 1 }, fl: { brow: 1, nose: 1, mouth: 1 }, fb: { nose: 1, mouth: 1 }, fm: { eyes: 1, brow: 1, nose: 1 }, fn: { brow: 1, mouth: 1 } };
   function faceThumb(r) {
     const o = api.optsOf(ST(), {}), k = { bEyes: "eyeShape", lash: "lashExt", brow: "browShape", bLips: "lipShape", bNose: "noseShape" }[r.face];
     o.makeup = Object.assign({}, o.makeup); delete o.makeup[{ fm: "lips", fl: "lashes", fb: "brows" }[r.sec]]; if (r.sec === "fm") delete o.makeup.gloss;   // на плитке — свой цвет, без помады, туши и карандаша
-    try { return KlavaArt.faceTile(Object.assign(o, { [k]: r.id }), KlavaFace.VIEW[r.sec][0], faceNo[r.sec]); } catch (e) { console.error("face", r.id, e); return ""; }
+    try { return KlavaArt.faceTile(Object.assign(o, r.sec === "fc" ? { eyeColor: KlavaFace.lensOf(r.id).c, lens: KlavaFace.lensOf(r.id) } : { [k]: r.id }), r.sec === "fc" && o.lens.x ? "230 300 324 324" : KlavaFace.VIEW[r.sec][0], faceNo[r.sec]); } catch (e) { console.error("face", r.id, e); return ""; }
   }
   const ownedR = (r) => (r.face ? (ST().ownedBeauty || []).includes(r.face + ":" + r.id) : r.sec === "hair" ? (ST().ownedBeauty || []).includes("bHair:" + r.hair) : (ST().items || []).includes(r.id));
-  const wornR = (r) => (r.face ? ST().pick[r.face] === r.id : r.sec === "hair" ? ST().pick.bHair === r.hair : !!ST().wear && ST().wear[r.slot] === r.id);
+  const wornR = (r) => (r.face ? ST().pick[r.pk || r.face] === r.id : r.sec === "hair" ? ST().pick.bHair === r.hair : !!ST().wear && ST().wear[r.slot] === r.id);
   const curSym = (r) => (r.cur === "likes" ? "❤️" : "💎");
   const base24=r=>r.bonus24&&ownedR(BY[r.bonus24])?r.price-BY[r.bonus24].price:r.price;
   // ---------- витрина дня (с 26.12.2026) ----------
@@ -1014,7 +1014,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   const priceTxt = (r) => `${fmt(cost24(r))} ${curSym(r)}`;
   // лицо и голова — примерка крупным планом (бюст), остальное — в полный рост
-  const BUST = { head: 1, hacc: 1, jewel: 1, eyes: 1, hair: 1, fe: 1, fl: 1, fb: 1, fm: 1, fn: 1 }, FACE_STAGE = "52 -40 680 1000";
+  const BUST = { head: 1, hacc: 1, jewel: 1, eyes: 1, hair: 1, fe: 1, fc: 1, fl: 1, fb: 1, fm: 1, fn: 1 }, FACE_STAGE = "52 -40 680 1000";
 
   // корона уровня (как в топе): розовая, золотая, сиреневая с крылышками; 0 — серая «ещё нет»
   const CROWN = {
@@ -1185,7 +1185,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   function tryState(r) {
     const T = api.copy();
     if (r.face) {
-      T.pick[r.face] = r.id;
+      T.pick[r.pk || r.face] = r.id;
       if (!T.ownedBeauty.includes(r.face + ":" + r.id)) T.ownedBeauty.push(r.face + ":" + r.id);
     } else if (r.sec === "hair") {
       T.pick.bHair = r.hair;
@@ -1202,7 +1202,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     let t = o;
     if (r) t = api.optsOf(tryState(r), { mood: o.mood, expr: o.expr, live: o.live, care: o.care });   // care — вид «ухода» (устала, чумазая): на примерке тот же
     // глаза, ресницы, брови, губы и нос: лицо крупно; на примерке — без очков, чтобы форму было видно
-    if (on && (r ? r.face : SEC[curSec()] && /^f[elbmn]$/.test(curSec()))) { const q = Object.assign({}, r ? api.optsOf(tryState(r), { mood: "normal", live: o.live }) : t, { full: false, view: FACE_STAGE }); if (r && r.sec !== "fm" && r.sec !== "fn") { q.glasses = "lenses"; q.wear = Object.assign({}, q.wear); delete q.wear.eyes; } return q; }
+    if (on && (r ? r.face : SEC[curSec()] && /^f[ceblmn]$/.test(curSec()))) { const q = Object.assign({}, r ? api.optsOf(tryState(r), { mood: "normal", live: o.live }) : t, { full: false, view: FACE_STAGE }); if (r && r.sec !== "fm" && r.sec !== "fn") { q.glasses = "lenses"; q.wear = Object.assign({}, q.wear); delete q.wear.eyes; } return q; }
     if (on && curSec() === "hair" && (!r || r.sec === "hair"))
       return Object.assign({},t,{full:false},dye ? {hairColor:dye[1],hairTune:settings.slice()} : {});
     return Object.assign({}, t, r && BUST[r.sec] ? { full: false } : { full: true });
@@ -1284,7 +1284,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
       if (api.rentId() !== r.id) return;
       tryId = ""; endTry(false); return api.rentWear(put);
     }
-    if (r.face) S.pick[r.face] = put ? r.id : "";
+    if (r.face) S.pick[r.pk || r.face] = put ? r.id : r.sec === "fc" ? "brown" : "";
     else if (r.sec === "hair") S.pick.bHair = put ? r.hair : "";
     else if (put) api.applyWear(S, r.id, true);
     else if (S.wear[r.slot] === r.id) api.applyWear(S, r.id, false);   // снять — тем же правилом, что в гардеробе
@@ -1321,7 +1321,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
         if(x.hidden||!Maison.available(x))return api.toast("Витрина обновилась");
         if (myTier() < x.tier) return barAct("lock");
         if (L ? !api.spendLikes(cost24(x)) : !api.spend(cost24(x))) return;
-        if (x.face) { S2.ownedBeauty.push(x.face + ":" + x.id); S2.pick[x.face] = x.id; }
+        if (x.face) { S2.ownedBeauty.push(x.face + ":" + x.id); S2.pick[x.pk || x.face] = x.id; }
         else if (hair) { S2.ownedBeauty.push("bHair:" + x.hair); S2.pick.bHair = x.hair; }
         else { if (!S2.items.includes(x.id)) S2.items.push(x.id); if(x.bonus24&&!S2.items.includes(x.bonus24))S2.items.push(x.bonus24); api.applyWear(S2, x.id, true); }
         tryId = "";
