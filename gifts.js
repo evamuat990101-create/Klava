@@ -103,7 +103,7 @@
 
   // ---------- подарить ----------
   const ready = () => on && api.online() && !api.frozen();
-  const giftable = (r) => !!r && r.tier !== 7 && r.cur !== "likes" && r.sec !== "hair" && r.price > 0 && !r.hidden;
+  const giftable = (r) => !!r && r.cur !== "likes" && r.sec !== "hair" && r.price > 0 && !r.hidden;
   function start(t) {   // режим выбора: дальше — вкладка «Сияние»
     if (!ready()) return api.toast("Подарки пока недоступны. Проверь подключение");
     if (!api.tier()) return api.toast("Подарки открываются с 20% вау, вместе с «Сиянием»");
