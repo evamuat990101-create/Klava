@@ -292,13 +292,14 @@
   // крупный план: на плитке витрины, на сцене и в окне покупки
   const VIEW = { fc: ["203 376 164 164", "128 300 528 300"], fe: ["174 352 196 196", "128 300 528 300"], fl: ["160 322 224 224", "128 300 528 300"], fb: ["201 254 168 168", "128 270 528 250"], fm: ["292 534 200 200", "262 548 260 172"], fn: ["314 462 156 156", "252 430 280 200"] };
 
-  // листы бровей, губ и носов — заранее, при входе в «Сияние»: на медленной сети плитки не стоят пустыми
-  let warmed = false;
+  // листы бровей, губ и носов (240 КБ) — заранее, при входе в «Сияние» и в первую очередь: сама вкладка грузит около 5 МБ, и без этого они ждали в конце.
+  // Картинки держим в warmK, чтобы браузер не выбросил их из памяти
+  const warmK = [];
   function warm() {
-    if (warmed || typeof Image === "undefined") return; warmed = true;
+    if (warmK.length || typeof Image === "undefined") return;
     const L = [...new Set([D.brows, D.lips, D.nose].flatMap((o) => Object.values(o).map((x) => x.f)))]; let i = 0;
-    const go = () => { if (i >= L.length) return; const im = new Image(); im.onload = im.onerror = go; im.src = "s20/" + L[i++]; };
-    go(); go(); go();
+    const go = () => { if (i >= L.length) return; const im = new Image(); warmK.push(im); im.fetchPriority = "high"; im.onload = im.onerror = go; im.src = "s20/" + L[i++]; };
+    for (let k = 0; k < 4; k++) go();
   }
 
   window.KlavaFace = { warm, COLORS, lensOf, lensG, lensDisc, list, VIEW, lipOf, lipSoft, lips, lipPose, noseOf, nose, D, eyeOf, eye, fit, lashOf, lash, lashShut, browOf, brow, edge, line };
