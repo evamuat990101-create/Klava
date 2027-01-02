@@ -207,6 +207,8 @@
   const B_NOSE = [{ id: "", name: "Как в процедурах" }, bl("neat", "Аккуратный"), bl("snub", "Курносик"), bl("straight", "Прямой"), bl("roman", "С горбинкой"), bl("soft", "Мягкий"),
     bg("doll", "Кукольный", "розовый кончик и сверкающий блик"), bg("heart", "Носик-сердечко"), bg("fox", "Лисий", "глянцевая спинка"), bg("star", "Звёздный", "звёздочка-блик"),
     bg("gem", "Со стразом", "страз-пирсинг на крыле носа")];
+  // «✨ Сияние» (face-looks.js): глаза, ресницы, брови, губы и носы с картинок автора. Покупают их в «Сиянии», здесь видны только купленные
+  if (window.KlavaFace) for (const r of KlavaFace.list) ({ bEyes: B_EYES, lash: LASHES, brow: BROWS, bLips: B_LIPS, bNose: B_NOSE })[r.face].push({ id: r.id, name: r.name, price: r.price, glow: r.tier });
   const B_FACE = [{ id: "", name: "Свой овал" }, bl("oval", "Вытянутое"), bl("round", "Круглое"), bl("heart", "Сердечком"), bl("square", "Мягкий квадрат"), bl("diamond", "Скуластое"),
     bg("doll", "Кукольное", "маленький подбородок и нежный румянец"), bg("vline", "V-линия", "точёный подбородок и сияние"), bg("dimples", "С ямочками"),
     bg("fox", "Лисичка", "высокие скулы"), bg("porcelain", "Фарфоровое", "изящный овал, сияние и румянец")];
@@ -531,6 +533,7 @@
       const B = BEAUTY[a], x = B.list.find((y) => y.id === st.pick[B.key]);
       // купленная причёска «Сияния», а glow.js не скачался (плохая сеть): её нет в списке только в этот запуск — выбор не сбрасываем
       if (!x && a === "bHair" && !window.KlavaGlow && /^y\d+$/.test(st.pick.bHair) && st.ownedBeauty.includes("bHair:" + st.pick.bHair)) continue;
+      if (!x && !window.KlavaFace && /^f[elbmn]\d\d$/.test(st.pick[B.key]) && st.ownedBeauty.includes(a + ":" + st.pick[B.key])) continue;   // то же для купленных глаз, губ и носов, если не скачался face-looks.js
       if (!x || (x.price && !st.ownedBeauty.includes(a + ":" + x.id))) st.pick[B.key] = B.list[0].id;
     }
     // «Голливуд» на 10 уровне волос заменили волосами из сериала — сразу показать их в родном ягодном цвете
@@ -1211,6 +1214,7 @@
       h += `<div class="opt-t">Тон кожи <small>— за ❤️</small></div>${beautyGrid("bTone")}<div class="opt-t">Сияние кожи <small>— «вау» за 💎, ложится на любой тон</small></div>${beautyGrid("bSkin")}`;
     } else {
       h += beautyGrid(T[0]);
+      if (window.KlavaFace && KlavaFace.list.some((r) => r.face === T[0])) h += `<div class="note">✨ В «Сиянии» — ещё ${KlavaFace.list.filter((r) => r.face === T[0]).length}: с ★10, ★20 и ★30, от 30 💎. Примерять можно всем.</div>`;
       if (T[0] === "bHair") h += `<div class="note">В «Сияние → Волосы» можно примерить 40 оттенков. Цвет с блёстками навсегда за 20 💎.</div>`;
       if (T[0] === "bEyes") {
         const lk = !bOpen("eyeCol");

@@ -698,6 +698,7 @@
 
   // ---------- нос ----------
   function noseShaped(kind) {
+    if (window.KlavaFace && KlavaFace.noseOf(kind)) return KlavaFace.nose(kind);
     const tip = (x, y, rx, ry, op) => E(x, y, rx, ry, "#FF9FB0", "none", 0, `opacity="${op || 0.5}"`);
     const hl = (x, y, r, op) => C(x, y, r, "#FFFFFF", "none", 0, `opacity="${op || 0.9}"`);
     switch (kind) {
@@ -1183,6 +1184,7 @@
   }
   // одна бровь: из бьюти-процедур, «пушистые» и «лисьи» из голосования 20 серии или своя (у «чучела» — густая, неровная)
   function browOne(shape, col, neat, mir) {
+    if (window.KlavaFace && KlavaFace.browOf(shape)) return KlavaFace.brow(shape, col, mir);
     if (shape === "fluffy" || shape === "fox") return browsShaped(shape, col, mir);
     if (BROW_X[shape]) return browX(BROW_X[shape], col || "#5C3B2A", mir);
     if (!neat) {
@@ -1417,6 +1419,12 @@
   }
   // рот по выражению лица: спокойный — как раньше (по уровню зубов, помада поверх), остальные — позы с губами
   function mouthArt(o, m, pose) {
+    const KF = window.KlavaFace;
+    if (KF && KF.lipOf(o.lipShape)) {   // губы с картинок автора: картинка во всех спокойных позах, а смех, «о» и зевок — рисунком той же толщины и цвета
+      const P = KF.lipOf(o.lipShape), t = teethOf(o.teethShape) ? o.teethShape : "";
+      if (!KF.lipSoft(pose)) return mouthPose(pose, o.teethLv || 0, o.gap, KF.lipPose(o.lipShape), m.lips || null, m.gloss, false, t);
+      return KF.lips(o.lipShape, m.lips, m.gloss, pose) + (pose === "rest" && t && TEETH_X[t].fang && !P.t ? fangTips([392 - P.w * 0.2, 392 + P.w * 0.2], () => 636, 0.9, "#4A1B24") : "");
+    }
     const L = LIP_X[o.lipShape] && o.lipShape !== "paint" ? LIP_X[o.lipShape] : null, lv = o.teethLv || 0;
     const tk = teethOf(o.teethShape) ? o.teethShape : "";   // зубы из бьюти-процедур рисуются только в позах (и в спокойной улыбке)
     if (pose === "rest" && !L && !tk) return mouth(lv, o.gap, null) + (m.lips || m.gloss ? lips(lv, m.lips, m.gloss) : "");
@@ -1963,6 +1971,64 @@
   const armsOf = (W) => { const H = window.KlavaGlow && KlavaGlow.halfOf ? KlavaGlow.halfOf(W) : ""; return !W ? null : W.dress && W.dress.fist && !H ? W.dress : W.coat ? (W.coat.fist ? W.coat : null) : W.top && W.top.fist && (!W.dress || H === "bottom") ? W.top : null; };
   const wide30 = (W) => !!(W.wings || W.pet || W.dress && W.dress.key24 && (W.dress.royal || W.dress.broad) || [W.top, W.bottom, W.coat].some((r) => r && r.t30 && r.broad));
   const itemInFist = (W, s) => { const f = W.dress.fist2 || W.dress.fist; return `${Maison.unbag(W.dress)}<g transform="translate(${f[0]} ${f[1]})">${s}</g>${Maison.fingers(W.dress)}`; };
+  // no — чего не рисовать (для плиток «Сияния»)
+  function faceArt(o, m, X, no = {}) {
+    const g = [];
+    // глаза: мимика (взгляд, прищур, улыбка глазами, закрытые), тени, подводка и ресницы; форма глаз поворачивает и тянет всё вместе
+    const smoke = m.liner && m.liner.s === "bold";
+    // наращивание из бьюти-процедур рисуется всегда, а тушь из «Макияжа» его только красит (цвет).
+    // Без наращивания — тушь как раньше: «Свои», «Длинные», «Кукольные». Раньше «Длинные» и «Кукольные» рисовались
+    // вместо купленных ресниц — у таких игроков все 11 плиток «Ресниц» выглядели одинаково, а покупка ничего не меняла
+    const KF = window.KlavaFace, NE = KF && KF.eyeOf(o.eyeShape) ? o.eyeShape : null, NL = KF && KF.lashOf(o.lashExt) ? o.lashExt : null;   // формы из «Сияния» (face-looks.js)
+    const ext = o.lashExt && LASH_X[o.lashExt] ? o.lashExt : null, lc = m.lashes && m.lashes.c;
+    const shutSp = NL ? KF.lashShut(NL) : ext ? (LASH_X[ext] || {}).shut : m.lashes ? SHUT_M[m.lashes.s] : o.skinLv >= 6 ? [3, 14, 4.4] : null;
+    if (!no.eyes) for (const [cx, side, i] of [[285, 1, 0], [499, -1, 1]]) {
+      const kind = X.e[i], er = eyeR(kind);
+      let s = m.shadow ? eyeShadow(cx, 458, m.shadow, side, er) : "", fitT = NE ? KF.fit(NE, cx, side) : "";
+      if (kind === "happy" || kind === "shut") { s += arcEye(cx, 458, side, kind, shutSp, lc, m.liner); if (fitT) s = `<g transform="${fitT}">${s}</g>`; }
+      else {
+        // дымчатая подводка: у живой Клавы — своя у открытого и у закрытого глаза (иначе на миг моргания
+        // вокруг закрытого глаза висит тёмное кольцо с «дыркой» от кружка кожи)
+        const sm = smoke ? linerSmoke(cx, 458, side, er, m.liner.c) : "";
+        if (!o.live) s += fitT ? `<g transform="${fitT}">${sm}</g>` : sm;
+        const d = X.lid[i] * er;
+        let open = NE ? KF.eye(NE, cx, side, kind, o.eyeColor, X.gaze, d, X.low[i] * er, NL && KF.lashOf(NL).w) : eye(cx, 458, kind, o.eyeColor, o.eyeShape, X.gaze), top = "", low = "", lid = "";
+        let nt = "", nl = "";   // новые ресницы сидят на форме глаза сами, без общего поворота
+        if (m.liner) top += liner(cx, 458, side, er, kind, m.liner.s, m.liner.c);
+        if (NL) { const [a, b] = KF.lash(NL, cx, side, er, NE, lc, X.low[i] * er * 1.6); nt = a; nl = b; }
+        else if (ext && LASH_X[ext]) { const [a, b] = lashSet(cx, 458, side, er, LASH_X[ext], lc, X.low[i]); top += a; low += b; }
+        else if (m.lashes) { top += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er, "top"); low += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er, "low"); }
+        else if (o.skinLv >= 6) top += lashes(cx, 458, side);
+        if (X.low[i] && !NE) { const [cp, id, ln] = lidLow(cx, 458, er, X.low[i]); open = `${cp}<g clip-path="url(#${id})">${open}</g>`; lid += ln; }
+        if (d > 0.5 && NE) top = `<g transform="translate(0 ${f1(d)})">${top}</g>`;
+        else if (d > 0.5) { const [cp, id, ln] = lidTop(cx, 458, er, d); open = `${cp}<g clip-path="url(#${id})">${open}</g>`; lid += ln; top = `<g transform="translate(0 ${f1(d)})">${top}</g>`; }
+        if (nt && d > 0.5) nt = `<g transform="translate(0 ${f1(d)})">${nt}</g>`;
+        if (NE) { const t = KF.fit(NE, cx, side), w = (q) => (q && t ? `<g transform="${t}">${q}</g>` : q); open += nl + w(low + top) + nt; s = w(s); fitT = t; }
+        else open += lid + low + nl + top + nt;
+        // живая Клава моргает: открытый глаз на миг сменяется закрытым (анимация в style.css)
+        const ft = fitT ? ` transform="${fitT}"` : "";
+        s += o.live ? `<g class="kl-o">${ft ? `<g${ft}>${sm}</g>` : sm}${open}</g><g class="kl-c" opacity="0">${ft ? `<g${ft}>` : ""}${C(cx, 458, er + 7, SKIN, "none", 0)}${m.shadow ? eyeShadow(cx, 458, m.shadow, side, er) : ""}${smoke ? linerSmoke(cx, 458, side, er, m.liner.c) : ""}${arcEye(cx, 458, side, "shut", shutSp, lc, m.liner)}${ft ? "</g>" : ""}</g>` : open;
+      }
+      const t = eyeT(o.eyeShape, cx, side);
+      g.push(t ? `<g transform="${t}">${s}</g>` : s);
+    }
+    if (!no.brow) for (let i = 0; i < 2; i++) {   // брови: у каждой свой сдвиг и наклон — так и получается мимика
+      const art = browOne(o.browShape, m.brows, o.skinLv >= 2, i === 1), [dy, tl] = X.br[i], [px, py] = i ? [496, 334] : [288, 334];
+      g.push(dy || tl ? `<g transform="translate(0 ${dy}) rotate(${i ? tl : -tl} ${px} ${py})">${art}</g>` : art);
+    }
+    if (!no.nose) g.push(noseShaped(o.noseShape) || nose(o.nose));
+    if (!no.mouth) g.push(mouthArt(o, m, X.m));
+    return g.join("");
+  }
+  // плитка «Сияния» (глаза, ресницы, брови, губы, носы): только лицо, без волос, тела и одежды — таких на экране десятки
+  function faceTile(o, view, no) {
+    const m = o.makeup || {};
+    let s = `<rect x="0" y="100" width="784" height="760" fill="${SKIN}"/>`;
+    for (const cx of [232, 552]) { s += E(cx, 590, 58, 30, CHEEK, "none", 0, 'opacity="0.9"'); if (m.blush) s += blushSpot(cx, m.blush); }
+    for (const [dx, dy] of [[-30, -48], [-14, -58], [16, -56], [32, -46]]) s += C(392 + dx, 560 + dy, 3.5, FRECK, "none", 0);
+    s += faceArt(Object.assign({}, o, { live: false, expr: undefined, mood: "normal" }), m, exprOf({}), no);
+    return retone(`<svg viewBox="${view}" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" style="display:block">${s}</svg>`, o.skinTone);
+  }
   function klavaSVG(o) {
     uid = 0;
     o = Object.assign({}, o, { hairStyle: styleOf(o.hairStyle) });
@@ -2090,43 +2156,7 @@
     g.push(paint(m.paint, true));
     g.push("</g>");
     if (fd) g.push(P(fd, "none"));   // контур поверх румянца — ровной толщины
-    // глаза: мимика (взгляд, прищур, улыбка глазами, закрытые), тени, подводка и ресницы; форма глаз поворачивает и тянет всё вместе
-    const smoke = m.liner && m.liner.s === "bold";
-    // наращивание из бьюти-процедур рисуется всегда, а тушь из «Макияжа» его только красит (цвет).
-    // Без наращивания — тушь как раньше: «Свои», «Длинные», «Кукольные». Раньше «Длинные» и «Кукольные» рисовались
-    // вместо купленных ресниц — у таких игроков все 11 плиток «Ресниц» выглядели одинаково, а покупка ничего не меняла
-    const ext = o.lashExt && LASH_X[o.lashExt] ? o.lashExt : null, lc = m.lashes && m.lashes.c;
-    const shutSp = ext ? (LASH_X[ext] || {}).shut : m.lashes ? SHUT_M[m.lashes.s] : o.skinLv >= 6 ? [3, 14, 4.4] : null;
-    for (const [cx, side, i] of [[285, 1, 0], [499, -1, 1]]) {
-      const kind = X.e[i], er = eyeR(kind);
-      let s = m.shadow ? eyeShadow(cx, 458, m.shadow, side, er) : "";
-      if (kind === "happy" || kind === "shut") s += arcEye(cx, 458, side, kind, shutSp, lc, m.liner);
-      else {
-        // дымчатая подводка: у живой Клавы — своя у открытого и у закрытого глаза (иначе на миг моргания
-        // вокруг закрытого глаза висит тёмное кольцо с «дыркой» от кружка кожи)
-        const sm = smoke ? linerSmoke(cx, 458, side, er, m.liner.c) : "";
-        if (!o.live) s += sm;
-        let open = eye(cx, 458, kind, o.eyeColor, o.eyeShape, X.gaze), top = "", low = "", lid = "";
-        if (m.liner) top += liner(cx, 458, side, er, kind, m.liner.s, m.liner.c);
-        if (ext && LASH_X[ext]) { const [a, b] = lashSet(cx, 458, side, er, LASH_X[ext], lc, X.low[i]); top += a; low += b; }
-        else if (m.lashes) { top += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er, "top"); low += lashes(cx, 458, side, m.lashes.s, m.lashes.c, er, "low"); }
-        else if (o.skinLv >= 6) top += lashes(cx, 458, side);
-        const d = X.lid[i] * er;
-        if (X.low[i]) { const [cp, id, ln] = lidLow(cx, 458, er, X.low[i]); open = `${cp}<g clip-path="url(#${id})">${open}</g>`; lid += ln; }
-        if (d > 0.5) { const [cp, id, ln] = lidTop(cx, 458, er, d); open = `${cp}<g clip-path="url(#${id})">${open}</g>`; lid += ln; top = `<g transform="translate(0 ${f1(d)})">${top}</g>`; }
-        open += lid + low + top;
-        // живая Клава моргает: открытый глаз на миг сменяется закрытым (анимация в style.css)
-        s += o.live ? `<g class="kl-o">${sm}${open}</g><g class="kl-c" opacity="0">${C(cx, 458, er + 7, SKIN, "none", 0)}${m.shadow ? eyeShadow(cx, 458, m.shadow, side, er) : ""}${smoke ? linerSmoke(cx, 458, side, er, m.liner.c) : ""}${arcEye(cx, 458, side, "shut", shutSp, lc, m.liner)}</g>` : open;
-      }
-      const t = eyeT(o.eyeShape, cx, side);
-      g.push(t ? `<g transform="${t}">${s}</g>` : s);
-    }
-    for (let i = 0; i < 2; i++) {   // брови: у каждой свой сдвиг и наклон — так и получается мимика
-      const art = browOne(o.browShape, m.brows, o.skinLv >= 2, i === 1), [dy, tl] = X.br[i], [px, py] = i ? [496, 334] : [288, 334];
-      g.push(dy || tl ? `<g transform="translate(0 ${dy}) rotate(${i ? tl : -tl} ${px} ${py})">${art}</g>` : art);
-    }
-    g.push(noseShaped(o.noseShape) || nose(o.nose));
-    g.push(mouthArt(o, m, X.m));
+    g.push(faceArt(o, m, X));   // глаза, брови, нос и рот
     if (X.fx === "kiss") g.push(`<path d="${heartD(452, 614, 13)}" fill="#FF5C93" stroke="${OL}" stroke-width="3.5"/><path d="${heartD(480, 584, 8)}" fill="#FF8FB3" stroke="${OL}" stroke-width="3"/>`);
     if (X.fx === "tear") g.push(careDrop(236, 560, 16) + careDrop(538, 548, 12));   // плачет
     if (X.fx === "drool") g.push(careDrop(426, 676, 10));   // голодная — слюнки
@@ -2490,7 +2520,7 @@
     group.innerHTML=shine({hairColor:color,hairStyle:group.dataset.glitter,hairTune:tuning});
     return true;
   }
-  window.KlavaArt = { fxFit, pics: PIC, picsWait, picsFix, liveDye, dyeGlow, backCap, backFill, klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
+  window.KlavaArt = { faceTile, fxFit, pics: PIC, picsWait, picsFix, liveDye, dyeGlow, backCap, backFill, klavaSVG, klavaBackSVG, zhoraSVG, shade, sticker, serialHit, headDome, headFit,
     // для вещей из сундуков (items.js): те же кисти и мерки тела
     h: { P, E, C, shade, sparkle, MIRROR: (x) => MIRROR(x), OL, SW, SKIN, SKIN_D, VIEW_FULL, gid: () => ++gid },
     SERIAL };

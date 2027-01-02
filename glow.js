@@ -206,7 +206,7 @@
   };
   // уровень Сияния по ★ (тот же, что у рамок в топе): ★1–4 розовое, ★5–9 золотое, ★10+ божественное
   const tierOf = (s) => (s >= 50 && ETE ? 7 : s >= 40 && BRIL ? 6 : s >= 30 && EMP ? 5 : s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0);
-  const SECS = [["legend","💫","Легенды"],["look", "👑", "Образы"], ["wings", "🦋", "Крылья"], ["pet", "🐾", "Питомцы"], ["dress", "👗", "Платья"], ["top", "👚", "Верх"], ["coat", "🧥", "Верхняя одежда"], ["bottom", "👖", "Низ"],
+  const SECS = [["legend","💫","Легенды"],["look", "👑", "Образы"], ["fe", "👁️", "Глаза"], ["fl", "👀", "Ресницы"], ["fb", "🤨", "Брови"], ["fm", "💋", "Губы"], ["fn", "👃", "Нос"], ["wings", "🦋", "Крылья"], ["pet", "🐾", "Питомцы"], ["dress", "👗", "Платья"], ["top", "👚", "Верх"], ["coat", "🧥", "Верхняя одежда"], ["bottom", "👖", "Низ"],
     ["legs", "🧦", "Чулки и носки"], ["shoes", "👠", "Обувь"], ["bag", "👜", "Сумки"], ["head", "🎩", "Головные уборы"], ["hacc", "🎀", "Для волос"],
     ["jewel", "💎", "Украшения"], ["eyes", "🕶️", "Очки"], ["hand", "🧸", "В руках"], ["hair", "💇‍♀️", "Волосы"]];
   const SEC = {}; for (const [k, i, n] of SECS) SEC[k] = { i, n };
@@ -507,12 +507,13 @@ locate('ynt240','front',-11,-9,808,803)
 
 Maison.catalog(BY,HAIR,DATA);
 const showcase=shop.concat(classics,prior);
-const activeIds=new Set([...showcase,...boutique].map(r=>r.id));const hasArt=id=>activeIds.has(id)||!!BY[id]?.maison;
+const activeIds=new Set([...showcase,...boutique].map(r=>r.id));if(window.KlavaFace)for(const r of KlavaFace.list)BY[r.id]=Object.assign(r,{t:"f"});   // глаза, ресницы, брови, губы и носы (face-looks.js): покупка — как причёски, в ownedBeauty
+const hasArt=id=>activeIds.has(id)||!!BY[id]?.maison||!!BY[id]?.face;
 const archived=id=>!!BY[id]&&!hasArt(id);
 
   const has = (id) => !!BY[id];
   const byId = (id) => BY[id];
-  const ofTier = (t) => t>=5?[]:t===4?selection0(4):showcase.filter((r) => r.tier === t);
+  const ofTier = (t) => t>=5?[]:t===4?base0(4):showcase.filter((r) => r.tier === t);
   const hairs = () => DATA.filter((r) => r.sec === "hair");
 
   // ---------------- рисование ----------------
@@ -816,7 +817,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   // превью вещи для плиток: клетка общего атласа уровня (одна картинка на уровень — не грузим листы вещей)
   function thumbHTML(id, cls) {
-    const item=BY[id];if(item?.maison)return Maison.thumb(item,hairX);
+    const item=BY[id];if(item?.face)return faceThumb(item);
+    if(item?.maison)return Maison.thumb(item,hairX);
     if(item?.ny)return `<div class="glt${cls ? " " + cls : ""}" style="background-image:url(${item.img.t});background-size:100% 100%"></div>`;
     if(item?.drop){
       const [x,y,w,h]=item.crop26;
@@ -961,8 +963,15 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   const OPEN_WOW = 20;
   const myTier = () => Math.max(tierOf(Number(ST().stars) || 0), api.wow() >= OPEN_WOW ? 1 : 0);
   const need = (t) => (t === 1 ? OPEN_WOW + "% вау" : "★" + TIERS[t].from);
-  const ownedR = (r) => (r.sec === "hair" ? (ST().ownedBeauty || []).includes("bHair:" + r.hair) : (ST().items || []).includes(r.id));
-  const wornR = (r) => (r.sec === "hair" ? ST().pick.bHair === r.hair : !!ST().wear && ST().wear[r.slot] === r.id);
+  // плитка лица: своё лицо игрока крупно, с этой формой; лишнее рядом не рисуем
+  const faceNo = { fe: { brow: 1, nose: 1, mouth: 1 }, fl: { brow: 1, nose: 1, mouth: 1 }, fb: { nose: 1, mouth: 1 }, fm: { eyes: 1, brow: 1, nose: 1 }, fn: { brow: 1, mouth: 1 } };
+  function faceThumb(r) {
+    const o = api.optsOf(ST(), {}), k = { bEyes: "eyeShape", lash: "lashExt", brow: "browShape", bLips: "lipShape", bNose: "noseShape" }[r.face];
+    o.makeup = Object.assign({}, o.makeup); delete o.makeup[{ fm: "lips", fl: "lashes", fb: "brows" }[r.sec]]; if (r.sec === "fm") delete o.makeup.gloss;   // на плитке — свой цвет, без помады, туши и карандаша
+    try { return KlavaArt.faceTile(Object.assign(o, { [k]: r.id }), KlavaFace.VIEW[r.sec][0], faceNo[r.sec]); } catch (e) { console.error("face", r.id, e); return ""; }
+  }
+  const ownedR = (r) => (r.face ? (ST().ownedBeauty || []).includes(r.face + ":" + r.id) : r.sec === "hair" ? (ST().ownedBeauty || []).includes("bHair:" + r.hair) : (ST().items || []).includes(r.id));
+  const wornR = (r) => (r.face ? ST().pick[r.face] === r.id : r.sec === "hair" ? ST().pick.bHair === r.hair : !!ST().wear && ST().wear[r.slot] === r.id);
   const curSym = (r) => (r.cur === "likes" ? "❤️" : "💎");
   const base24=r=>r.bonus24&&ownedR(BY[r.bonus24])?r.price-BY[r.bonus24].price:r.price;
   // ---------- витрина дня (с 26.12.2026) ----------
@@ -1005,7 +1014,7 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   const priceTxt = (r) => `${fmt(cost24(r))} ${curSym(r)}`;
   // лицо и голова — примерка крупным планом (бюст), остальное — в полный рост
-  const BUST = { head: 1, hacc: 1, jewel: 1, eyes: 1, hair: 1 };
+  const BUST = { head: 1, hacc: 1, jewel: 1, eyes: 1, hair: 1, fe: 1, fl: 1, fb: 1, fm: 1, fn: 1 }, FACE_STAGE = "52 -40 680 1000";
 
   // корона уровня (как в топе): розовая, золотая, сиреневая с крылышками; 0 — серая «ещё нет»
   const CROWN = {
@@ -1062,7 +1071,9 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   }
   // выбирают подарок — только то, что можно подарить (вещи за 💎, без причёсок)
   function selection(t){ const L=selection0(t); return api&&api.giftTo()?L.filter(api.giftable):L; }
-  function selection0(t){
+  // формы лица — к вещам уровня: ★10, ★20 и ★30; в подарок их не выбирают, в «Классике» и темах их нет
+  function selection0(t){ const L=base0(t); return t>=3&&t<=5&&window.KlavaFace&&!api?.giftTo()&&(t>3||theme26===-1||theme26===-4)?L.concat(KlavaFace.list.filter(r=>r.tier===t)):theme26===-4&&t<3&&window.KlavaFace&&!api?.giftTo()?L.concat(KlavaFace.list.filter(r=>r.tier===3)):L; }
+  function base0(t){
     if(t===7)return Maison.eternity();
     if(t===6)return Maison.diamond();
     if(t===5)return Maison.empire();
@@ -1173,7 +1184,10 @@ const archived=id=>!!BY[id]&&!hasArt(id);
   // копия сохранения с этой вещью: те же правила, что при настоящем надевании (applyWear), но на копии
   function tryState(r) {
     const T = api.copy();
-    if (r.sec === "hair") {
+    if (r.face) {
+      T.pick[r.face] = r.id;
+      if (!T.ownedBeauty.includes(r.face + ":" + r.id)) T.ownedBeauty.push(r.face + ":" + r.id);
+    } else if (r.sec === "hair") {
       T.pick.bHair = r.hair;
       if (!T.ownedBeauty.includes("bHair:" + r.hair)) T.ownedBeauty.push("bHair:" + r.hair);
     } else {
@@ -1187,6 +1201,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     const r = tryId && BY[tryId];
     let t = o;
     if (r) t = api.optsOf(tryState(r), { mood: o.mood, expr: o.expr, live: o.live, care: o.care });   // care — вид «ухода» (устала, чумазая): на примерке тот же
+    // глаза, ресницы, брови, губы и нос: лицо крупно; на примерке — без очков, чтобы форму было видно
+    if (on && (r ? r.face : SEC[curSec()] && /^f[elbmn]$/.test(curSec()))) { const q = Object.assign({}, r ? api.optsOf(tryState(r), { mood: "normal", live: o.live }) : t, { full: false, view: FACE_STAGE }); if (r && r.sec !== "fm" && r.sec !== "fn") { q.glasses = "lenses"; q.wear = Object.assign({}, q.wear); delete q.wear.eyes; } return q; }
     if (on && curSec() === "hair" && (!r || r.sec === "hair"))
       return Object.assign({},t,{full:false},dye ? {hairColor:dye[1],hairTune:settings.slice()} : {});
     return Object.assign({}, t, r && BUST[r.sec] ? { full: false } : { full: true });
@@ -1268,7 +1284,8 @@ const archived=id=>!!BY[id]&&!hasArt(id);
       if (api.rentId() !== r.id) return;
       tryId = ""; endTry(false); return api.rentWear(put);
     }
-    if (r.sec === "hair") S.pick.bHair = put ? r.hair : "";
+    if (r.face) S.pick[r.face] = put ? r.id : "";
+    else if (r.sec === "hair") S.pick.bHair = put ? r.hair : "";
     else if (put) api.applyWear(S, r.id, true);
     else if (S.wear[r.slot] === r.id) api.applyWear(S, r.id, false);   // снять — тем же правилом, что в гардеробе
     api.sfx("pop");
@@ -1286,14 +1303,17 @@ const archived=id=>!!BY[id]&&!hasArt(id);
     if (myTier() < r.tier) return barAct("lock");
     const S = ST(), L = r.cur === "likes", bust = !!BUST[r.sec];
     const v = bust ? { mood: "normal" } : { full: true, mood: "normal" };
+    if (r.face) { v.view = KlavaFace.VIEW[r.sec][1]; if (r.sec !== "fm" && r.sec !== "fn") { v.glasses = "lenses"; v.wear = Object.assign({}, api.optsOf(S, {}).wear); delete v.wear.eyes; } }
     const hair = r.sec === "hair";
     api.previewBuy({
-      title: "✨ СИЯНИЕ", cls: bust ? "glw" : "full glw", cur: L ? "likes" : undefined,   // glw — на низком экране Клавы «до/после» ниже (style.css)
-      before: api.optsOf(S, v), after: api.optsOf(tryState(r), Object.assign({}, v, { mood: "happy" }, r.emp && r.bg ? { view: "-868 -260 2520 3230", mood: "normal" } : {})), cost: cost24(r), wish: api.giftable(r) ? r.id : "", show: r.emp && r.bg ? r.bg : "",
+      title: "✨ СИЯНИЕ", cls: r.face ? (r.sec === "fm" || r.sec === "fn" ? "glw" : "face glw") : bust ? "glw" : "full glw", cur: L ? "likes" : undefined,   // glw — на низком экране Клавы «до/после» ниже (style.css)
+      before: api.optsOf(S, v), after: api.optsOf(tryState(r), Object.assign({}, v, r.face ? {} : { mood: "happy" }, r.emp && r.bg ? { view: "-868 -260 2520 3230", mood: "normal" } : {})), cost: cost24(r), wish: api.giftable(r) ? r.id : "", show: r.emp && r.bg ? r.bg : "",
       lines: [`<b>«${r.name}»</b> · ${SEC[r.sec].i} ${SEC[r.sec].n} · ${TIERS[r.tier].lab}`,
         dealOn(r) ? `🛍 Витрина дня: <b>−${Math.round(DEAL * 100)}%</b>, обычная цена ${fmt(base24(r))} ${curSym(r)}` : "",
         r.emp&&r.bg?"Цельный образ: Клава встаёт в его позу. <b>Фон в подарок</b>, туфли, сумку и украшения можно менять":r.key24&&r.royal?"Цельный образ, отдельная корона и фон. При надевании фон меняется автоматически.":r.bonus24?(canHalf(r,"top")?"Верх и низ образа можно менять по отдельности.":"Цельный образ.")+" Отдельно получишь вещь «"+BY[r.bonus24].name+"».":r.maison&&r.parts?"Платье, обувь, сумка и украшения можно носить отдельно."+(r.royal?" Также входят причёска и фон.":""):r.royal?"В комплекте платье, причёска с украшением и фон. При надевании фон меняется автоматически.":r.covers && r.covers.length ? (canHalf(r,"top")?"Верх и низ образа можно менять по отдельности, обувь, сумку и украшения — тоже":"Надевается целиком. Обувь, сумку и украшения можно менять на свои") : "",
+        r.face && (S.makeup || {})[{ fm: "lips", fl: "lashes", fb: "brows" }[r.sec]] ? { fm: "Сейчас на губах помада, она красит и новые. Свой цвет, как на картинке, — без помады", fl: "Сейчас ресницы накрашены тушью. Свой цвет, как на картинке, — без туши", fb: "Сейчас брови покрашены. Свой цвет, как на картинке, — без краски" }[r.sec] + " («Красота → Макияж»)" : "",
         hair ? "Примерка оттенка бесплатна. Окрашивание оплачивается отдельно." : "",
+        r.face ? "Твоё навсегда: меняй и возвращай бесплатно в «Красоте → Лицо»" :
         hair ? "Твоё навсегда — в Салоне → «Бьюти-процедуры» → «Причёски»" : "Твоё навсегда — в Гардеробе → «Мои вещи»"],
       run: () => {
         const S2 = ST(), x = BY[id];
@@ -1301,13 +1321,14 @@ const archived=id=>!!BY[id]&&!hasArt(id);
         if(x.hidden||!Maison.available(x))return api.toast("Витрина обновилась");
         if (myTier() < x.tier) return barAct("lock");
         if (L ? !api.spendLikes(cost24(x)) : !api.spend(cost24(x))) return;
-        if (hair) { S2.ownedBeauty.push("bHair:" + x.hair); S2.pick.bHair = x.hair; }
+        if (x.face) { S2.ownedBeauty.push(x.face + ":" + x.id); S2.pick[x.face] = x.id; }
+        else if (hair) { S2.ownedBeauty.push("bHair:" + x.hair); S2.pick.bHair = x.hair; }
         else { if (!S2.items.includes(x.id)) S2.items.push(x.id); if(x.bonus24&&!S2.items.includes(x.bonus24))S2.items.push(x.bonus24); api.applyWear(S2, x.id, true); }
         tryId = "";
         api.saveNow();   // потратили валюту — сразу в сохранение и боту
         endTry(false);
         api.confetti(); api.haptic("success"); api.mood("sparkle", 2000);
-        api.toast(hair ? "Куплено! Найдёшь в Салоне → Бьюти-процедуры → Причёски" : "Куплено! Найдёшь в Гардеробе → Мои вещи");
+        api.toast(x.face ? "Куплено! Найдёшь в «Красоте → Лицо»" : hair ? "Куплено! Найдёшь в Салоне → Бьюти-процедуры → Причёски" : "Куплено! Найдёшь в Гардеробе → Мои вещи");
         api.redraw();
       },
     });
