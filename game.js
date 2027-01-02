@@ -586,6 +586,7 @@
       if (!L.w || typeof L.w !== "object" || Array.isArray(L.w)) L.w = {};
       L.t = Number(L.t) || 0;
     }
+    if (st.show !== undefined) st.show = (Array.isArray(st.show) ? st.show : []).filter((id, i, a) => mlIds.has(id) && a.indexOf(id) === i).slice(0, 15);   // ★50: образы для «Перевоплощения»
     st.chestN = Object.assign({ s: 0, g: 0, d: 0 }, st.chestN || {});
     // глава 2: уровни 0…5; ремонт оставляем, только если он про следующий уровень этой зоны
     const c2 = st.ch2 && typeof st.ch2 === "object" ? st.ch2 : {}, lv2 = {};
@@ -694,19 +695,21 @@
 
   const EMP = window.Empire || { on: () => false, TITLE: "", gift() { } };   // ★30 «Императрица Вселенной» (empire.js)
   const BRIL = EMP.D || { on: () => false };   // ★40 «Бриллиантовая Богиня»
+  const ETE = EMP.E || { on: () => false }, SHW = window.KlavaShow || null;   // ★50 «Владычица Вечности» и «Перевоплощение» (eternity.js)
+  const HIGH = (s) => ETE.on(s) ? ETE : BRIL.on(s) ? BRIL : EMP, highKey = (s) => ETE.on(s) ? "emp50" : BRIL.on(s) ? "emp40" : "emp30", highTxt = (E) => E === ETE ? "ete-txt" : E === BRIL ? "bril-txt" : "emp-gold";
   const starTitle = (n) => EMP.on(n) ? EMP.titleOf ? EMP.titleOf(n) : EMP.TITLE : n >= 20 ? "Богиня Сияния" : n >= 10 ? "Звезда Мальдив" : n >= 5 ? "Звезда Москвы" : n >= 1 ? "Звезда района" : "";
   // ступени «Сияния» (★), как на образце №11: корона и рамка имени в топе. ★1–4 — розовое, ★5–9 — золотое,
   // ★10 и выше — божественное (корона с крыльями). Пороги — как у титулов starTitle (5 и 10)
   const GLOW_TIERS = [null,
     { id: "pink", name: "Розовое сияние" },
     { id: "gold", name: "Золотое сияние" },
-    { id: "purple", name: "Божественное сияние" },{id:"diamond", name:"Божественная роскошь"}, { id: "empress", name: EMP.NAME }, { id: "bril", name: BRIL.NAME }];
-  const glowTier = (s) => { s = Math.floor(+s || 0); return BRIL.on(s) ? 6 : EMP.on(s) ? 5 : s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0; };
+    { id: "purple", name: "Божественное сияние" },{id:"diamond", name:"Божественная роскошь"}, { id: "empress", name: EMP.NAME }, { id: "bril", name: BRIL.NAME }, { id: "ete", name: ETE.NAME }];
+  const glowTier = (s) => { s = Math.floor(+s || 0); return ETE.on(s) ? 7 : BRIL.on(s) ? 6 : EMP.on(s) ? 5 : s >= 20 ? 4 : s >= 10 ? 3 : s >= 5 ? 2 : s >= 1 ? 1 : 0; };
   // Что можно ПОКУПАТЬ в «Сиянии»: первая коллекция «1–5» открыта всем с 20% вау, без ★ (с 25.12.2026), дальше — по ★.
   // Корона, титул, свечение и место в топе — по-прежнему только за ★ (glowTier)
   const GLOW_WOW = 20;
   const glowOpen = (st) => Math.max(glowTier(st.stars), wowOf(st) >= GLOW_WOW ? 1 : 0);
-  const tierNeed = (t) => (t === 1 ? GLOW_WOW + "% вау" : "★" + [0, 1, 5, 10, 20, 30, 40][t]);
+  const tierNeed = (t) => (t === 1 ? GLOW_WOW + "% вау" : "★" + [0, 1, 5, 10, 20, 30, 40, 50][t]);
 
   // ---------------- отрисовка Клавы ----------------
   // параметры рисунка для любого состояния: настоящего (S) или примерки перед покупкой
@@ -982,8 +985,8 @@
     $("stars").textContent = S.stars;
     const t = starTitle(S.stars);
     $("titleBadge").hidden = !t && !S.course;
-    const emp = EMP.on(S.stars), tb = $("titleBadge"); tb.classList.toggle("emp", emp); const bril = BRIL.on(S.stars); tb.classList.toggle("bril", bril); $("starsPill").classList.toggle("bril", bril); $("klava").classList.toggle("emp", emp); $("starsPill").classList.toggle("emp", emp);
-    if (emp) { if (tb.dataset.emp !== bril + "" + !!S.course) { tb.dataset.emp = bril + "" + !!S.course; tb.innerHTML = (bril ? BRIL : EMP).badge() + (S.course ? "<small>🎬 АВТОР</small>" : ""); } }
+    const emp = EMP.on(S.stars), tb = $("titleBadge"); tb.classList.toggle("emp", emp); const ete = ETE.on(S.stars), bril = !ete && BRIL.on(S.stars), shN = ete ? shList().length : 0; for (const q of [tb, $("starsPill")]) { q.classList.toggle("bril", bril); q.classList.toggle("ete", ete); } if (ete) tb.dataset.act = "shPlay"; else delete tb.dataset.act; $("klava").classList.toggle("emp", emp); $("starsPill").classList.toggle("emp", emp);
+    if (emp) { const ek = [ete, bril, shN > 1, !!S.course].join(); if (tb.dataset.emp !== ek) { tb.dataset.emp = ek; tb.innerHTML = HIGH(S.stars).badge() + (shN > 1 ? '<i class="et-go">▶</i>' : "") + (S.course ? "<small>🎬 АВТОР</small>" : ""); } }
     else { delete tb.dataset.emp; tb.textContent = [t ? "★ " + t : "", S.course ? "🎬 Автор" : ""].filter(Boolean).join(" · "); }
   }
 
@@ -2068,14 +2071,14 @@
   }
   // ---------------- ★30: коронация (один раз; у кого ★30 уже есть — при входе) ----------------
   function crownModal() {
-    const up = BRIL.on(S.stars), E = up ? BRIL : EMP; S.mig.emp30 = 1; if (up) S.mig.emp40 = 1; EMP.gift(S); save(); autoAt = Date.now();   // ★40 — вознесение, ★30 — коронация
+    const E = HIGH(S.stars); S.mig.emp30 = 1; if (BRIL.on(S.stars)) S.mig.emp40 = 1; if (ETE.on(S.stars)) S.mig.emp50 = 1; EMP.gift(S); save(); autoAt = Date.now();   // ★40 — вознесение, ★30 — коронация
     const T = copyS(); T.items.push(E.CROWN_ID); applyWear(T, E.CROWN_ID, true);
     modal(E.crowning(A.klavaSVG(optsOf(T, { mood: "happy", live: true }))), "crowning");
     for (const im of $("modal").querySelectorAll("image")) if ((im.getAttribute("href") || "").includes(E.CROWN)) im.classList.add("cr-drop");
     haptic("success"); SND.sfx("fanfare"); setTimeout(() => { if ($("modal").classList.contains("crowning")) { confetti(90); SND.sfx("tada"); } }, 1350);
   }
   function crownTick() {
-    if (frozen || !KI || !S.mig || S.mig[BRIL.on(S.stars) ? "emp40" : "emp30"] || !EMP.on(S.stars) || !EMP.crowning || (TG && !synced) || !loginInfo().claimed || !calm()) return;
+    if (frozen || !KI || !S.mig || S.mig[highKey(S.stars)] || !EMP.on(S.stars) || !EMP.crowning || (TG && !synced) || !loginInfo().claimed || !calm()) return;
     crownModal();
   }
   function newsTick() {   // после награды за вход, когда экран свободен
@@ -2439,7 +2442,7 @@
   const topPlace = (i) => (i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1);
   // ★-игрок: корона его ступени (вырезана из образца №11) с местом на значке (1–3 — медаль),
   // имя — в рамке-«пилюле» с украшением на конце (сердечко · золотое сердечко · крыло). Имя целиком, без «…» — fitNames
-  const topCrown = (i, t, cls, row) => `<span class="${cls}">${t.id==="bril"?BRIL.img():t.id==="empress"?EMP.img():t.id==="diamond"?Maison.crown("",row.me?S.m20stone:row.stone):`<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}${i<0?"":i===0?'<b class="m20lead">ТОП 1</b>':`<i class="${i < 3 ? "md" : ""}">${topPlace(i)}</i>`}</span>`;
+  const topCrown = (i, t, cls, row) => `<span class="${cls}">${t.id==="ete"?ETE.img():t.id==="bril"?BRIL.img():t.id==="empress"?EMP.img():t.id==="diamond"?Maison.crown("",row.me?S.m20stone:row.stone):`<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}${i<0?"":i===0?'<b class="m20lead">ТОП 1</b>':`<i class="${i < 3 ? "md" : ""}">${topPlace(i)}</i>`}</span>`;
   const topFrame = (name, you) => `<span class="tg-nf"><span class="tg-nm">${esc(name)}</span>${you ? `<em class="tg-you">ты</em>` : ""}</span>`;
   // строка топа; demo — демо-топ в ?test (в строках без ★ — номер, как раньше; имя «Ты» уже своё). Без ★ — точно как раньше
   function topRow(r, i, demo) {
@@ -2447,7 +2450,7 @@
     const act = r.k ? ` data-act="topLook" data-v="${esc(r.k)}"` : "";
     const tail = `${+r.l ? `<span class="lk">💖${fmt(+r.l)}</span>` : ""}<span class="w">${scoreText(r.s, r.w)}</span>${r.k ? `<span class="go">›</span>` : ""}`;
     if (!t) return `<${tag} class="top ${r.me ? "me" : ""}"${act}><span class="n">${demo ? i + 1 : topPlace(i)}</span><span class="who">${esc(r.n)}${r.me && !demo ? " · ты" : ""}</span>${tail}</${tag}>`;
-    return `<${tag} class="top tg tg-${t.id} ${r.me ? "me" : ""}"${act}>${topCrown(i, t, "n tg-cr",r)}<span class="who tg-nw">${topFrame(r.n, r.me && !demo)}${t.id === "bril" ? `<span class="tg-ttl bril-txt">${BRIL.TITLE}</span>` : t.id === "empress" ? `<span class="tg-ttl emp-gold">${EMP.TITLE}</span>` : ""}</span>${tail}</${tag}>`;
+    return `<${tag} class="top tg tg-${t.id} ${r.me ? "me" : ""}"${act}>${topCrown(i, t, "n tg-cr",r)}<span class="who tg-nw">${topFrame(r.n, r.me && !demo)}${t.id === "ete" ? `<span class="tg-ttl ete-txt">${ETE.TITLE}</span>` : t.id === "bril" ? `<span class="tg-ttl bril-txt">${BRIL.TITLE}</span>` : t.id === "empress" ? `<span class="tg-ttl emp-gold">${EMP.TITLE}</span>` : ""}</span>${tail}</${tag}>`;
   }
   // имя в рамке — целиком: кегль 14 → 11 px (в окне игрока 19 → 15), не влезло — в две строки поровну; многоточия нет.
   // Измерения и правки — пачками по всему списку (сброс → замер → кегль → перенос → выравнивание строк)
@@ -2530,7 +2533,7 @@
   let lookFull = false;
   try { lookFull = localStorage.getItem("klava_look_full") === "1"; } catch (e) { }
   function lookPic(st) {
-    try { return `<div class="tl-stage${BRIL.on(st.stars)?" m30stage m40stage":EMP.on(st.stars)?" m30stage":st.stars>=20?" m20stage":""}${lookFull ? " full" : ""}">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { mood: "normal", live: true, full: lookFull }))}</div>`
+    try { return `<div class="tl-stage${ETE.on(st.stars)?" m30stage m50stage":BRIL.on(st.stars)?" m30stage m40stage":EMP.on(st.stars)?" m30stage":st.stars>=20?" m20stage":""}${lookFull ? " full" : ""}">${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { mood: "normal", live: true, full: lookFull }))}</div>`
       + `<button class="tl-zoom" data-act="lookZoom">${lookFull ? "🔍 Крупно" : "👗 Во весь рост"}</button></div>`; }
     catch (e) { console.warn("look", e); return lookNote("Не получилось нарисовать эту Клаву 🙈"); }
   }
@@ -2565,7 +2568,7 @@
         // лайк, который игра уже поставила (ещё летит или бот подтвердил), не пропадает из-за ответа, посчитанного до него:
         // убрать лайк нельзя, а если лайк не дошёл — сердечко уже снято. Тогда счёт и сердечко берём свои
         const c = lookCache.get(k), pend = !!(c && c.pend), keep = pend || !!(c && c.liked && !x.liked);
-        lookCache.set(k, { g: +x.g || 0, look: x.look || null, gone: !!x.gone, l: keep ? c.l : +x.l || 0, liked: keep || !!x.liked, pend, at: Date.now() });
+        lookCache.set(k, { g: +x.g || 0, look: x.look || null, sh: x.sh && Array.isArray(x.sh.l) ? x.sh : null, gone: !!x.gone, l: keep ? c.l : +x.l || 0, liked: keep || !!x.liked, pend, at: Date.now() });
         if (!x.gone && !keep) syncLikes(k, +x.l || 0);
       })
       .catch(() => { const c = lookCache.get(k); if (c) c.err = 1; else lookCache.set(k, { err: 1, at: 0 }); })
@@ -2613,13 +2616,13 @@
     const t = GLOW_TIERS[glowTier(sc)];   // ★-игрок: большая корона, имя в рамке и название ступени
     const rank = r.chat ? r.rank : list.slice(0,i).filter(x=>sameLeague(x,r.s)).length;
     if(sc>=20&&!r.me){const head=lookCache.get(r.k)?.look?.wear?.head; if(/^ym20queen[0-4]$/.test(head))r.stone=Number(head.slice(-1))}
-    const bril = !!t && t.id === "bril", emp = !!t && (bril || t.id === "empress");
+    const ete = !!t && t.id === "ete", bril = !!t && t.id === "bril", emp = !!t && (ete || bril || t.id === "empress"), HE = ete ? ETE : bril ? BRIL : EMP;
     const head = emp
-      ? `<div class="te-top"><img src="${bril ? BRIL.CROWN : EMP.WINGS}" alt="" draggable="false">${rank < 0 ? "" : rank === 0 ? '<b class="m20lead">ТОП 1</b>' : `<i>${topPlace(rank)}</i>`}</div><div class="tl-h tg tg-${t.id}"><span class="tg-nw">${topFrame(r.n, r.me)}</span></div><div class="te-ttl"><span class="${bril ? "bril-txt" : "emp-gold"}">${bril ? BRIL.TITLE : EMP.TITLE}</span></div>`
+      ? `<div class="te-top"><img src="${ete || bril ? HE.CROWN : EMP.WINGS}" alt="" draggable="false">${rank < 0 ? "" : rank === 0 ? '<b class="m20lead">ТОП 1</b>' : `<i>${topPlace(rank)}</i>`}</div><div class="tl-h tg tg-${t.id}"><span class="tg-nw">${topFrame(r.n, r.me)}</span></div><div class="te-ttl"><span class="${highTxt(HE)}">${HE.TITLE}</span></div>`
       : t
       ? `<div class="tl-h tg tg-${t.id}">${topCrown(rank, t, "tl-cr",r)}<span class="tg-nw">${topFrame(r.n, r.me)}</span></div>`
       : `<div class="tl-h">${rank < 0 ? "" : `<span class="tl-n">${topPlace(rank)}</span>`}<b>${esc(r.n)}${r.me ? " · ты" : ""}</b></div>`;
-    const html = `<div class="tl${emp ? " tl-emp" : ""}${bril ? " tl-bril" : ""}">
+    const html = `<div class="tl${emp ? " tl-emp" : ""}${bril ? " tl-bril" : ete ? " tl-ete" : ""}">
       ${head}${SAN ? SAN.ribbon(r.me ? S.wear : (c.look || {}).wear) : ""}${AUC ? AUC.ribbon(r.me ? S.wear : (c.look || {}).wear) : ""}
       <div class="tl-sub">${emp ? `★${sc} · ${t.name}` : sc ? `★${sc} · ${starTitle(sc)}` : `вау ${+r.w || 0}%`}${t && !emp ? ` <span class="tl-tier tg-${t.id}">${t.name}</span>` : ""}</div>
       <div class="tl-wrap">${pic}${arr}</div>
@@ -2627,6 +2630,7 @@
       <button class="btn link" data-act="close">Закрыть</button></div>`;
     if (sheet) sheet.innerHTML = html; else modal(html, "look");   // окно уже открыто — меняем содержимое, без повторного «выезда»
     if (t) fitNames($("modal"));
+    shLook(r, c);
   }
   function likeLook() {
     const k = lookK, c = lookCache.get(k);
@@ -3657,18 +3661,71 @@
     toast(r.miss ? `👗 «${L.n}» на Клаве. Кое-что из образа сейчас недоступно — оставили как было` : `👗 «${L.n}» — теперь на Клаве`);
     redraw();
   }
+  // ---------------- ★50: «Перевоплощение» (KlavaShow в eternity.js) ----------------
+  // S.show — id образов из «Моих образов», S.showFx — какой переход. Бот отдаёт эти образы тем, кто открыл игрока в топе (/look → sh)
+  const shList = () => (S.show || []).map(mlFind).filter(Boolean).slice(0, SHW ? SHW.max(S.stars) : 0);
+  // у образов «30+», «40+», «50+» свой фон: если он куплен, в показе стоит он, иначе — нынешний фон
+  function shScene(dress) { const m = /^y([edt])(\d{3})$/.exec(dress || ""), id = m ? { e: "em", d: "ed", t: "et" }[m[1]] + m[2] : ""; return id && (S.ownedScenes || []).includes(id) && KS.LIST.some((x) => x.id === id) ? id : S.scene; }
+  function shState(L) { const q = fitLook(L, S); return { pick: q.pick, lv: S.lv, stars: S.stars, course: S.course, makeup: q.makeup, wear: q.wear, scene: shScene(q.wear.dress) }; }
+  function shMain(st) {   // кадр для главного экрана: те же места и размеры, что у настоящей сцены
+    const o = optsOf(st, { full: true, mood: "happy", live: true }), v = wideView(o); if (v) o.view = v;
+    return `<div class="scene">${KS.svg(st.scene)}</div><div class="klava emp">${A.klavaSVG(o).replace("<svg ", '<svg preserveAspectRatio="xMidYMax meet" ')}</div>`;
+  }
+  const shTop = (st) => `${KS.svg(st.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(st, { mood: "normal", live: true, full: lookFull }))}</div>`;
+  let shRun = null, shTopRun = null;
+  function shPlay() {
+    if (!SHW || !SHW.can(S.stars)) { act("shDemo"); return; }
+    let L = shList(); if (L.length > 1 && mlSig(L[0]) === mlSig(curLook())) L = L.slice(1).concat(L[0]);   // начинаем не с того, что уже на Клаве
+    if (L.length < 2) { toast("Отметь ✨ хотя бы два образа, и Клава начнёт перевоплощаться"); act("shSetup"); return; }
+    if (shRun) { shRun.stop(); return; }
+    closeModal(); if (tab !== "main") goTab("main");
+    const host = document.querySelector(".stage"), app = $("app"); app.classList.add("sh-on"); haptic("light");
+    shRun = SHW.play(host, L.map((x) => () => shMain(shState(x))), { fx: SHW.fxOf(S.showFx, S.stars), hold: 2600, delay: 320, tap: true, name: (i) => esc(L[i].n).replace(/&#39;/g, "’").replace(/&amp;/g, "&"), onSweep: () => { SND.sfx("magic", { vol: 0.5 }); haptic("light"); }, onEnd: () => { shRun = null; app.classList.remove("sh-on"); } });
+  }
+  // окно игрока в топе: у ★50 Клава перевоплощается сама. Своя — из игры, чужая — что прислал бот
+  function shLook(r, c) {
+    if (shTopRun) { shTopRun.stop(); shTopRun = null; }
+    const host = $("modal").querySelector(".tl-stage"); if (!SHW || !host || host.classList.contains("tl-empty")) return;
+    const L = r.me ? SHW.can(S.stars) ? shList().map(shState) : [] : c.sh && SHW.can(c.look && c.look.stars) ? c.sh.l.slice(0, 15).map(lookState) : []; if (L.length < 2) return;
+    const fx = r.me ? SHW.fxOf(S.showFx, S.stars) : SHW.fxOf(+c.sh.f || 0, c.look.stars);
+    shTopRun = SHW.play(host, L.map((st) => () => shTop(st)), { fx, hold: 3400, delay: 1700, loop: true, before: host.querySelector(".tl-zoom"), onSweep: () => SND.sfx("sparkle", { vol: 0.22 }) });
+  }
+  // показать всем, как это будет на ★50: своя Клава в четырёх образах «40+», каждый раз новый переход
+  function shDemo() {
+    if (!SHW) return; const ids = ["yd009", "yd010", "yd012", "yd015"].filter((i) => KI && KI.byId(i)); if (ids.length < 2) return;
+    const st = (i) => { const T = copyS(); T.wear = {}; T.items.push(i); applyWear(T, i, true); return { pick: T.pick, lv: T.lv, stars: 50, course: T.course, makeup: T.makeup, wear: T.wear, scene: "ed" + i.slice(2) }; };
+    modal(`<div class="sh-demo"><h2>✨ ПЕРЕВОПЛОЩЕНИЕ</h2><div class="tl-stage m30stage m50stage full">${KS.svg(S.scene)}<div class="tl-kl">${A.klavaSVG(optsOf(Object.assign(copyS(), { stars: 50 }), { mood: "normal", live: true, full: true }))}</div></div>
+      <div class="sub">На ★50 Клава сама меняет любимые образы вместе с фоном. Её такой видят все, кто открывает тебя в топе. Сначала пять образов, дальше плюс один за каждую ★.</div>
+      ${SHW.can(S.stars) ? `<button class="btn big" data-act="shSetup">Выбрать образы</button>` : `<button class="btn big" data-act="goTab" data-v="glow">✨ К Сиянию</button>`}<button class="btn link" data-act="close">Закрыть</button></div>`, "full");
+    if (shTopRun) shTopRun.stop(); let n = -1;
+    shTopRun = SHW.play($("modal").querySelector(".tl-stage"), ids.map((i) => () => { const q = lookFull; lookFull = true; try { return shTop(st(i)); } finally { lookFull = q; } }), { fx: () => n, hold: 2300, delay: 500, loop: true, name: (i) => `${SHW.FX[n].i} ${SHW.FX[n].n} · с ★${SHW.FX[n].from}`, onStep: () => { n = (n + 1) % SHW.FX.length; }, onSweep: () => SND.sfx("magic", { vol: 0.35 }) });
+  }
+  function shTog(id) {
+    if (!SHW || !SHW.can(S.stars) || !mlFind(id)) return; const L = shList().map((x) => x.id), i = L.indexOf(id), m = SHW.max(S.stars);
+    if (i >= 0) L.splice(i, 1); else if (L.length >= m) { toast(`В показе уже ${m}. ${m < 15 ? "Ещё один откроет следующая ★" : "Это максимум"}`); haptic("error"); return; } else L.push(id);
+    S.show = L; save(); syncSoon(true); SND.sfx("pop", { vol: 0.4 }); haptic("light"); drawHud(); drawPanel();
+  }
+  function shCard() {   // верх «Моих образов»: у ★50 — настройка показа, с ★20 — что откроется на ★50
+    if (!SHW) return "";
+    if (!SHW.can(S.stars)) return S.stars >= 20 ? `<button class="sh-tease" data-act="shDemo">${ETE.img()}<span><b>✨ На ★50: перевоплощение</b>Клава будет сама менять эти образы во вспышке света. Посмотреть ›</span></button>` : "";
+    const n = shList().length, m = SHW.max(S.stars), f = SHW.fxOf(S.showFx, S.stars);
+    return `<div class="sh-card"><h3 class="ete-txt">ПЕРЕВОПЛОЩЕНИЕ</h3><p>Отметь ✨ любимые образы ниже. Клава будет менять их сама, вместе с фоном, и такой её увидят все, кто откроет тебя в топе.</p>
+      <div class="sh-fxs">${SHW.FX.map((x, i) => { const ok = SHW.fxOk(i, S.stars); return `<button class="${i === f ? "on" : ""}${ok ? "" : " lk"}" data-act="shFx" data-v="${i}"><i>${ok ? x.i : "🔒"}</i>${x.n}${ok ? "" : ` · ★${x.from}`}</button>`; }).join("")}</div>
+      <button class="btn big" data-act="shPlay"${n < 2 ? " disabled" : ""}>▶ Показать</button><small>${n < 2 ? `Отмечено ${n}. Нужно хотя бы два образа, можно до ${m}.` : `В показе ${n} из ${m}.`}${m < 15 ? " Каждая новая ★ добавляет ещё один." : ""}</small></div>`;
+  }
   function panelMine() {
     const sig = mlSig(curLook()), same = S.myLooks.find((L) => mlSig(L) === sig), n = S.myLooks.length;
-    let h = `<div class="hint">Сохрани образ и надевай в одно касание: одежда, причёска, макияж и лицо. Фон и Жора не меняются.</div>`;
+    let h = `<div class="hint">Сохрани образ и надевай в одно касание: одежда, причёска, макияж и лицо. Фон и Жора не меняются.</div>` + shCard();
     h += same ? `<div class="ml-saved">✓ То, что сейчас на Клаве, уже сохранено — «${esc(same.n)}»</div>`
       : n >= ML_MAX ? `<div class="ml-saved full">Сохранено ${ML_MAX} образов — это максимум. Удали какой-нибудь, чтобы сохранить новый.</div>`
       : `<button class="btn big ml-save" data-act="mlSave">💾 Сохранить образ</button>`;
     if (!n) return h + `<div class="ml-empty">Здесь будут твои образы 💖<br>Переодень Клаву, сделай причёску и макияж — и нажми «Сохранить образ».</div>`;
     h += `<div class="ml-count">Сохранено ${n} из ${ML_MAX}. Нажми на образ — посмотреть, переименовать или удалить.</div><div class="ml-grid">`;
+    const shOn = SHW && SHW.can(S.stars), shIn = new Set(shOn ? shList().map((x) => x.id) : []);
     for (const L of S.myLooks.slice().reverse()) {   // новые — первыми
       const on = mlSig(L) === sig;
       h += `<div class="ml-it${on ? " on" : ""}${L.id === mlFresh ? " fresh" : ""}" data-act="mlOpen" data-v="${esc(L.id)}">
-        <div class="ml-k" data-ml="${esc(L.id)}"></div><b>${esc(L.n)}</b>
+        <div class="ml-k" data-ml="${esc(L.id)}"></div>${shOn ? `<button class="ml-sh${shIn.has(L.id) ? " on" : ""}" data-act="shTog" data-v="${esc(L.id)}" aria-label="Показывать в «Перевоплощении»">✨</button>` : ""}<b>${esc(L.n)}</b>
         ${on ? `<span class="tag">✓ надето</span>` : `<button class="btn mini" data-act="mlWear" data-v="${esc(L.id)}">👗 Надеть</button>`}</div>`;
     }
     mlFresh = "";
@@ -4162,8 +4219,8 @@
       case "star": {
         const T = copyS(); T.stars++;
         previewBuy({ title: "★ СИЯНИЕ", before: optsOf(S), after: optsOf(T, { mood: "sparkle" }), cost: starCost(),
-          lines: [`<b>★ ${S.stars} → ${T.stars}</b>`, `Титул: <b>${starTitle(T.stars)}</b>`, BRIL.on(T.stars) && !BRIL.on(S.stars) ? "💎 Бриллиантовая корона, сияние с подиумом и коллекция DIAMOND" : EMP.on(T.stars) && !EMP.on(S.stars) ? "👑 Корона Императрицы, золотой нимб и чёрно-золотая строка в топе" : "Свечение вокруг Клавы ярче, рамка в топе"],
-          run: () => { if (spend(starCost())) { S.stars++; topAt=0; hit(false); setMood("sparkle", 2500); zhora("Сияешь!"); if (EMP.on(S.stars) && !S.mig[BRIL.on(S.stars) ? "emp40" : "emp30"]) setTimeout(crownModal, 700); else toast("★ " + S.stars + " · " + starTitle(S.stars)); redraw(); } } });
+          lines: [`<b>★ ${S.stars} → ${T.stars}</b>`, `Титул: <b>${starTitle(T.stars)}</b>`, ETE.on(T.stars) && !ETE.on(S.stars) ? "♾️ Корона Вечности, звёздные врата и «Перевоплощение»: Клава сама меняет любимые образы" : ETE.on(T.stars) && SHW && SHW.max(T.stars) > SHW.max(S.stars) ? `✨ В «Перевоплощении» станет ${SHW.max(T.stars)} образов` : BRIL.on(T.stars) && !BRIL.on(S.stars) ? "💎 Бриллиантовая корона, сияние с подиумом и коллекция DIAMOND" : EMP.on(T.stars) && !EMP.on(S.stars) ? "👑 Корона Императрицы, золотой нимб и чёрно-золотая строка в топе" : "Свечение вокруг Клавы ярче, рамка в топе"],
+          run: () => { if (spend(starCost())) { S.stars++; topAt=0; hit(false); setMood("sparkle", 2500); zhora("Сияешь!"); if (EMP.on(S.stars) && !S.mig[highKey(S.stars)]) setTimeout(crownModal, 700); else toast("★ " + S.stars + " · " + starTitle(S.stars)); redraw(); } } });
         break;
       }
       case "confirmBuy": {
@@ -4249,6 +4306,11 @@
       case "wrLook": wrLook(v); break;
       case "wrGlow": { const b = document.querySelector('.tabs button[data-tab="glow"]'); if (b) b.click(); break; }
       // «Мои образы»
+      case "shPlay": shPlay(); break;
+      case "shDemo": SND.sfx("whoosh", { vol: 0.35 }); shDemo(); break;
+      case "shTog": shTog(v); break;
+      case "shSetup": closeModal(); goTab("wardrobe"); wtab = "mine"; S.mlSeen = true; drawPanel(); break;
+      case "shFx": { const i = +v || 0; if (!SHW || !SHW.can(S.stars)) break; if (!SHW.fxOk(i, S.stars)) { toast(`«${SHW.FX[i].n}» откроется на ★${SHW.FX[i].from}`); haptic("error"); break; } S.showFx = i; save(); syncSoon(true); haptic("light"); SND.sfx("magic", { vol: 0.35 }); drawPanel(); break; }
       case "mlSave": saveMyLook(); break;
       case "mlOpen": SND.sfx("click", { vol: 0.3 }); mlModal(v); break;
       case "mlWear": wearMyLook(v); break;
@@ -4356,7 +4418,7 @@
       case "duelGo": duelGo(); break;
       case "duelDress": closeModal(); goTab("wardrobe"); toast("Наряжай Клаву! Потом нажми ⚔️ слева на сцене", 4000); break;
       case "close": closeModal(); checkMilestones(); duelNext(); break;
-      case "crownOn": applyWear(S, v === "40" ? BRIL.CROWN_ID : EMP.CROWN_ID, true); save(); closeModal(); redraw(); confetti(); haptic("success"); SND.sfx("magic"); setMood("sparkle", 2500); break;
+      case "crownOn": applyWear(S, v === "50" ? ETE.CROWN_ID : v === "40" ? BRIL.CROWN_ID : EMP.CROWN_ID, true); save(); closeModal(); redraw(); confetti(); haptic("success"); SND.sfx("magic"); setMood("sparkle", 2500); break;
       default:   // кнопки магазина «✨ Сияние» (glow.js): data-act="gl…", которых нет выше
         if (/^gl/.test(a) && window.KlavaGlowShop && KlavaGlowShop.act) { try { KlavaGlowShop.act(a, v, el); } catch (e) { console.error(e); } }
     }
@@ -4544,7 +4606,7 @@
   if (CHT) CHT.init(Object.assign({
     srv: srvCall, online: () => !!srvOn(), toast, fit: fitNames, look: lookFromChat, row: (k) => lookList.find((x) => x.k === k) || null, top: () => goTab("top"),
     tier: (s) => { const t = GLOW_TIERS[glowTier(s)]; return t ? { id: t.id, title: starTitle(s) } : null; }, frame: (n) => topFrame(n, false),
-    crown: (t, m) => `<span class="ct-c">${t.id === "empress" ? EMP.img() : t.id === "diamond" ? Maison.crown("", 0) : `<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}</span>`,
+    crown: (t, m) => `<span class="ct-c">${t.id === "ete" ? ETE.img() : t.id === "bril" ? BRIL.img() : t.id === "empress" ? EMP.img() : t.id === "diamond" ? Maison.crown("", 0) : `<img src="assets/crown_${t.id}.webp" alt="" draggable="false">`}</span>`,
   }, sharedApi));
   if (AUC) AUC.init(Object.assign({
     srv: srvCall, online: () => !!srvOn(), toast, fmt, spendLikes, refresh: () => AUC.paint(), scene: () => drawScene(true),

@@ -74,7 +74,7 @@ window.Empire = (() => {
     const img = (cls) => `<img class="${cls || ""}" src="${CROWN}" alt="" draggable="false">`;
     const badge = () => `${img()}<b class="bril-txt">${TITLE}</b>`;
     const crowning = (svg) => `<div class="cr-m bril"><div class="big-t bril-txt">ВОСХОЖДЕНИЕ</div><div class="cr-st">${svg}</div><div class="cr-you"><small>Теперь твоя Клава</small><span class="bril-txt">${TITLE}</span></div>
-    <div class="sub">Это самый высокий титул в игре. Его видят все, кто смотрит топ.</div>
+    <div class="sub">Титул видят все, кто смотрит топ. Дальше только «Владычица Вечности» на ★50.</div>
     <div class="cr-g"><div><i>${img()}</i>Бриллиантовая корона</div><div><i>💎</i>Сияние и подиум из бриллиантов</div><div><i>👗</i>Коллекция DIAMOND${window.Maison && Maison.diamond && Maison.diamond().length ? "" : " скоро"}</div></div>
     <button class="btn big" data-act="crownOn" data-v="40">Надеть корону</button><button class="btn link" data-act="close" style="color:#dff3ff">Потом</button></div>`;
     return { FROM, TITLE, NAME, CROWN, CROWN_ID, on, halo, img, badge, crowning };

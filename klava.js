@@ -1970,7 +1970,7 @@
     const HX = o.noHair ? NO_HAIR : hx(o.hairStyle);   // причёска из бьюти-процедур (noHair — подложка вида со спины, без волос)
     const long = HX ? !!HX.long : ["long", "waves", "serial"].includes(o.hairStyle), serial = o.hairStyle === "serial", imgHair = serial || !!(HX && HX.img);
     const g = [];
-    if (o.aura >= 40 && window.Empire && Empire.D) g.push(Empire.D.halo(o.live, o.full)); else if (o.aura >= 30 && window.Empire) g.push(Empire.halo(o.live));   // ★40 — бриллиантовое солнце, ★30 — нимб Императрицы
+    if (o.aura >= 50 && window.Empire && Empire.E) g.push(Empire.E.halo(o.live, o.full)); else if (o.aura >= 40 && window.Empire && Empire.D) g.push(Empire.D.halo(o.live, o.full)); else if (o.aura >= 30 && window.Empire) g.push(Empire.halo(o.live));   // ★40 — бриллиантовое солнце, ★30 — нимб Императрицы
     else if (o.aura > 0) {
       g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
     }
@@ -2293,7 +2293,7 @@
     const HX = hx(o.hairStyle);
     const long = HX ? !!HX.long : ["long", "waves", "serial"].includes(o.hairStyle);
     const g = [];
-    if (o.aura >= 40 && window.Empire && Empire.D) g.push(Empire.D.halo(o.live)); else if (o.aura >= 30 && window.Empire) g.push(Empire.halo(o.live));
+    if (o.aura >= 50 && window.Empire && Empire.E) g.push(Empire.E.halo(o.live)); else if (o.aura >= 40 && window.Empire && Empire.D) g.push(Empire.D.halo(o.live)); else if (o.aura >= 30 && window.Empire) g.push(Empire.halo(o.live));
     else if (o.aura > 0) g.push(`<circle cx="392" cy="600" r="${520 + Math.min(o.aura, 30) * 6}" fill="url(#aura)"/>`);
     const W = o.wear || {}, IT = window.KlavaItems;
     // вещи-картинки «Сияния» со спины — своя картинка bk (glow.js); она уже нарисована «как видно сзади» — не отражаем

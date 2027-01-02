@@ -160,3 +160,87 @@
 #app[data-v] .panel .gl-nm.ln { font-size: 8.7px; line-height: 1.35; letter-spacing: -.2px; overflow-wrap: normal; }
 @media (max-width: 385px) { #app[data-v] .panel .gl-nm.ln { font-size: 8.1px; line-height: 1.4; } }
 @media (max-width: 352px) { #app[data-v] .panel .gl-nm.ln { font-size: 9.4px; line-height: 1.15; -webkit-line-clamp: 3; } #app[data-v] .panel .gl-nm.lm { font-size: 8.6px; line-height: 1.3; letter-spacing: -.25px; overflow-wrap: normal; } }
+
+/* ================= ★50 «Владычица Вечности» (Empire.E и KlavaShow в eternity.js) ================= */
+.ete-txt{text-shadow:none!important;background:linear-gradient(100deg,#fff 0%,#7dffe6 13%,#e9fff9 24%,#8fb4ff 36%,#d9a6ff 48%,#ff8fe2 60%,#ffe0cf 71%,#8dffe2 84%,#fff 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:empText 6s linear infinite}
+@keyframes eteFrame{to{background-position:0 0,-300% 0}}
+.tg-ete{--a:#fff;--b:#5fe9d2;--g:rgba(70,235,210,.9);--o:#2a0f52;--gold:linear-gradient(112deg,#fff 0%,#c9edff 12%,#fff 22%,#ffd3ef 34%,#fff8dc 46%,#ffb592 58%,#fff 69%,#d5c7ff 82%,#fff 100%)}
+/* --- строка в топе --- */
+.top.tg-ete{position:relative;isolation:isolate;overflow:hidden;margin:5px 0;padding:6px 7px 6px 4px;gap:8px;border:2px solid transparent;border-radius:14px;background:radial-gradient(130% 190% at 10% 0,#0f7a72 0,transparent 56%),linear-gradient(100deg,#07060f,#2a1262 52%,#0a0618) padding-box,linear-gradient(90deg,#ff9fd0,#fff,#6ff5dc,#ff7ad9,#ff9fd0,#fff,#8a7bff,#ff9fd0) border-box;background-size:auto,auto,300% 100%;box-shadow:0 0 0 1.2px #4a1c34,0 0 12px rgba(70,235,210,.55);animation:eteFrame 9s linear infinite}
+.top.tg-ete:active{filter:brightness(1.12)}
+.top.tg-ete::before{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(1.3px 1.3px at 22px 9px,#fff,transparent),radial-gradient(1.1px 1.1px at 70px 34px,#b6fff0,transparent),radial-gradient(1.4px 1.4px at 118px 13px,#ffd0f0,transparent),radial-gradient(1.1px 1.1px at 150px 30px,#ffe6a8,transparent);background-size:164px 44px}
+.top.tg-ete::after{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:0;width:18%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:empShine 5s ease-in-out infinite}
+.top.tg-ete .tg-cr{flex:0 0 46px;width:46px;height:38px;margin:0 -9px 0 0}
+.top.tg-ete .tg-cr img{height:38px;bottom:0;left:-2px;filter:drop-shadow(0 0 2px rgba(255,255,255,.9)) drop-shadow(0 0 5px rgba(255,120,210,.8))}
+.top.tg-ete .tg-cr i.md{left:-2px;bottom:-4px}
+.top.tg-ete .tg-cr .m20lead{bottom:-5px;left:7px;z-index:2;font-size:7.5px;line-height:10px;border-width:1.3px;box-shadow:none}
+.top.tg-ete .tg-nf{--pl:15px;border-radius:9px}
+.tg-ete .tg-nf::before{border:1.4px solid #2a0f52;background:repeating-linear-gradient(62deg,rgba(255,255,255,.55) 0 7px,rgba(255,255,255,0) 7px 15px),repeating-linear-gradient(-58deg,rgba(70,235,210,.20) 0 9px,rgba(255,190,232,.16) 9px 19px),var(--gold);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 #fff,0 0 0 1.5px #ffb592,0 0 9px rgba(70,235,210,.9)}
+.tg-ete .tg-nf::after{content:"";background:none;width:13px;height:13px;right:-7px;margin-top:-6.5px;border-radius:2.5px;transform:rotate(45deg);background:conic-gradient(#fff,#9fdcff,#fff,#ffc4ec,#fff,#8a7bff,#fff,#ffe49a,#fff);box-shadow:0 0 0 1.5px #ffb592,0 0 0 2.5px #4a1c34,0 0 8px #b6fff0;filter:none}
+.tg-ete .tg-nf .tg-nm{color:#22103f;font:900 13.5px/1.2 "Mont","Fira",sans-serif;letter-spacing:.1px;text-shadow:0 1px 0 #fff}
+.tg-ete .tg-nf .tg-you{background:#22103f;border-color:#ffb592}
+.tg-ete .tg-ttl{font-size:8.2px;letter-spacing:.7px}
+.top.tg-ete .w{color:#fff}.top.tg-ete .lk{color:#ffb9e4}.top.tg-ete .go{color:#b6fff0}
+.league .row+.sub+.tg-ete{margin-top:9px}
+/* --- плашка титула на главном экране --- */
+#app .title-badge.emp.ete{padding:6px 16px 6px 61px;background:linear-gradient(180deg,rgba(26,12,66,.80),rgba(8,5,26,.86));box-shadow:0 0 0 2px #ffb592,0 0 0 3.6px #4a1c34,0 0 0 5.2px #fff,0 0 20px rgba(70,235,210,.95),0 3px 16px rgba(242,75,210,.6)}
+.title-badge.emp.ete img{left:-9px;bottom:-5px;height:49px;filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 9px rgba(255,120,210,.95))}
+.title-badge.emp.ete small{color:#b6fff0}
+.title-badge.emp.ete::after{content:"✦";right:-8px;top:-10px;font-size:20px;color:#fff;text-shadow:0 0 5px #fff,0 0 12px #5fe9d2}
+.title-badge.emp.ete::before{content:"✦";position:absolute;right:26px;bottom:-9px;font-size:13px;color:#fff;text-shadow:0 0 4px #fff,0 0 9px #ff9fdd;animation:empTw 2.8s ease-in-out .9s infinite}
+#starsPill.emp.ete{background:linear-gradient(180deg,#2a3b86,#0f1034);box-shadow:inset 0 0 0 1.6px #fff,0 0 0 1.4px #ffb592,0 0 11px rgba(70,235,210,.9);color:#fff}
+/* --- сияние за Клавой --- */
+.m50stage .tl-kl>svg{filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 15px #7df3de)}
+/* --- окно игрока --- */
+.tl-ete .te-top{height:128px}.tl-ete .te-top img{height:138px;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 5px 12px rgba(60,20,120,.55))}
+.tl-ete .te-top::before{width:290px;height:290px;margin:-145px;background:repeating-conic-gradient(from 0deg,rgba(255,160,120,.75) 0 4deg,transparent 4deg 9deg,rgba(70,235,210,.7) 9deg 13deg,transparent 13deg 18deg,rgba(255,180,228,.65) 18deg 22deg,transparent 22deg 27deg)}
+.tl-ete .te-ttl{background:linear-gradient(180deg,#3a1a86,#0c0724 62%,#2a1262);box-shadow:0 0 0 1.8px #ffb592,0 0 0 3.2px #4a1c34,0 0 0 4.8px #fff,0 0 14px rgba(70,235,210,.9)}
+.tl-ete .tl-sub{color:#6a35b8}
+.tl-emp .tl-h.tg-ete .tg-nf::after{right:-12px;width:20px;height:20px;margin-top:-10px;box-shadow:0 0 0 1.8px #ffb592,0 0 0 3px #4a1c34,0 0 10px #b6fff0}
+.tl-emp .tl-h.tg-ete .tg-nf::before{border-width:1.7px;box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 #fff,0 0 0 1.8px #ffb592,0 0 0 3px #4a1c34,0 0 15px rgba(70,235,210,.95)}
+.tl-ete .tl-stage{border-color:#2a0f52;box-shadow:0 0 0 2.4px #ffb592,0 0 0 4px #4a1c34,0 0 0 6px #fff,0 0 26px rgba(70,235,210,.95)}
+/* --- магазин --- */
+.gl-head.t7{position:relative;overflow:hidden;border-color:#2a0f52;background:radial-gradient(130% 180% at 14% 0,#12857b 0,transparent 58%),linear-gradient(110deg,#07060f,#2a1262 55%,#0a0618);box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.6px #ffb592,0 3px 14px rgba(70,235,210,.5)}
+.gl-head.t7 .gl-crown{width:74px;filter:drop-shadow(0 0 6px #fff)}.gl-head.t7 .gl-ht b{color:#fff;text-shadow:0 0 10px rgba(70,235,210,.9)}.gl-head.t7 .gl-ht small{color:#c9fff3}
+.gl-tp.tp7{grid-column:1/-1;position:relative;overflow:hidden;min-height:60px;border:2px solid transparent;background:radial-gradient(110% 180% at 50% 0,#12857b 0,transparent 62%) padding-box,linear-gradient(100deg,#07060f,#2a1262 50%,#0a0618) padding-box,linear-gradient(90deg,#ff9fd0,#fff,#6ff5dc,#ff7ad9,#ff9fd0,#fff,#8a7bff,#ff9fd0) border-box;background-size:auto,auto,300% 100%;box-shadow:0 0 0 1.2px #4a1c34,0 0 12px rgba(70,235,210,.5)}
+.gl-tp.tp7::after{content:"";position:absolute;top:0;bottom:0;left:0;width:16%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:empShine 4.8s ease-in-out infinite}
+.gl-tp.tp7 span{flex-direction:row;align-items:center;gap:10px}.gl-tp.tp7 .gl-crown{width:58px;filter:drop-shadow(0 0 5px rgba(255,255,255,.95)) drop-shadow(0 0 8px rgba(255,120,210,.7))}
+.gl-tp.tp7 b{font-size:17px;letter-spacing:1px}.gl-tp.tp7 em{color:#c9fff3!important;font-size:11px}
+.gl-tp.tp7.on{box-shadow:0 0 0 1.2px #4a1c34,0 0 0 3.2px #5fe9d2,0 0 16px rgba(70,235,210,.95)}
+.emp-hero.ete{background:radial-gradient(80% 90% at 50% 0,#1a8f86 0,transparent 70%),radial-gradient(90% 90% at 100% 110%,#a42a86 0,transparent 60%),linear-gradient(160deg,#120a34,#05040f);box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.8px #ffb592,0 4px 16px rgba(120,60,220,.45);color:#f0fffb}
+.emp-hero.ete img{display:block;width:min(100%,190px);height:auto;margin:0 auto 2px;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 16px rgba(70,235,210,.9))}.emp-hero.ete strong{font-size:22px;letter-spacing:2.4px;margin:3px 0 7px}
+.emp-hero.ete button{border-color:#fff;color:#fff;background:#3a1a86}
+.gl-shop.t7 .gl-card{border-color:#9d7be6;background:#fbf9ff}.gl-shop.t7 .gl-th{background:radial-gradient(80% 60% at 50% 22%,#1a8f86 0,transparent 75%),linear-gradient(170deg,#2a1262,#0a0618)}.gl-shop.t7 .gl-secs .on{background:#2a1262;color:#fff}
+/* --- вознесение --- */
+.modal.crowning .sheet:has(.cr-m.ete){background:radial-gradient(90% 46% at 50% 24%,#1fa59a 0,transparent 70%),radial-gradient(90% 60% at 50% 110%,#b02c8c 0,transparent 62%),linear-gradient(180deg,#150b3e,#05040f);box-shadow:inset 0 0 0 2.4px #fff,inset 0 0 0 4.6px #ffb592,0 0 46px rgba(70,235,210,.75);border-color:#2a0f52}
+.cr-m.ete .big-t{position:relative;z-index:2}.cr-m.ete .cr-st{margin-top:34px}.cr-m.ete .cr-st::before{width:520px;height:520px;margin:-260px;background:repeating-conic-gradient(from 0deg,rgba(255,160,120,.6) 0 3deg,transparent 3deg 8deg,rgba(70,235,210,.6) 8deg 11deg,transparent 11deg 16deg,rgba(255,180,228,.55) 16deg 19deg,transparent 19deg 24deg)}
+.cr-m.ete .cr-st::after{left:-44px;right:-44px;background:linear-gradient(180deg,transparent,#0c0726 88%)}.cr-m.ete .sub{color:#cff7ef}.cr-m.ete .cr-g div{box-shadow:inset 0 0 0 1.3px rgba(70,235,210,.85);color:#f0fffb}.cr-m.ete .cr-g i img{height:36px}
+.crowning .cr-m.ete .btn.big{background:linear-gradient(112deg,#fff,#c9edff 24%,#fff6cf 48%,#ff9fd0 72%,#fff);color:#22103f;border-color:#2a0f52;box-shadow:0 4px 0 #4a1c34,0 0 22px rgba(70,235,210,.9)}
+@media(max-width:359px){#app .title-badge.emp.ete{padding-left:52px;font-size:11px}.title-badge.emp.ete img{height:46px}.tl-ete .te-top{height:100px}.tl-ete .te-top img{height:108px}}
+@media(max-height:640px){.tl-ete .te-top{height:92px}.tl-ete .te-top img{height:100px}}
+@media(prefers-reduced-motion:reduce){.ete-txt,.top.tg-ete,.top.tg-ete::after,.gl-tp.tp7::after,.title-badge.emp.ete::before{animation:none!important}}
+/* --- раздел «50+»: перевоплощение --- */
+.emp-hero.ete .sh-t{margin:12px 0 0;padding:11px 12px 12px;border-radius:14px;background:linear-gradient(160deg,rgba(24,230,194,.20),rgba(242,75,210,.20));box-shadow:inset 0 0 0 1.4px rgba(150,255,235,.6);font-size:13px;line-height:1.38}
+.emp-hero.ete .sh-t b{display:block;font-size:16px;margin-bottom:3px;color:#fff}.emp-hero.ete .sh-t button{margin-top:9px}
+/* --- «Мои образы»: карточка показа --- */
+.sh-card{position:relative;overflow:hidden;margin:0 0 12px;padding:13px 13px 14px;border-radius:18px;color:#f0fffb;background:radial-gradient(80% 90% at 0 0,#12857b 0,transparent 62%),radial-gradient(80% 90% at 100% 100%,#a42a86 0,transparent 60%),linear-gradient(150deg,#150b3e,#07060f);box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.6px #ffb592,0 4px 16px rgba(90,40,190,.4);text-align:left}
+.sh-card h3{margin:0 0 4px;font:900 18px/1.15 "Mont","Fira",sans-serif;letter-spacing:.3px}.sh-card p{margin:0 0 9px;font-size:13.2px;line-height:1.4;color:#dcfff6}.sh-card small{display:block;margin:8px 0 0;font-size:12px;color:#c9f5ea}
+.sh-fxs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}.sh-fxs button{display:flex;align-items:center;gap:6px;min-height:38px;padding:5px 8px;border:1.6px solid rgba(190,255,240,.55);border-radius:12px;background:rgba(8,5,30,.5);color:#fff;font:800 12px/1.15 inherit;font-family:inherit;text-align:left}
+.sh-fxs button i{font-style:normal;font-size:17px}.sh-fxs button.on{border-color:#fff;background:linear-gradient(120deg,#159b8d,#7a35d8 60%,#d33bb4);box-shadow:0 0 12px rgba(70,235,210,.7)}.sh-fxs button.lk{opacity:.55}
+.sh-card .btn.big{margin:0;background:linear-gradient(112deg,#fff,#a8ffec 26%,#e3ccff 52%,#ffb3e6 76%,#fff);color:#22103f;border-color:#2a0f52;box-shadow:0 4px 0 #4a1c34,0 0 18px rgba(70,235,210,.7)}.sh-card .btn.big:disabled{opacity:.6}
+.sh-tease{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:10px 12px;border:0;border-radius:16px;text-align:left;color:#f0fffb;font:700 12.8px/1.32 inherit;font-family:inherit;background:linear-gradient(110deg,#0f6f68,#2a1262 52%,#8a2472);box-shadow:inset 0 0 0 1.6px #ffb592}.sh-tease img{width:58px;height:auto;flex:0 0 auto}.sh-tease b{display:block;font-size:14px;color:#fff}
+.ml-it{position:relative}.ml-sh{position:absolute;right:6px;top:6px;z-index:2;min-width:34px;height:34px;padding:0 7px;border:2px solid #2a0f52;border-radius:17px;background:rgba(255,255,255,.92);color:#6b5a86;font:900 15px/1 "Fira",sans-serif}.ml-sh.on{background:linear-gradient(120deg,#19cbb5,#8b5bff 60%,#f24bd2);color:#fff;box-shadow:0 0 10px rgba(70,235,210,.9)}
+/* --- сам показ --- */
+.sh-box{position:absolute;inset:0;z-index:7;overflow:hidden;pointer-events:none}.sh-l{position:absolute;inset:0;overflow:hidden;will-change:clip-path}.sh-fx{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.sh-cap{position:absolute;left:50%;bottom:10px;z-index:3;transform:translateX(-50%);max-width:88%;padding:6px 14px;border-radius:14px;background:rgba(10,6,30,.72);color:#fff;font:800 13px/1.25 "Fira",sans-serif;text-align:center;box-shadow:0 0 0 1.5px rgba(160,255,238,.7),0 0 14px rgba(70,235,210,.5);animation:shCap .35s ease-out}.sh-cap[hidden]{display:none}
+@keyframes shCap{from{opacity:0;transform:translate(-50%,8px)}}
+.tl-stage .sh-l>svg{position:absolute;inset:0;width:100%;height:100%}.tl-stage .sh-box{z-index:1}.tl-stage .tl-zoom,.tl-stage~.tl-arr{z-index:3}
+.m50stage .sh-l .tl-kl>svg{overflow:visible;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 15px #7df3de)}
+#app .stage>.sh-box{z-index:30;pointer-events:auto}#app .stage>.sh-box .scene{bottom:0}#app .stage>.sh-box .sh-cap{bottom:calc(var(--nav) + 14px);font-size:15px;padding:8px 18px}
+#app .hud,#app .tabs,#app .salon{transition:opacity .35s}#app.sh-on .hud,#app.sh-on .tabs,#app.sh-on .salon,#app.sh-on .ui-seg,#app.sh-on .ui-top,#app.sh-on .ui-strip,#app.sh-on .ui-tools,#app.sh-on .panel{opacity:0;pointer-events:none}
+.sh-demo .tl-stage{height:min(64dvh,560px);border-color:#2a0f52;box-shadow:0 0 0 2.4px #ffb592,0 0 0 4px #4a1c34,0 0 0 6px #fff,0 0 26px rgba(70,235,210,.9)}.sh-demo h2{margin:2px 0 8px;font:900 21px/1.15 "Mont","Fira",sans-serif}.sh-demo .sub{margin:12px 0 4px}
+.title-badge.emp.ete{cursor:pointer}.title-badge.emp.ete .et-go{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;margin-left:7px;border-radius:50%;background:linear-gradient(130deg,#19cbb5,#8b5bff 60%,#f24bd2);color:#fff;font:900 9px/1 "Fira",sans-serif;font-style:normal;box-shadow:0 0 0 1.4px #fff,0 0 9px rgba(70,235,210,.9);vertical-align:-4px;animation:empTw 2.2s ease-in-out infinite}
+.cr-m.ete .cr-g{grid-template-columns:1fr 1fr;display:grid;gap:6px}.cr-m.ete .cr-g div{min-height:0;padding:7px 6px;font-size:11.6px;line-height:1.22}.cr-m.ete .cr-g i{height:30px}.cr-m.ete .cr-g i img{height:32px}.cr-m.ete .cr-st{height:min(33dvh,262px);margin-top:28px}.cr-m.ete .btn.link{padding:7px 8px;margin:2px 0 0}
+/* в гардеробе панель узкая: карточка показа в одну колонку */
+#app[data-v=wear] .sh-card{padding:11px 10px 12px}#app[data-v=wear] .sh-card h3{font-size:clamp(10px,3.12vw,14px);letter-spacing:-.1px;white-space:nowrap}#app[data-v=wear] .sh-card p{font-size:12px;line-height:1.34}#app[data-v=wear] .sh-fxs{grid-template-columns:1fr;gap:5px}#app[data-v=wear] .sh-fxs button{min-height:34px;font-size:11.5px}#app[data-v=wear] .sh-card .btn.big{font-size:14px;padding:10px 8px}#app[data-v=wear] .sh-tease{flex-direction:column;text-align:center;font-size:11.8px;padding:10px 8px;gap:5px}
+@media(prefers-reduced-motion:reduce){.ete-txt,.top.tg-ete,.top.tg-ete::after,.gl-tp.tp7::after,.title-badge.emp.ete::before,.et-go,.sh-cap{animation:none!important}}

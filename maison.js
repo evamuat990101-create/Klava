@@ -280,8 +280,9 @@ function catalog(BY,HAIR,DATA){
    uv24.cemp1=['emp',0,0,560,703,560,703,x,y,w,w*703/560]
    prize(Empire.CROWN_ID,'cemp1','Корона Императрицы','head','head',{tier:5,emp:1})
    if(Empire.D){const [x,y,w,W,H]=[72,-318,640,900,682];uv24.cemp2=['dia',0,0,W,H,W,H,x,y+483-w*H/W,w,w*H/W];prize(Empire.D.CROWN_ID,'cemp2','Бриллиантовая корона','head','head',{tier:6,emp:1})}   // ★40
+   if(Empire.E){const [x,y,w,W,H]=[56,-330,672,900,688];uv24.cemp3=['ete',0,0,W,H,W,H,x,y+505-w*H/W,w,w*H/W];prize(Empire.E.CROWN_ID,'cemp3','Корона Вечности','head','head',{tier:7,emp:1})}   // ★50
    // «40+ · DIAMOND» — diamond-looks.js: номера yd001… лежат в сохранениях, не менять
-   for(const [L,A,Q,B,T] of [[window.EMPIRE_LOOKS,'ye','q','em',5],[window.DIAMOND_LOOKS,'yd','qd','ed',6]])for(const e of (L||{}).list||[]){
+   for(const [L,A,Q,B,T] of [[window.EMPIRE_LOOKS,'ye','q','em',5],[window.DIAMOND_LOOKS,'yd','qd','ed',6],[window.ETERNITY_LOOKS,'yt','qt','et',7]])for(const e of (L||{}).list||[]){
     const k=String(e.no).padStart(3,'0'),key=Q+k
     lay20[key]=e.lay;e.lay.p=e
     if(e.card)card20[key]=e.card
@@ -523,8 +524,8 @@ function equip(s,r){
 }
 const old=KlavaScenes.svg
 // свои фоны образов «Аукциона»: не продаются, приходят вместе с образом (auc — в списке фонов видны только хозяйке)
-const aucBg=Object.fromEntries([['au',window.AUCTION_LOOKS],['ag',window.KLAVA_GIFTS],['em',window.EMPIRE_LOOKS],['ed',window.DIAMOND_LOOKS]].flatMap(([p,L])=>((L||{}).list||[]).map((e,n)=>[p+String(e.no||n+1).padStart(3,'0'),e])).filter(x=>x[1].bg))
-KlavaScenes.LIST.push(...scenes,...Object.entries(aucBg).map(([id,e])=>({id,name:e.n,desc:id[0]==='e'?id[1]==='d'?'Фон образа «40+ · DIAMOND»':'Фон образа «30+ · IMPERIAL»':id[1]==='g'?'Фон подарка от Клавы':'Фон образа с аукциона',price:1,auc:true})))
+const aucBg=Object.fromEntries([['au',window.AUCTION_LOOKS],['ag',window.KLAVA_GIFTS],['em',window.EMPIRE_LOOKS],['ed',window.DIAMOND_LOOKS],['et',window.ETERNITY_LOOKS]].flatMap(([p,L])=>((L||{}).list||[]).map((e,n)=>[p+String(e.no||n+1).padStart(3,'0'),e])).filter(x=>x[1].bg))
+KlavaScenes.LIST.push(...scenes,...Object.entries(aucBg).map(([id,e])=>({id,name:e.n,desc:id[0]==='e'?id[1]==='t'?'Фон образа «50+ · ETERNITY»':id[1]==='d'?'Фон образа «40+ · DIAMOND»':'Фон образа «30+ · IMPERIAL»':id[1]==='g'?'Фон подарка от Клавы':'Фон образа с аукциона',price:1,auc:true})))
 KlavaScenes.svg=(key,opt)=>{
  if(aucBg[key])return '<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><image href="'+aucBg[key].bg+'" preserveAspectRatio="none" x="-1" y="-1" width="302" height="402"/></svg>'
  const i=scenes.findIndex(x=>x.id===key)
@@ -542,5 +543,6 @@ const remains=()=>{
 // от какого до какого x нарисован образ (без серёжек и фона): широкие платья на экране целиком, не обрезая
 const span=key=>{const e=lay20[key];if(!e)return null;let a=1e9,b=-1e9;for(const l of ['r','b','h','f','g','c','a','z'])if(e[l]&&e[l].length>7){a=Math.min(a,e[l][4]);b=Math.max(b,e[l][4]+e[l][6])}return a<b?[a,b]:null}
 const diamond=()=>rows.filter(r=>r.tier===6&&!r.hidden)
-return {span,diamond,jacket,neckCut,side30,wing30,brim,swap30,empire,part,glove,fingers,unbag,hold,over:r=>layer(r?.key24,'m'),ahead:r=>layer(r?.key24,'t'),wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
+const eternity=()=>rows.filter(r=>r.tier===7&&!r.hidden)
+return {span,diamond,eternity,jacket,neckCut,side30,wing30,brim,swap30,empire,part,glove,fingers,unbag,hold,over:r=>layer(r?.key24,'m'),ahead:r=>layer(r?.key24,'t'),wings,available,week,remains,catalog,rows,all,render,hair,thumb,crown,crown7,gift,equip,stones}
 })()
